@@ -34,11 +34,59 @@ export interface ClockAdvanceResult {
   worldTime: WorldTimeState;
 }
 
+export class InvalidWorldClockError extends Error {
+  constructor(message: string) {
+    super(`MasterWorldClock error: ${message}`);
+    this.name = 'InvalidWorldClockError';
+  }
+}
+
+export function assertValidClockState(clock: MasterClockState): void {
+  const numericFields: Array<[keyof MasterClockState, number]> = [
+    ['fixedTickCount', clock.fixedTickCount],
+    ['earthSimulationSeconds', clock.earthSimulationSeconds],
+    ['everworldSimulationSeconds', clock.everworldSimulationSeconds],
+    ['realSecondsElapsed', clock.realSecondsElapsed],
+    ['timeScale', clock.timeScale],
+    ['freezeRealTimerSec', clock.freezeRealTimerSec],
+    ['astralDrift', clock.astralDrift],
+  ];
+  for (const [field, val] of numericFields) {
+    if (typeof val !== 'number' || !Number.isFinite(val)) {
+      throw new InvalidWorldClockError(`Field '${field}' is non-finite (${String(val)}).`);
+    }
+    if (val < 0) {
+      throw new InvalidWorldClockError(`Field '${field}' must not be negative (${val}).`);
+    }
+  }
+  if (!Number.isInteger(clock.fixedTickCount)) {
+    throw new InvalidWorldClockError(
+      `Field 'fixedTickCount' must be an integer (${clock.fixedTickCount}).`
+    );
+  }
+}
+
+export function ewMinutesToFixedTicks(ewMinutes: number): number {
+  if (typeof ewMinutes !== 'number' || !Number.isFinite(ewMinutes) || ewMinutes < 0) {
+    throw new InvalidWorldClockError(`Invalid Everworld minutes duration (${ewMinutes}).`);
+  }
+  return Math.round((ewMinutes * 60) / EVERWORLD_SECONDS_PER_FIXED_TICK);
+}
+
 export function createInitialMasterClockState(initialTotalEwMinutes = 480): MasterClockState {
+  if (
+    typeof initialTotalEwMinutes !== 'number' ||
+    !Number.isFinite(initialTotalEwMinutes) ||
+    initialTotalEwMinutes < 0
+  ) {
+    throw new InvalidWorldClockError(
+      `Invalid initial Everworld minutes (${initialTotalEwMinutes}).`
+    );
+  }
   return {
     fixedTickCount: 0,
     earthSimulationSeconds: 0,
-    everworldSimulationSeconds: Math.max(0, initialTotalEwMinutes) * 60,
+    everworldSimulationSeconds: initialTotalEwMinutes * 60,
     realSecondsElapsed: 0,
     timeScale: 1.0,
     freezePhase: 'NONE',
@@ -57,7 +105,10 @@ export function createInitialMasterClockState(initialTotalEwMinutes = 480): Mast
 }
 
 export const MasterWorldClock = {
+  assertValidClockState,
+
   getEverworldTimeState(clock: MasterClockState): WorldTimeState {
+    assertValidClockState(clock);
     const totalMinutes = clock.everworldSimulationSeconds / 60;
     return worldTimeFromTotalMinutes(totalMinutes);
   },
@@ -66,9 +117,30 @@ export const MasterWorldClock = {
    * Advances simulation by N fixed ticks (20 Hz).
    * Respects Pause and Tactical Freeze (TimeScale = 0.0 drops ticks cleanly with zero catch-up backlog).
    */
-  stepFixedTicks(clock: MasterClockState, tickCount = 1): ClockAdvanceResult {
-    const ticks = Math.max(0, Math.floor(tickCount));
-    if (clock.isPaused || clock.freezePhase === 'FROZEN' || ticks === 0) {
+  stepFixedTicks(
+    clock: MasterClockState,
+    tickCount = 1,
+    options?: { ignoreFreezeAndPause?: boolean }
+  ): ClockAdvanceResult {
+    assertValidClockState(clock);
+    if (typeof tickCount !== 'number' || !Number.isFinite(tickCount) || tickCount < 0) {
+      throw new InvalidWorldClockError(`Invalid tickCount (${String(tickCount)}).`);
+    }
+    const ticks = Math.floor(tickCount);
+    if (!options?.ignoreFreezeAndPause && (clock.isPaused || clock.freezePhase === 'FROZEN')) {
+      return {
+        clock,
+        fixedTicksExecuted: 0,
+        earthDeltaSec: 0,
+        everworldDeltaSec: 0,
+        everworldDeltaMinutes: 0,
+        hourlyMacroTicks: 0,
+        dailyMacroTicks: 0,
+        watchdogTriggered: false,
+        worldTime: this.getEverworldTimeState(clock),
+      };
+    }
+    if (ticks === 0) {
       return {
         clock,
         fixedTicksExecuted: 0,
@@ -82,13 +154,28 @@ export const MasterWorldClock = {
       };
     }
 
-    const scale = clock.freezePhase === 'SLOWDOWN' ? 0.05 : Math.max(0, clock.timeScale);
+    const scale = options?.ignoreFreezeAndPause
+      ? 1.0
+      : clock.freezePhase === 'SLOWDOWN'
+        ? 0.05
+        : Math.max(0, clock.timeScale);
     const prevTick = clock.fixedTickCount;
     const nextTick = prevTick + ticks;
     const earthDelta = ticks * EARTH_SECONDS_PER_FIXED_TICK * scale;
     const ewDelta = ticks * EVERWORLD_SECONDS_PER_FIXED_TICK * scale;
 
+    if (!Number.isFinite(earthDelta) || !Number.isFinite(ewDelta) || !Number.isSafeInteger(nextTick)) {
+      throw new InvalidWorldClockError(
+        `Tick advancement overflow for tickCount=${ticks} at fixedTickCount=${prevTick}.`
+      );
+    }
+
+    const nextEarthSec = clock.earthSimulationSeconds + earthDelta;
     const nextEwSec = clock.everworldSimulationSeconds + ewDelta;
+    if (nextEwSec < clock.everworldSimulationSeconds || nextEarthSec < clock.earthSimulationSeconds) {
+      throw new InvalidWorldClockError('Clock simulation seconds attempted to move backward.');
+    }
+
     const prevHourBucket = Math.floor(clock.everworldSimulationSeconds / 3600);
     const nextHourBucket = Math.floor(nextEwSec / 3600);
     const hourlyMacroTicks = Math.max(0, nextHourBucket - prevHourBucket);
@@ -104,7 +191,7 @@ export const MasterWorldClock = {
     const nextClock: MasterClockState = {
       ...clock,
       fixedTickCount: nextTick,
-      earthSimulationSeconds: clock.earthSimulationSeconds + earthDelta,
+      earthSimulationSeconds: nextEarthSec,
       everworldSimulationSeconds: nextEwSec,
       realSecondsElapsed: clock.realSecondsElapsed + ticks * REAL_PHYSICS_DELTA_SEC,
       lastHourlyMacroTick: hourlyMacroTicks > 0 ? nextTick : clock.lastHourlyMacroTick,
@@ -130,9 +217,12 @@ export const MasterWorldClock = {
    * without generating simulation backlog jump on exit.
    */
   advanceRealTimeFreeze(clock: MasterClockState, realDtSec: number): MasterClockState {
+    assertValidClockState(clock);
+    if (typeof realDtSec !== 'number' || !Number.isFinite(realDtSec) || realDtSec < 0) {
+      throw new InvalidWorldClockError(`Invalid realDtSec (${String(realDtSec)}).`);
+    }
     if (clock.freezePhase === 'NONE') return clock;
-    const dt = Math.max(0, realDtSec);
-    const nextTimer = clock.freezeRealTimerSec + dt;
+    const nextTimer = clock.freezeRealTimerSec + realDtSec;
     if (nextTimer < FREEZE_SLOWDOWN_END_SEC) {
       return {
         ...clock,
@@ -207,13 +297,17 @@ export const MasterWorldClock = {
   },
 
   performEarthNaturalSleep(clock: MasterClockState, hoursSlept = 8): MasterClockState {
+    assertValidClockState(clock);
+    if (typeof hoursSlept !== 'number' || !Number.isFinite(hoursSlept) || hoursSlept < 0) {
+      throw new InvalidWorldClockError(`Invalid hoursSlept (${String(hoursSlept)}).`);
+    }
     const nextDrift = applyAstralDriftDelta(
       clock.astralDrift,
       ASTRAL_DRIFT_DELTAS.EARTH_NATURAL_SLEEP
     );
     const tier = getAstralRiskTier(nextDrift);
     // Earth sleep advances Earth clock naturally while maintaining 1:3 sync in EW when non-frozen
-    const earthSec = Math.max(0, hoursSlept) * 3600;
+    const earthSec = hoursSlept * 3600;
     const ewTicksEquivalent = Math.round(earthSec / EARTH_SECONDS_PER_FIXED_TICK);
     const stepped = this.stepFixedTicks(
       {
@@ -222,7 +316,8 @@ export const MasterWorldClock = {
         astralDrift: nextDrift,
         astralRiskTier: tier,
       },
-      ewTicksEquivalent
+      ewTicksEquivalent,
+      { ignoreFreezeAndPause: true }
     );
     return stepped.clock;
   },
@@ -231,6 +326,7 @@ export const MasterWorldClock = {
     clock: MasterClockState,
     currentEwDay: number
   ): { ok: boolean; clock: MasterClockState; reason?: string } {
+    assertValidClockState(clock);
     if (!canPurifyInNeutralZone(currentEwDay, clock.lastPurificationDay)) {
       const remaining = 3 - (currentEwDay - clock.lastPurificationDay);
       return {
@@ -256,6 +352,10 @@ export const MasterWorldClock = {
   },
 
   applyAstralDrift(clock: MasterClockState, delta: number): MasterClockState {
+    assertValidClockState(clock);
+    if (typeof delta !== 'number' || !Number.isFinite(delta)) {
+      throw new InvalidWorldClockError(`Invalid astralDrift delta (${String(delta)}).`);
+    }
     const nextDrift = applyAstralDriftDelta(clock.astralDrift, delta);
     const riskTier = getAstralRiskTier(nextDrift);
     return {

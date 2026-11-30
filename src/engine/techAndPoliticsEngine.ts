@@ -8,6 +8,16 @@ import {
 } from '../model/blueprintModels';
 import { Building, BuildingType, EverworldUiState, ResourceItem } from '../model/worldModels';
 
+function makeUniqueChronicleId(chronicle: readonly ChronicleEntry[], baseId: string): string {
+  const existing = new Set(chronicle.map((c) => c.id));
+  if (!existing.has(baseId)) return baseId;
+  let suffix = 2;
+  while (existing.has(`${baseId}_${suffix}`)) {
+    suffix += 1;
+  }
+  return `${baseId}_${suffix}`;
+}
+
 export const TechAndPoliticsEngine = {
   computeEvolutionEra(
     buildings: Building[],
@@ -78,7 +88,10 @@ export const TechAndPoliticsEngine = {
     };
 
     const entry: ChronicleEntry = {
-      id: `chr_tech_${tech.id}_${state.time.year}_${state.time.day}`,
+      id: makeUniqueChronicleId(
+        state.chronicle,
+        `chr_tech_${tech.id}_${state.time.year}_${state.time.day}`
+      ),
       year: state.time.year,
       day: state.time.day,
       category: ChronicleCategory.TECH_MAGIC,
@@ -126,7 +139,10 @@ export const TechAndPoliticsEngine = {
     const harmonyGain = policy === VillagePolicy.WATCH_PATROL ? 6 : 2;
     const meta = VILLAGE_POLICY_META[policy];
     const entry: ChronicleEntry = {
-      id: `chr_pol_${policy}_${state.time.year}_${state.time.day}`,
+      id: makeUniqueChronicleId(
+        state.chronicle,
+        `chr_pol_${policy}_${state.time.year}_${state.time.day}`
+      ),
       year: state.time.year,
       day: state.time.day,
       category: ChronicleCategory.SOCIETY,
@@ -154,10 +170,10 @@ export const TechAndPoliticsEngine = {
     title: string,
     detail: string
   ): ChronicleEntry[] {
-    const id = `chr_${year}_${day}_${chronicle.length + 1}`;
     if (chronicle.length > 0 && chronicle[chronicle.length - 1].title === title) {
       return chronicle;
     }
+    const id = makeUniqueChronicleId(chronicle, `chr_${year}_${day}_${chronicle.length + 1}`);
     return [...chronicle, { id, year, day, category, title, detail }].slice(-40);
   },
 };

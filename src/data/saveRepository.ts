@@ -1,24 +1,15 @@
 import {
-  ChronicleCategory,
   GraphicsQualityPreset,
   WILDLIFE_KIND_META,
 } from '../model/blueprintModels';
 import {
-  Building,
   EverworldUiState,
   OfflineSimulationSummary,
   ResourceItem,
-  ResourceNodeType,
-  SEASON_DISPLAY,
-  Season,
-  WeatherType,
 } from '../model/worldModels';
-import { AiWorldArchitectEngine } from '../engine/aiWorldArchitectEngine';
-import { LifeSimulationKernel, toTotalGameMinutes } from '../engine/LifeSimulationKernel';
+import { LifeSimulationKernel } from '../engine/LifeSimulationKernel';
 import { LivingMythosOrchestrator } from '../engine/livingMythosOrchestrator';
-import { ObjectRepairEngine } from '../engine/objectRepairEngine';
-import { SeededRandom, hashString } from '../engine/prng';
-import { TechAndPoliticsEngine } from '../engine/techAndPoliticsEngine';
+import { hashString } from '../engine/prng';
 import { TerrainEngine } from '../engine/terrainEngine';
 import { computeCanonicalWorldHash } from '../engine/centralWorldState';
 
@@ -137,47 +128,6 @@ function parseAndValidateSaveEnvelope(raw: string | null): SaveEnvelope | null {
   } catch {
     return null;
   }
-}
-
-function advanceTimeAndWeather(
-  state: EverworldUiState,
-  minutes: number
-): [EverworldUiState['time'], WeatherType, number, boolean] {
-  let m = state.time.minuteOfDay + minutes;
-  let day = state.time.day;
-  let year = state.time.year;
-  let dayRolled = false;
-  while (m >= 1440) {
-    m -= 1440;
-    day += 1;
-    dayRolled = true;
-    if (day > 120) {
-      day = 1;
-      year += 1;
-    }
-  }
-  const seasonIdx = Math.floor((day - 1) / 30) % 4;
-  const seasons = Object.values(Season);
-  const season = seasons[seasonIdx];
-
-  let weather = state.weather;
-  if (dayRolled) {
-    const weatherRng = new SeededRandom(
-      (year * 1000 + day) * 97 + Math.floor(m) + (state.livingMythos?.prngState ?? 17)
-    );
-    if (weatherRng.nextFloat() < 0.35) {
-      const weathers = Object.values(WeatherType);
-      weather = weathers[weatherRng.nextInt(weathers.length)];
-    }
-  }
-  const wind =
-    weather === WeatherType.BADAI_PETIR
-      ? 0.9
-      : weather === WeatherType.HUJAN
-        ? 0.55
-        : 0.25;
-
-  return [{ minuteOfDay: m, day, year, season }, weather, wind, dayRolled];
 }
 
 export const SaveRepository = {
@@ -351,11 +301,12 @@ export const SaveRepository = {
         summary: null,
         recoveredFromBackup,
       };
-    } catch {
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
       return {
         ok: false,
         reason: 'CORRUPT',
-        message: 'Gagal memigrasi data simpanan dunia.',
+        message: `Gagal memigrasi data simpanan dunia: ${detail}`,
       };
     }
   },
@@ -413,6 +364,18 @@ export const SaveRepository = {
       };
     });
 
+    const seenChronicleIds = new Set<string>();
+    const sanitizedChronicle = (raw.chronicle || []).map((entry, idx) => {
+      let id = entry.id || `chr_${entry.year}_${entry.day}_${idx + 1}`;
+      if (seenChronicleIds.has(id)) {
+        let suffix = 2;
+        while (seenChronicleIds.has(`${id}_${suffix}`)) suffix += 1;
+        id = `${id}_${suffix}`;
+      }
+      seenChronicleIds.add(id);
+      return id === entry.id ? entry : { ...entry, id };
+    });
+
     const baseMigrated: EverworldUiState = {
       ...raw,
       isLoaded: true,
@@ -421,7 +384,7 @@ export const SaveRepository = {
       graphicsQuality: raw.graphicsQuality || GraphicsQualityPreset.HIGH,
       cameraSensitivity: raw.cameraSensitivity || 1.0,
       unlockedTechIds: raw.unlockedTechIds || [],
-      chronicle: raw.chronicle || [],
+      chronicle: sanitizedChronicle,
       discoveredRegionIds: raw.discoveredRegionIds || ['reg_everdale'],
       discoveredWildlifeKinds: raw.discoveredWildlifeKinds || [],
       wildlife: migratedWildlife,
@@ -439,181 +402,25 @@ export const SaveRepository = {
     state: EverworldUiState,
     gameHours: number
   ): { state: EverworldUiState; summary: OfflineSimulationSummary } {
-    let cur = LifeSimulationKernel.ensureLifeSimState(state);
-    const archEvents: string[] = [];
-
-    const steps = Math.max(0, Math.min(24, Math.floor(gameHours)));
-    if (steps <= 0) {
-      const emptySummary: OfflineSimulationSummary = {
-        simulatedGameHours: 0,
-        foodProduced: 0,
-        woodProduced: 0,
-        stoneProduced: 0,
-        architectEvents: [],
-        births: 0,
-        deaths: 0,
-        gravesAdded: 0,
-        plantSeedsSprouted: 0,
-        disastersOccurred: 0,
-      };
-      return {
-        state: {
-          ...cur,
-          offlineSummary: null,
-          isLoaded: true,
-          hasExistingSave: true,
-        },
-        summary: emptySummary,
-      };
-    }
-
-    let totalFoodProduced = 0;
-    let totalWoodProduced = 0;
-    let totalStoneProduced = 0;
-    let totalBirths = 0;
-    let totalDeaths = 0;
-    let totalGraves = 0;
-    let totalSeeds = 0;
-    let totalDisasters = 0;
-
-    for (let h = 0; h < steps; h++) {
-      const liveNpcs = cur.npcs.filter(
-        (n) => (n.health ?? 100) > 0 && n.detailedLifeStage !== 'DECEASED'
-      );
-      const farmers =
-        liveNpcs.length > 0
-          ? Math.max(1, liveNpcs.filter((n) => n.occupation === 'FARMER').length)
-          : 0;
-      const woodcutters =
-        liveNpcs.length > 0
-          ? Math.max(1, liveNpcs.filter((n) => n.occupation === 'WOODCUTTER').length)
-          : 0;
-      const miners =
-        liveNpcs.length > 0
-          ? Math.max(1, liveNpcs.filter((n) => n.occupation === 'MINER').length)
-          : 0;
-      const merchants = liveNpcs.filter((n) => n.occupation === 'MERCHANT').length;
-
-      const [nextTime, nextWeather, nextWind, dayRolled] = advanceTimeAndWeather(cur, 60);
-      if (dayRolled && nextTime.day % 30 === 1) {
-        cur = {
-          ...cur,
-          chronicle: TechAndPoliticsEngine.appendChronicle(
-            cur.chronicle,
-            nextTime.year,
-            nextTime.day,
-            ChronicleCategory.ECOLOGY,
-            `Pergantian Musim: ${SEASON_DISPLAY[nextTime.season]}`,
-            `Lembah memasuki ${SEASON_DISPLAY[nextTime.season]} pada Tahun ${nextTime.year}.`
-          ),
-        };
-      }
-
-      const hourFoodProd = farmers * 2;
-      const hourWoodProd = woodcutters * 1;
-      const hourStoneProd = miners * 1;
-      const hourTreasuryProd = merchants * 5;
-
-      totalFoodProduced += hourFoodProd;
-      totalWoodProduced += hourWoodProd;
-      totalStoneProduced += hourStoneProd;
-
-      const wornBuildings: Building[] = ObjectRepairEngine.applyWeatherWear(
-        cur.buildings,
-        nextWeather,
-        35,
-        cur.unlockedTechIds,
-        cur.society.activePolicy
-      );
-
-      const archRes = AiWorldArchitectEngine.step({
-        architect: cur.architect,
-        buildings: wornBuildings,
-        roads: cur.roads,
-        npcs: cur.npcs,
-        resourceNodes: cur.resourceNodes,
-        economy: {
-          ...cur.economy,
-          foodSupply: cur.economy.foodSupply + hourFoodProd,
-          woodSupply: cur.economy.woodSupply + hourWoodProd,
-          stoneSupply: cur.economy.stoneSupply + hourStoneProd,
-          treasury: cur.economy.treasury + hourTreasuryProd,
-        },
-        dtSeconds: 4.5,
-        forceEvaluate: h % 2 === 0,
-        unlockedTechIds: cur.unlockedTechIds,
-        policy: cur.society.activePolicy,
-      });
-
-      if (archRes.notification) archEvents.push(archRes.notification);
-
-      const preKernel: EverworldUiState = {
-        ...cur,
-        time: nextTime,
-        weather: nextWeather,
-        windStrength: nextWind,
-        buildings: archRes.buildings,
-        roads: archRes.roads,
-        npcs: archRes.npcs,
-        architect: archRes.architect,
-        economy: archRes.economy,
-      };
-
-      // Advance biological & ecological simulation exactly to nextTime without double-counting
-      const kernelRes = LifeSimulationKernel.step(preKernel, toTotalGameMinutes(nextTime), {
-        fixedStepMinutes: 60,
-        forceFlush: true,
-      });
-      cur = kernelRes.state;
-      totalFoodProduced += kernelRes.cropYieldProduced ?? 0;
-      totalBirths += kernelRes.births;
-      totalDeaths += kernelRes.deaths;
-      totalGraves += kernelRes.gravesAdded;
-      totalSeeds += kernelRes.plantSeedsSprouted;
-      totalDisasters += kernelRes.disastersOccurred;
-    }
-
-    // Only replenish non-plant mineral/crystal nodes during offline catch-up; plants regenerate biologically
-    const refreshedNodes = cur.resourceNodes.map((n) =>
-      n.remaining <= 0 &&
-      n.type !== ResourceNodeType.TREE &&
-      n.type !== ResourceNodeType.SHRUB &&
-      n.type !== ResourceNodeType.HERB_PATCH
-        ? { ...n, remaining: 4, respawnTimer: 0 }
-        : n
-    );
-
-    const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
-      cur.buildings,
-      cur.npcs.length,
-      cur.economy.prosperity,
-      cur.time.year,
-      cur.unlockedTechIds.length
-    );
-
-    const summary: OfflineSimulationSummary = {
-      simulatedGameHours: steps,
-      foodProduced: totalFoodProduced,
-      woodProduced: totalWoodProduced,
-      stoneProduced: totalStoneProduced,
-      architectEvents: archEvents.slice(-5),
-      births: totalBirths,
-      deaths: totalDeaths,
-      gravesAdded: totalGraves,
-      plantSeedsSprouted: totalSeeds,
-      disastersOccurred: totalDisasters,
-    };
-
+    const normalizedHours =
+      typeof gameHours === 'number' && Number.isFinite(gameHours) && gameHours >= 0
+        ? Math.floor(gameHours)
+        : gameHours;
+    const res = LivingMythosOrchestrator.advanceWorldTime(state, {
+      gameHours: normalizedHours,
+      maxHours: MAX_OFFLINE_GAME_HOURS,
+      bypassPause: true,
+      ignoreFreeze: true,
+      replenishMinerals: true,
+    });
     return {
       state: {
-        ...cur,
-        resourceNodes: refreshedNodes,
-        evolutionEra: nextEra,
-        offlineSummary: summary,
+        ...res.state,
+        offlineSummary: res.simulatedHours > 0 ? res.summary : null,
         isLoaded: true,
         hasExistingSave: true,
       },
-      summary,
+      summary: res.summary,
     };
   },
 

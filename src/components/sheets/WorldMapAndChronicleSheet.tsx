@@ -644,9 +644,9 @@ export const WorldMapAndChronicleContent: React.FC<WorldMapAndChronicleProps> = 
           </div>
 
           <div className="space-y-2">
-            {filteredChronicle.map((entry) => (
+            {filteredChronicle.map((entry, idx) => (
               <div
-                key={entry.id}
+                key={`${entry.id}_${idx}`}
                 className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/50 p-3 space-y-1"
               >
                 <div className="flex items-center justify-between gap-2">

@@ -23,9 +23,15 @@ import { NarrativeDirector } from '../src/engine/narrativeDirector';
 import { NpcLifeSimulator } from '../src/engine/npcLifeSimulator';
 import { SeededRandom } from '../src/engine/prng';
 import { RegionStateManager } from '../src/engine/regionStateManager';
+import { TechAndPoliticsEngine } from '../src/engine/techAndPoliticsEngine';
 import { WatchdogValidator } from '../src/engine/watchdogValidator';
 import { WorldSimulationFactory } from '../src/engine/worldSimulationFactory';
-import { WildlifeCategory, WildlifeEntity, WildlifeKind } from '../src/model/blueprintModels';
+import {
+  ChronicleCategory,
+  WildlifeCategory,
+  WildlifeEntity,
+  WildlifeKind,
+} from '../src/model/blueprintModels';
 import { AnimalLifecycleStage } from '../src/model/lifeModels';
 import { RegionMythosState } from '../src/model/livingMythosModels';
 import { LifeStage, NpcEntity, Occupation, WeatherType } from '../src/model/worldModels';
@@ -456,4 +462,23 @@ test('QA-01..06 Headless End-to-End Suites: 960k Ticks, Schism, Plague Chain, Ex
     assert.equal(rollingRecovery.recoveredFromBackup, true);
     assert.equal(computeCanonicalWorldHash(rollingRecovery.state), expectedGoodHash);
   }
+
+  // Verify Chronicle appends past the 40-entry cap on the same Year/Day NEVER collide on id (e.g. chr_1_61_41)
+  let rollingChronicle = [...q6World.chronicle];
+  for (let c = 0; c < 60; c++) {
+    rollingChronicle = TechAndPoliticsEngine.appendChronicle(
+      rollingChronicle,
+      1,
+      61,
+      ChronicleCategory.SOCIETY,
+      `Peristiwa Harian #${c}`,
+      `Catatan simulasi ke-${c}`
+    );
+  }
+  const chronicleIds = rollingChronicle.map((entry) => entry.id);
+  assert.equal(
+    new Set(chronicleIds).size,
+    chronicleIds.length,
+    'Chronicle IDs must remain strictly unique after hitting the 40-entry slice cap'
+  );
 });
