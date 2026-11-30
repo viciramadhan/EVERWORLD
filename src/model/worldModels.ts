@@ -12,6 +12,13 @@ import {
   createDefaultHeroProfile,
   createDefaultWorldConfig,
 } from './blueprintModels';
+import type {
+  DiseaseInstance,
+  HumanLifecycleStage,
+  LifeSimulationState,
+  OccupationHistoryEntry,
+  ResidenceHistoryEntry,
+} from './lifeModels';
 
 export enum Season {
   SEMI = 'SEMI',
@@ -365,6 +372,8 @@ export enum BuildingType {
   DOCK = 'DOCK',
   FORGE = 'FORGE',
   AETHER_SPIRE = 'AETHER_SPIRE',
+  CLINIC = 'CLINIC',
+  CEMETERY = 'CEMETERY',
 }
 
 export interface BuildingTypeMeta {
@@ -393,6 +402,8 @@ export const BUILDING_TYPE_META: Record<BuildingType, BuildingTypeMeta> = {
   [BuildingType.DOCK]: { displayName: 'Dermaga Sungai', width: 6.0, depth: 4.2, woodCost: 10, stoneCost: 3, housingCapacity: 0 },
   [BuildingType.FORGE]: { displayName: 'Pande Besi', width: 5.8, depth: 5.2, woodCost: 7, stoneCost: 10, housingCapacity: 0 },
   [BuildingType.AETHER_SPIRE]: { displayName: 'Menara Kristal', width: 5.4, depth: 5.4, woodCost: 12, stoneCost: 16, housingCapacity: 4 },
+  [BuildingType.CLINIC]: { displayName: 'Klinik Herbal', width: 5.6, depth: 4.8, woodCost: 9, stoneCost: 6, housingCapacity: 0 },
+  [BuildingType.CEMETERY]: { displayName: 'Pemakaman Desa', width: 7.2, depth: 6.8, woodCost: 4, stoneCost: 8, housingCapacity: 0 },
 };
 
 export enum ConstructionStage {
@@ -585,6 +596,22 @@ export interface NpcEntity {
   workSpotZ: number;
   appearance: NpcAppearance;
   memoryLog: string[];
+  biologicalAgeDays?: number;
+  detailedLifeStage?: HumanLifecycleStage;
+  health?: number;
+  maxHealth?: number;
+  birthYear?: number;
+  birthDay?: number;
+  familyId?: string;
+  occupationHistory?: OccupationHistoryEntry[];
+  residenceHistory?: ResidenceHistoryEntry[];
+  educationLevel?: number;
+  isPregnant?: boolean;
+  pregnancyDaysRemaining?: number;
+  birthCooldownDays?: number;
+  diseaseState?: DiseaseInstance | null;
+  causeOfDeath?: string | null;
+  burialRecordId?: string | null;
 }
 
 export interface Building {
@@ -728,6 +755,11 @@ export interface OfflineSimulationSummary {
   woodProduced: number;
   stoneProduced: number;
   architectEvents: string[];
+  births?: number;
+  deaths?: number;
+  gravesAdded?: number;
+  plantSeedsSprouted?: number;
+  disastersOccurred?: number;
 }
 
 export interface EverworldUiState {
@@ -772,6 +804,7 @@ export interface EverworldUiState {
   activeChunkLabel: string;
   lightningFlashAlpha: number;
   lastSavedTimestamp: number;
+  lifeSim?: LifeSimulationState;
 }
 
 export function getHousingCapacity(buildings: Building[]): number {

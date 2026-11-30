@@ -207,6 +207,9 @@ export class World3DController {
   private buildingCache = new Map<string, { key: string; group: THREE.Group }>();
   private buildingsContainer = new THREE.Group();
 
+  private gravesContainer = new THREE.Group();
+  private builtGraveCount = -1;
+
   private nodeCache = new Map<string, { key: string; group: THREE.Group }>();
   private nodesContainer = new THREE.Group();
 
@@ -398,6 +401,7 @@ export class World3DController {
 
     this.scene.add(this.roadsContainer);
     this.scene.add(this.buildingsContainer);
+    this.scene.add(this.gravesContainer);
     this.scene.add(this.nodesContainer);
     this.scene.add(this.glbVegContainer);
     this.scene.add(this.mannequinContainer);
@@ -1157,6 +1161,26 @@ export class World3DController {
       if (!activeBldIds.has(id)) {
         this.buildingsContainer.remove(entry.group);
         this.buildingCache.delete(id);
+      }
+    }
+
+    // 8b. Cemetery Stone Graves from persistent GraveRecord list
+    const graves = state.lifeSim?.cemetery.graves ?? [];
+    if (graves.length !== this.builtGraveCount) {
+      this.builtGraveCount = graves.length;
+      this.gravesContainer.clear();
+      if (graves.length > 0) {
+        const plinthGeo = new THREE.BoxGeometry(0.56, 0.14, 0.4);
+        const stoneGeo = new THREE.BoxGeometry(0.42, 0.68, 0.14);
+        const graveMat = new THREE.MeshStandardMaterial({ color: 0x899199, roughness: 0.9 });
+        for (const grave of graves) {
+          const gy = TerrainEngine.getHeight(grave.x, grave.z);
+          const plinth = new THREE.Mesh(plinthGeo, graveMat);
+          plinth.position.set(grave.x, gy + 0.07, grave.z);
+          const stone = new THREE.Mesh(stoneGeo, graveMat);
+          stone.position.set(grave.x, gy + 0.42, grave.z - 0.1);
+          this.gravesContainer.add(plinth, stone);
+        }
       }
     }
 

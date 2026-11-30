@@ -3,11 +3,14 @@ import { SaveRepository } from '../data/saveRepository';
 import { AiWorldArchitectEngine } from '../engine/aiWorldArchitectEngine';
 import { audioEngine } from '../engine/audioEngine';
 import { EcologyEngine } from '../engine/ecologyEngine';
+import { EnvironmentImpactEngine } from '../engine/EnvironmentImpactEngine';
+import { LifeSimulationKernel, toTotalGameMinutes } from '../engine/LifeSimulationKernel';
 import { NpcLifeSimulator } from '../engine/npcLifeSimulator';
 import { ObjectRepairEngine } from '../engine/objectRepairEngine';
 import { TechAndPoliticsEngine } from '../engine/techAndPoliticsEngine';
 import { TerrainEngine, TERRAIN_BIOME_DISPLAY } from '../engine/terrainEngine';
 import { WorldSimulationFactory } from '../engine/worldSimulationFactory';
+import { PlantLifecycleStage } from '../model/lifeModels';
 import {
   ChronicleCategory,
   GameFlowStage,
@@ -662,10 +665,27 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       );
       worldMutationEpochRef.current += 1;
       setToastDuration(3.5);
+      let nextLifeSim = prev.lifeSim;
+      if (nextLifeSim) {
+        const impactRes = EnvironmentImpactEngine.recordActivity({
+          impact: nextLifeSim.humanImpact,
+          cells: nextLifeSim.cells,
+          x: placeX,
+          z: placeZ,
+          activity: 'CONSTRUCTION',
+          intensity: 1,
+        });
+        nextLifeSim = {
+          ...nextLifeSim,
+          humanImpact: impactRes.impact,
+          cells: impactRes.cells,
+        };
+      }
       return {
         ...prev,
         player: leveledPlayer,
         buildings: [...prev.buildings, built],
+        lifeSim: nextLifeSim,
         placementType: null,
         quests: qRes.quests,
         statusToast: qRes.completedTitle
@@ -884,6 +904,10 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ? 1
             : 0;
 
+      const isPlantNode =
+        node.type === ResourceNodeType.TREE ||
+        node.type === ResourceNodeType.SHRUB ||
+        node.type === ResourceNodeType.HERB_PATCH;
       const gained = Math.min(node.remaining, baseToolBonus + traitBonus + techBonus);
       const updatedNodes = prev.resourceNodes.map((n) => {
         if (n.id === node.id) {
@@ -891,11 +915,61 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           return {
             ...n,
             remaining: left,
-            respawnTimer: left === 0 ? 45 : n.respawnTimer,
+            // Plant nodes regenerate via PlantLifeEngine biological growth/germination
+            respawnTimer: !isPlantNode && left === 0 ? 45 : n.respawnTimer,
           };
         }
         return n;
       });
+      let nextLifeSim = prev.lifeSim;
+      if (nextLifeSim) {
+        const leftAfter = Math.max(0, node.remaining - gained);
+        const updatedPlants = isPlantNode
+          ? nextLifeSim.plants.map((pl) => {
+              if (pl.linkedNodeId !== node.id) return pl;
+              if (leftAfter === 0) {
+                return {
+                  ...pl,
+                  health: 0,
+                  stage: PlantLifecycleStage.DEAD,
+                  decomposedProgress: 0,
+                };
+              }
+              return {
+                ...pl,
+                herbivoreDamage: Math.min(100, pl.herbivoreDamage + 20),
+                health: Math.max(15, pl.health - 15),
+              };
+            })
+          : nextLifeSim.plants;
+        const activity =
+          node.type === ResourceNodeType.TREE
+            ? 'LOGGING'
+            : node.type === ResourceNodeType.STONE_ROCK || node.type === ResourceNodeType.ORE_VEIN
+              ? 'MINING'
+              : null;
+        if (activity) {
+          const impRes = EnvironmentImpactEngine.recordActivity({
+            impact: nextLifeSim.humanImpact,
+            cells: nextLifeSim.cells,
+            x: node.x,
+            z: node.z,
+            activity,
+            intensity: 1,
+          });
+          nextLifeSim = {
+            ...nextLifeSim,
+            plants: updatedPlants,
+            humanImpact: impRes.impact,
+            cells: impRes.cells,
+          };
+        } else {
+          nextLifeSim = {
+            ...nextLifeSim,
+            plants: updatedPlants,
+          };
+        }
+      }
       const inv = {
         ...p.inventory,
         [meta.yieldItem]: (p.inventory[meta.yieldItem] ?? 0) + gained,
@@ -922,6 +996,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         ...prev,
         player: leveledPlayer,
         resourceNodes: updatedNodes,
+        lifeSim: nextLifeSim,
         quests: qRes.quests,
         statusToast: qRes.completedTitle
           ? `+${gained} ${itemDisplay} • Misi ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)`
@@ -1429,6 +1504,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             dtSeconds: simDt,
             gameMinutesElapsed: simDt * 2.5 * timeScale,
             dayRolledOver: dayRolled,
+            skipDemographics: true,
           });
           let nextNpcs = npcStep.npcs;
           let nextEconomy = npcStep.economy;
@@ -1459,7 +1535,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             snapshot.player.stamina > 5 &&
             !snapshot.player.isSwimming;
 
-          const nextWildlife = EcologyEngine.stepWildlife(
+          let nextWildlife = EcologyEngine.stepWildlife(
             snapshot.wildlife,
             nextBuildings,
             snapshot.player.x,
@@ -1499,6 +1575,33 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             );
           }
 
+          // Autonomous Biological & Ecological Life Kernel (runs regardless of player movement/FPS)
+          const kernelStep = LifeSimulationKernel.step(
+            {
+              ...snapshot,
+              buildings: nextBuildings,
+              roads: nextRoads,
+              npcs: nextNpcs,
+              wildlife: nextWildlife,
+              regions: nextRegions,
+              economy: nextEconomy,
+              architect: nextArchitect,
+              chronicle: nextChronicle,
+            },
+            toTotalGameMinutes(snapshot.time)
+          );
+          nextBuildings = kernelStep.state.buildings;
+          nextNpcs = kernelStep.state.npcs;
+          nextWildlife = kernelStep.state.wildlife;
+          const nextNodes = kernelStep.state.resourceNodes;
+          nextEconomy = kernelStep.state.economy;
+          nextChronicle = kernelStep.state.chronicle;
+          const nextLifeSim = kernelStep.state.lifeSim;
+          if (kernelStep.notifications.length > 0 && !aiToast) {
+            aiToast = kernelStep.notifications[0];
+            aiToastDur = 4;
+          }
+
           const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
             nextBuildings,
             nextNpcs.length,
@@ -1528,11 +1631,13 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               wildlife: nextWildlife,
               buildings: nextBuildings,
               roads: nextRoads,
+              resourceNodes: nextNodes,
               regions: nextRegions,
               economy: nextEconomy,
               architect: nextArchitect,
               evolutionEra: nextEra,
               chronicle: nextChronicle,
+              lifeSim: nextLifeSim,
             });
             savedTs = Date.now();
           }
@@ -1558,10 +1663,12 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               wildlife: nextWildlife,
               buildings: nextBuildings,
               roads: nextRoads,
+              resourceNodes: nextNodes,
               economy: nextEconomy,
               evolutionEra: nextEra,
               chronicle: nextChronicle,
               architect: nextArchitect,
+              lifeSim: nextLifeSim,
               statusToast: aiToast ?? latest.statusToast,
               lastSavedTimestamp: savedTs,
               hasExistingSave: savedTs > 0 || latest.hasExistingSave,
@@ -1814,7 +1921,11 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         let nodesChanged = false;
         const updatedNodes = prev.resourceNodes.map((node) => {
-          if (node.remaining <= 0) {
+          const isMineralNode =
+            node.type !== ResourceNodeType.TREE &&
+            node.type !== ResourceNodeType.SHRUB &&
+            node.type !== ResourceNodeType.HERB_PATCH;
+          if (isMineralNode && node.remaining <= 0 && node.respawnTimer > 0) {
             nodesChanged = true;
             const t = node.respawnTimer - dt;
             if (t <= 0) {

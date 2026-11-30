@@ -1,11 +1,13 @@
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import {
   ANIMAL_ASSET_CATALOG,
   NATURE_ASSET_CATALOG,
+  NatureAssetEntry,
   NatureAssetId,
   PROP_ASSET_CATALOG,
+  PropAssetEntry,
   PropAssetId,
   getAnimalAssetEntry,
   getNatureAssetEntry,
@@ -21,218 +23,172 @@ export type AssetIntegrationStage =
   | 'RENDERED'
   | 'ANIMATED';
 
-export interface GlbBinaryValidationReport {
-  valid: boolean;
-  magic: string;
-  version: number;
-  byteLength: number;
-  meshCount: number;
-  materialCount: number;
-  imageCount: number;
-  skinCount: number;
-  maxJoints: number;
-  animationCount: number;
-  interpolations: string[];
-  warnings: string[];
-}
-
-export interface NatureMeshPart {
+export interface NatureVariantPart {
   geometry: THREE.BufferGeometry;
-  material: THREE.Material;
+  material: THREE.Material | THREE.Material[];
 }
 
 export interface NatureVariantPrototype {
   assetId: NatureAssetId;
   variantName: string;
-  parts: NatureMeshPart[];
-  height: number;
+  parts: NatureVariantPart[];
+  boundingSize: THREE.Vector3;
 }
 
-export interface LoadedGlbBundle {
-  url: string;
-  gltf: GLTF;
-  validation: GlbBinaryValidationReport;
-  clipNames: string[];
-  textureCount: number;
-  vertexCount: number;
+export interface AnimalInstanceResult {
+  entryId: string;
+  kind: WildlifeKind;
+  root: THREE.Group;
+  modelRoot: THREE.Object3D;
+  clips: THREE.AnimationClip[];
 }
 
-export interface AssetTelemetrySnapshot {
+export interface MannequinInstanceResult {
+  root: THREE.Group;
+  modelRoot: THREE.Object3D;
+  clips: THREE.AnimationClip[];
+}
+
+export interface GlbTelemetry {
   loadedGlbCount: number;
   totalCatalogGlbs: number;
   variantPrototypeCount: number;
   textureCount: number;
+  estimatedCpuGpuMb: number;
   activeAnimalSkeletons: number;
   activeAnimControllers: number;
   visibleVegetationInstances: number;
-  estimatedCpuGpuMb: number;
 }
 
-export function validateGlbBinaryBuffer(buffer: ArrayBuffer, url: string): GlbBinaryValidationReport {
-  const warnings: string[] = [];
-  if (buffer.byteLength < 20) {
-    return {
-      valid: false,
-      magic: '',
-      version: 0,
-      byteLength: buffer.byteLength,
-      meshCount: 0,
-      materialCount: 0,
-      imageCount: 0,
-      skinCount: 0,
-      maxJoints: 0,
-      animationCount: 0,
-      interpolations: [],
-      warnings: [`GLB terlalu kecil (${buffer.byteLength} bytes) untuk ${url}`],
-    };
-  }
-
-  const view = new DataView(buffer);
-  const magic = String.fromCharCode(
-    view.getUint8(0),
-    view.getUint8(1),
-    view.getUint8(2),
-    view.getUint8(3)
-  );
-  const version = view.getUint32(4, true);
-  const declaredLen = view.getUint32(8, true);
-
-  if (magic !== 'glTF' || version !== 2) {
-    return {
-      valid: false,
-      magic,
-      version,
-      byteLength: buffer.byteLength,
-      meshCount: 0,
-      materialCount: 0,
-      imageCount: 0,
-      skinCount: 0,
-      maxJoints: 0,
-      animationCount: 0,
-      interpolations: [],
-      warnings: [`Header GLB tidak valid (${magic} v${version}) pada ${url}`],
-    };
-  }
-
-  if (declaredLen > buffer.byteLength) {
-    warnings.push(`Panjang header (${declaredLen}) melebihi ukuran buffer (${buffer.byteLength})`);
-  }
-
-  const jsonLen = view.getUint32(12, true);
-  const jsonChunkType = view.getUint32(16, true);
-  if (jsonChunkType !== 0x4e4f534a || 20 + jsonLen > buffer.byteLength) {
-    return {
-      valid: false,
-      magic,
-      version,
-      byteLength: buffer.byteLength,
-      meshCount: 0,
-      materialCount: 0,
-      imageCount: 0,
-      skinCount: 0,
-      maxJoints: 0,
-      animationCount: 0,
-      interpolations: [],
-      warnings: [`Chunk JSON GLB tidak valid pada ${url}`],
-    };
-  }
-
-  const decoder = new TextDecoder('utf-8');
-  const jsonText = decoder.decode(new Uint8Array(buffer, 20, jsonLen));
-  const gltfJson = JSON.parse(jsonText) as {
-    meshes?: unknown[];
-    materials?: unknown[];
-    images?: unknown[];
-    skins?: Array<{ joints?: number[] }>;
-    animations?: Array<{ samplers?: Array<{ interpolation?: string }> }>;
-  };
-
-  const skins = gltfJson.skins ?? [];
-  const maxJoints = skins.reduce((max, s) => Math.max(max, s.joints?.length ?? 0), 0);
-  const anims = gltfJson.animations ?? [];
-  const interpSet = new Set<string>();
-  for (const a of anims) {
-    for (const s of a.samplers ?? []) {
-      interpSet.add(s.interpolation ?? 'LINEAR');
-    }
-  }
-
-  if (interpSet.has('CUBICSPLINE')) {
-    warnings.push('Menggunakan interpolasi CUBICSPLINE (didukung penuh oleh Three.js KeyframeTrack)');
-  }
-
-  return {
-    valid: true,
-    magic,
-    version,
-    byteLength: buffer.byteLength,
-    meshCount: gltfJson.meshes?.length ?? 0,
-    materialCount: gltfJson.materials?.length ?? 0,
-    imageCount: gltfJson.images?.length ?? 0,
-    skinCount: skins.length,
-    maxJoints,
-    animationCount: anims.length,
-    interpolations: Array.from(interpSet),
-    warnings,
-  };
+interface LoadedAnimalBundle {
+  entryId: string;
+  kind: WildlifeKind;
+  scene: THREE.Group;
+  clips: THREE.AnimationClip[];
+  scaleFactor: number;
+  offsetX: number;
+  offsetY: number;
+  offsetZ: number;
 }
 
-type GlbMaterialKind = 'FOLIAGE' | 'WEAPON' | 'SOLID';
+interface LoadedPropBundle {
+  entry: PropAssetEntry;
+  scene: THREE.Group;
+  clips: THREE.AnimationClip[];
+  rawHeight: number;
+  centerOffsetX: number;
+  minY: number;
+  centerOffsetZ: number;
+}
 
-function normalizeGlbMaterial(mat: THREE.Material, kind: GlbMaterialKind): THREE.Material {
-  if (mat instanceof THREE.MeshStandardMaterial) {
-    if (mat.map) {
-      mat.map.colorSpace = THREE.SRGBColorSpace;
-      mat.map.anisotropy = 4;
-      mat.map.needsUpdate = true;
+const STAGE_ORDER: Record<AssetIntegrationStage, number> = {
+  DISCOVERED: 0,
+  PARSED: 1,
+  MESH_LOADED: 2,
+  MATERIAL_LOADED: 3,
+  RENDERED: 4,
+  ANIMATED: 5,
+};
+
+function computeGeometryBytes(geom: THREE.BufferGeometry): number {
+  let total = 0;
+  for (const attr of Object.values(geom.attributes)) {
+    if (attr && attr.array) {
+      total += attr.array.byteLength;
     }
-    if (mat.emissiveMap) {
-      mat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-    }
-    if (mat.transparent || mat.alphaTest > 0 || kind === 'FOLIAGE') {
-      // Alpha-tested foliage avoids WebGL sorting artifacts while staying double-sided
-      if (mat.map && mat.transparent) {
-        mat.alphaTest = Math.max(mat.alphaTest, 0.42);
-        mat.transparent = false;
-        mat.depthWrite = true;
+  }
+  if (geom.index && geom.index.array) {
+    total += geom.index.array.byteLength;
+  }
+  return total;
+}
+
+function collectTexturesFromMaterial(
+  mat: THREE.Material | THREE.Material[],
+  seenTextures: Set<string>
+): number {
+  const mats = Array.isArray(mat) ? mat : [mat];
+  let bytes = 0;
+  const texKeys = [
+    'map',
+    'normalMap',
+    'roughnessMap',
+    'metalnessMap',
+    'emissiveMap',
+    'aoMap',
+    'alphaMap',
+  ] as const;
+
+  for (const m of mats) {
+    const rec = m as unknown as Record<string, unknown>;
+    for (const k of texKeys) {
+      const tex = rec[k] as THREE.Texture | null | undefined;
+      if (tex && tex.uuid && !seenTextures.has(tex.uuid)) {
+        seenTextures.add(tex.uuid);
+        const img = tex.image as { width?: number; height?: number } | undefined;
+        const w = img?.width ?? 256;
+        const h = img?.height ?? 256;
+        bytes += w * h * 4;
       }
-      mat.side = THREE.DoubleSide;
-    } else {
-      // Solid opaque meshes (animals, weapons, rocks, trunks) use hardware back-face culling
-      mat.side = THREE.FrontSide;
     }
-    if (kind === 'WEAPON') {
-      mat.roughness = Math.max(0.22, Math.min(0.88, mat.roughness || 0.42));
-      mat.metalness = Math.max(0.15, Math.min(0.92, mat.metalness ?? 0.65));
-      mat.envMapIntensity = 0.85;
-    } else {
-      mat.roughness = Math.max(0.45, Math.min(0.95, mat.roughness || 0.78));
-      mat.metalness = Math.min(0.28, mat.metalness || 0.04);
-      mat.envMapIntensity = 0.58;
-    }
-    mat.needsUpdate = true;
   }
-  return mat;
+  return bytes;
 }
 
-class GlbAssetManagerImpl {
-  private readonly loadingManager = new THREE.LoadingManager();
-  private readonly gltfLoader: GLTFLoader;
-  private readonly bundleCache = new Map<string, Promise<LoadedGlbBundle>>();
-  private readonly loadedBundles = new Map<string, LoadedGlbBundle>();
-  private readonly natureVariantCache = new Map<string, NatureVariantPrototype>();
-  private readonly statusMap = new Map<string, AssetIntegrationStage>();
-  private readonly listeners = new Set<() => void>();
+function findVariantObject(scene: THREE.Group, variantName: string, index: number): THREE.Object3D {
+  const exact = scene.getObjectByName(variantName);
+  if (exact) return exact;
 
+  const lowerTarget = variantName.toLowerCase();
+  let fuzzyMatch: THREE.Object3D | null = null;
+  scene.traverse((obj) => {
+    if (!fuzzyMatch && obj.name && obj.name.toLowerCase() === lowerTarget) {
+      fuzzyMatch = obj;
+    }
+  });
+  if (fuzzyMatch) return fuzzyMatch;
+
+  // Fallback to direct mesh/group children if variant names differ inside GLB
+  const candidates: THREE.Object3D[] = [];
+  for (const child of scene.children) {
+    let hasMesh = false;
+    child.traverse((sub) => {
+      if ((sub as THREE.Mesh).isMesh) hasMesh = true;
+    });
+    if (hasMesh) candidates.push(child);
+  }
+  if (candidates.length > 0) {
+    return candidates[index % candidates.length];
+  }
+  return scene;
+}
+
+class GlbAssetManager {
+  private readonly loader = new GLTFLoader();
+  private readonly listeners = new Set<() => void>();
+  private readonly stages = new Map<string, AssetIntegrationStage>();
+
+  private readonly naturePrototypes = new Map<string, NatureVariantPrototype>();
+  private readonly naturePromises = new Map<NatureAssetId, Promise<void>>();
+  private readonly loadedNatureIds = new Set<NatureAssetId>();
+
+  private readonly animalBundles = new Map<WildlifeKind, LoadedAnimalBundle>();
+  private readonly animalPromises = new Map<WildlifeKind, Promise<LoadedAnimalBundle | null>>();
+
+  private readonly propBundles = new Map<PropAssetId, LoadedPropBundle>();
+  private readonly propPromises = new Map<PropAssetId, Promise<LoadedPropBundle | null>>();
+
+  private readonly seenTextureUuids = new Set<string>();
+  private estimatedBytes = 0;
   private activeAnimalSkeletons = 0;
   private activeAnimControllers = 0;
   private visibleVegetationInstances = 0;
+  private preloadPromise: Promise<void> | null = null;
 
   constructor() {
-    this.gltfLoader = new GLTFLoader(this.loadingManager);
-    for (const n of NATURE_ASSET_CATALOG) this.statusMap.set(n.id, 'DISCOVERED');
-    for (const a of ANIMAL_ASSET_CATALOG) this.statusMap.set(a.id, 'DISCOVERED');
-    for (const p of PROP_ASSET_CATALOG) this.statusMap.set(p.id, 'DISCOVERED');
+    for (const n of NATURE_ASSET_CATALOG) this.stages.set(n.id, 'DISCOVERED');
+    for (const a of ANIMAL_ASSET_CATALOG) this.stages.set(a.id, 'DISCOVERED');
+    for (const p of PROP_ASSET_CATALOG) this.stages.set(p.id, 'DISCOVERED');
   }
 
   public subscribe(listener: () => void): () => void {
@@ -242,400 +198,464 @@ class GlbAssetManagerImpl {
     };
   }
 
-  private emit(): void {
-    for (const l of this.listeners) l();
-  }
-
-  public setStage(id: string, stage: AssetIntegrationStage): void {
-    const order: AssetIntegrationStage[] = [
-      'DISCOVERED',
-      'PARSED',
-      'MESH_LOADED',
-      'MATERIAL_LOADED',
-      'RENDERED',
-      'ANIMATED',
-    ];
-    const prev = this.statusMap.get(id) ?? 'DISCOVERED';
-    if (order.indexOf(stage) > order.indexOf(prev)) {
-      this.statusMap.set(id, stage);
-      this.emit();
+  private emitChange(): void {
+    for (const listener of this.listeners) {
+      try {
+        listener();
+      } catch {
+        // Ignore subscriber UI errors during teardown
+      }
     }
   }
 
   public getStage(id: string): AssetIntegrationStage {
-    return this.statusMap.get(id) ?? 'DISCOVERED';
+    return this.stages.get(id) ?? 'DISCOVERED';
+  }
+
+  public setStage(id: string, stage: AssetIntegrationStage): void {
+    const prev = this.stages.get(id) ?? 'DISCOVERED';
+    if (STAGE_ORDER[stage] > STAGE_ORDER[prev]) {
+      this.stages.set(id, stage);
+      this.emitChange();
+    }
   }
 
   public updateRuntimeCounters(
-    activeSkeletons: number,
-    activeControllers: number,
-    visibleVegInstances: number
+    activeAnimalSkeletons: number,
+    activeAnimControllers: number,
+    visibleVegetationInstances: number
   ): void {
-    this.activeAnimalSkeletons = activeSkeletons;
-    this.activeAnimControllers = activeControllers;
-    this.visibleVegetationInstances = visibleVegInstances;
+    this.activeAnimalSkeletons = activeAnimalSkeletons;
+    this.activeAnimControllers = activeAnimControllers;
+    this.visibleVegetationInstances = visibleVegetationInstances;
   }
 
-  public getTelemetry(): AssetTelemetrySnapshot {
-    let textures = 0;
-    let totalBytes = 0;
-    for (const b of this.loadedBundles.values()) {
-      textures += b.textureCount;
-      totalBytes += b.validation.byteLength;
-    }
+  public getTelemetry(): GlbTelemetry {
+    const totalCatalogGlbs =
+      NATURE_ASSET_CATALOG.length + ANIMAL_ASSET_CATALOG.length + PROP_ASSET_CATALOG.length;
+    const loadedGlbCount =
+      this.loadedNatureIds.size + this.animalBundles.size + this.propBundles.size;
+
     return {
-      loadedGlbCount: this.loadedBundles.size,
-      totalCatalogGlbs:
-        NATURE_ASSET_CATALOG.length + ANIMAL_ASSET_CATALOG.length + PROP_ASSET_CATALOG.length,
-      variantPrototypeCount: this.natureVariantCache.size,
-      textureCount: textures,
+      loadedGlbCount,
+      totalCatalogGlbs,
+      variantPrototypeCount: this.naturePrototypes.size,
+      textureCount: this.seenTextureUuids.size,
+      estimatedCpuGpuMb: Math.round((this.estimatedBytes / (1024 * 1024)) * 10) / 10,
       activeAnimalSkeletons: this.activeAnimalSkeletons,
       activeAnimControllers: this.activeAnimControllers,
       visibleVegetationInstances: this.visibleVegetationInstances,
-      estimatedCpuGpuMb: Number(((totalBytes * 1.8) / (1024 * 1024)).toFixed(1)),
     };
   }
 
-  public getLoadedBundleSync(url: string): LoadedGlbBundle | null {
-    return this.loadedBundles.get(url) ?? null;
+  private loadGltf(url: string): Promise<GLTF> {
+    return new Promise((resolve, reject) => {
+      this.loader.load(url, resolve, undefined, reject);
+    });
   }
 
-  public hasAnimalBundle(kind: WildlifeKind): boolean {
-    const entry = getAnimalAssetEntry(kind);
-    return entry ? this.loadedBundles.has(entry.file) : false;
-  }
+  private ensureNaturePackLoaded(natureId: NatureAssetId): Promise<void> {
+    if (this.loadedNatureIds.has(natureId)) return Promise.resolve();
+    const existing = this.naturePromises.get(natureId);
+    if (existing) return existing;
 
-  public loadGlb(url: string, catalogId?: string): Promise<LoadedGlbBundle> {
-    const cached = this.bundleCache.get(url);
-    if (cached) return cached;
-
+    const entry: NatureAssetEntry = getNatureAssetEntry(natureId);
     const promise = (async () => {
-      const response = await fetch(url);
-      if (!response.ok) {
-        throw new Error(`Gagal memuat GLB ${url}: HTTP ${response.status}`);
-      }
-      const buffer = await response.arrayBuffer();
-      const validation = validateGlbBinaryBuffer(buffer, url);
-      if (!validation.valid) {
-        throw new Error(validation.warnings.join('; ') || `GLB tidak valid: ${url}`);
-      }
-      if (catalogId) this.setStage(catalogId, 'PARSED');
+      try {
+        const gltf = await this.loadGltf(entry.file);
+        this.setStage(entry.id, 'PARSED');
+        gltf.scene.updateMatrixWorld(true);
 
-      const gltf = await new Promise<GLTF>((resolve, reject) => {
-        this.gltfLoader.parse(buffer, '', resolve, reject);
-      });
-
-      const seenTextures = new Set<string>();
-      const seenMaterials = new Set<THREE.Material>();
-      let vertexCount = 0;
-      const isFoliagePack =
-        url.includes('/nature/') && !url.includes('rocks.glb') && !url.includes('dead_trees');
-      const matKind: GlbMaterialKind = url.includes('/weapon/')
-        ? 'WEAPON'
-        : isFoliagePack
-          ? 'FOLIAGE'
-          : 'SOLID';
-
-      gltf.scene.traverse((obj) => {
-        if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          const pos = mesh.geometry?.attributes?.position;
-          if (pos) vertexCount += pos.count;
-          const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          mats.forEach((m) => {
-            if (!m || seenMaterials.has(m)) return;
-            seenMaterials.add(m);
-            normalizeGlbMaterial(m, matKind);
-            if (m instanceof THREE.MeshStandardMaterial) {
-              if (m.map) seenTextures.add(m.map.uuid);
-              if (m.normalMap) seenTextures.add(m.normalMap.uuid);
-              if (m.roughnessMap) seenTextures.add(m.roughnessMap.uuid);
-            }
-          });
+        for (let idx = 0; idx < entry.variants.length; idx++) {
+          const variantName = entry.variants[idx];
+          const sourceObj = findVariantObject(gltf.scene, variantName, idx);
+          const proto = this.buildNatureVariantPrototype(entry, variantName, sourceObj);
+          if (proto) {
+            this.naturePrototypes.set(`${entry.id}::${idx}`, proto);
+          }
         }
-      });
 
-      const clipNames = gltf.animations.map((c) => c.name);
-      const bundle: LoadedGlbBundle = {
-        url,
-        gltf,
-        validation,
-        clipNames,
-        textureCount: seenTextures.size,
-        vertexCount,
-      };
-      this.loadedBundles.set(url, bundle);
-      if (catalogId) {
-        this.setStage(catalogId, 'MESH_LOADED');
-        this.setStage(catalogId, 'MATERIAL_LOADED');
+        this.loadedNatureIds.add(entry.id);
+        this.setStage(entry.id, 'MATERIAL_LOADED');
+        this.emitChange();
+      } catch (err) {
+        console.warn(`[GlbAssetManager] Failed to load nature GLB ${entry.file}:`, err);
+      } finally {
+        this.naturePromises.delete(natureId);
       }
-      this.emit();
-      return bundle;
     })();
 
-    promise.catch(() => {
-      this.bundleCache.delete(url);
-    });
-    this.bundleCache.set(url, promise);
+    this.naturePromises.set(natureId, promise);
     return promise;
   }
 
-  public async preloadWorldEssentials(): Promise<void> {
-    const tasks: Array<Promise<unknown>> = [
-      ...NATURE_ASSET_CATALOG.map((n) => this.loadGlb(n.file, n.id).catch(() => null)),
-      ...ANIMAL_ASSET_CATALOG.map((a) => this.loadGlb(a.file, a.id).catch(() => null)),
-      ...PROP_ASSET_CATALOG.map((p) => this.loadGlb(p.file, p.id).catch(() => null)),
-    ];
-    await Promise.all(tasks);
+  private buildNatureVariantPrototype(
+    entry: NatureAssetEntry,
+    variantName: string,
+    sourceObj: THREE.Object3D
+  ): NatureVariantPrototype | null {
+    sourceObj.updateMatrixWorld(true);
+    const sourceWorldPos = new THREE.Vector3();
+    sourceObj.getWorldPosition(sourceWorldPos);
+    const originShift = new THREE.Matrix4().makeTranslation(
+      -sourceWorldPos.x,
+      -sourceWorldPos.y,
+      -sourceWorldPos.z
+    );
+
+    const rawParts: Array<{ geometry: THREE.BufferGeometry; material: THREE.Material | THREE.Material[] }> = [];
+    const combinedBox = new THREE.Box3();
+    let hasBounds = false;
+
+    sourceObj.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.geometry) return;
+
+      const relMatrix = new THREE.Matrix4().multiplyMatrices(originShift, mesh.matrixWorld);
+      const geom = mesh.geometry.clone();
+      geom.applyMatrix4(relMatrix);
+      geom.computeBoundingBox();
+      if (geom.boundingBox) {
+        if (!hasBounds) {
+          combinedBox.copy(geom.boundingBox);
+          hasBounds = true;
+        } else {
+          combinedBox.union(geom.boundingBox);
+        }
+      }
+
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (!m) continue;
+        if ('side' in m && entry.category !== 'ROCK') {
+          (m as THREE.Material).side = THREE.DoubleSide;
+        }
+      }
+      this.estimatedBytes += computeGeometryBytes(geom);
+      this.estimatedBytes += collectTexturesFromMaterial(mesh.material, this.seenTextureUuids);
+      rawParts.push({ geometry: geom, material: mesh.material });
+    });
+
+    if (rawParts.length === 0 || !hasBounds) return null;
+
+    const rawSize = new THREE.Vector3();
+    const rawCenter = new THREE.Vector3();
+    combinedBox.getSize(rawSize);
+    combinedBox.getCenter(rawCenter);
+
+    const safeHeight = Math.max(0.05, rawSize.y);
+    const scaleFactor = entry.targetHeightMeters / safeHeight;
+
+    const normMatrix = new THREE.Matrix4()
+      .makeScale(scaleFactor, scaleFactor, scaleFactor)
+      .multiply(new THREE.Matrix4().makeTranslation(-rawCenter.x, -combinedBox.min.y, -rawCenter.z));
+
+    for (const part of rawParts) {
+      part.geometry.applyMatrix4(normMatrix);
+      part.geometry.computeBoundingBox();
+      part.geometry.computeBoundingSphere();
+    }
+
+    this.setStage(entry.id, 'MESH_LOADED');
+    return {
+      assetId: entry.id,
+      variantName,
+      parts: rawParts,
+      boundingSize: rawSize.multiplyScalar(scaleFactor),
+    };
+  }
+
+  public async requestNatureVariant(
+    natureId: NatureAssetId,
+    variantIndex: number
+  ): Promise<NatureVariantPrototype | null> {
+    await this.ensureNaturePackLoaded(natureId);
+    return this.getNatureVariantPrototypeSync(natureId, variantIndex);
   }
 
   public getNatureVariantPrototypeSync(
-    assetId: NatureAssetId,
-    variantIndex = 0
+    natureId: NatureAssetId,
+    variantIndex: number
   ): NatureVariantPrototype | null {
-    const entry = getNatureAssetEntry(assetId);
-    const bundle = this.loadedBundles.get(entry.file);
-    if (!bundle) return null;
-
-    const safeIdx = Math.abs(variantIndex) % entry.variants.length;
-    const variantName = entry.variants[safeIdx];
-    const cacheKey = `${assetId}::${variantName}`;
-    const existing = this.natureVariantCache.get(cacheKey);
-    if (existing) return existing;
-
-    const targetObj =
-      bundle.gltf.scene.getObjectByName(variantName) ??
-      bundle.gltf.scene.children[0]?.children[safeIdx] ??
-      bundle.gltf.scene;
-
-    const parts: NatureMeshPart[] = [];
-    const rootClone = targetObj.clone(true);
-    // Strip horizontal atlas layout offset so variant stands centered on origin
-    rootClone.position.set(0, 0, 0);
-    rootClone.updateMatrixWorld(true);
-
-    const rawBox = new THREE.Box3().setFromObject(rootClone);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    rawBox.getSize(size);
-    rawBox.getCenter(center);
-
-    const rawHeight = Math.max(0.001, size.y);
-    const uniformScale = entry.targetHeightMeters / rawHeight;
-
-    const normMatrix = new THREE.Matrix4();
-    const bakeGroup = new THREE.Group();
-    bakeGroup.add(rootClone);
-    rootClone.position.set(-center.x * uniformScale, -rawBox.min.y * uniformScale, -center.z * uniformScale);
-    rootClone.scale.multiplyScalar(uniformScale);
-    // Recompute properly: scale rootClone around origin first, then shift!
-    rootClone.scale.copy(targetObj.scale).multiplyScalar(uniformScale);
-    rootClone.position.set(0, 0, 0);
-    rootClone.updateMatrixWorld(true);
-
-    const scaledBox = new THREE.Box3().setFromObject(rootClone);
-    const scaledCenter = new THREE.Vector3();
-    scaledBox.getCenter(scaledCenter);
-    const shiftX = -scaledCenter.x;
-    const shiftY = -scaledBox.min.y;
-    const shiftZ = -scaledCenter.z;
-
-    rootClone.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        const m = child as THREE.Mesh;
-        const geo = m.geometry.clone();
-        normMatrix.makeTranslation(shiftX, shiftY, shiftZ).multiply(m.matrixWorld);
-        geo.applyMatrix4(normMatrix);
-        geo.computeBoundingBox();
-        geo.computeBoundingSphere();
-
-        const mats = Array.isArray(m.material) ? m.material : [m.material];
-        if (Array.isArray(m.material) && geo.groups.length > 0) {
-          // Multi-material primitive split for clean InstancedMesh & Group reuse
-          for (let i = 0; i < mats.length; i++) {
-            const grp = geo.groups[i];
-            if (!grp) continue;
-            const sub = i === 0 ? geo : geo.clone();
-            sub.clearGroups();
-            sub.setDrawRange(grp.start, grp.count);
-            parts.push({ geometry: sub, material: mats[i] });
-          }
-          if (parts.length === 0 && mats[0]) {
-            parts.push({ geometry: geo, material: mats[0] });
-          }
-        } else {
-          parts.push({ geometry: geo, material: mats[0] });
-        }
-      }
-    });
-
-    const proto: NatureVariantPrototype = {
-      assetId,
-      variantName,
-      parts,
-      height: entry.targetHeightMeters,
-    };
-    this.natureVariantCache.set(cacheKey, proto);
-    this.setStage(assetId, 'RENDERED');
-    return proto;
+    const entry = getNatureAssetEntry(natureId);
+    const len = Math.max(1, entry.variants.length);
+    const safeIdx = ((Math.trunc(variantIndex) % len) + len) % len;
+    return this.naturePrototypes.get(`${natureId}::${safeIdx}`) ?? null;
   }
 
   public instantiateNatureVariant(
-    assetId: NatureAssetId,
-    variantIndex = 0,
+    natureId: NatureAssetId,
+    variantIndex: number,
     scale = 1
   ): THREE.Group | null {
-    const proto = this.getNatureVariantPrototypeSync(assetId, variantIndex);
+    const proto = this.getNatureVariantPrototypeSync(natureId, variantIndex);
     if (!proto) return null;
-    const grp = new THREE.Group();
+
+    const group = new THREE.Group();
+    group.name = `${natureId}_${proto.variantName}`;
     for (const part of proto.parts) {
       const mesh = new THREE.Mesh(part.geometry, part.material);
-      grp.add(mesh);
+      mesh.userData.sharedGlbResource = true;
+      mesh.castShadow = false;
+      mesh.receiveShadow = false;
+      group.add(mesh);
     }
-    grp.scale.setScalar(scale);
-    return grp;
+    group.scale.setScalar(scale);
+    this.setStage(natureId, 'RENDERED');
+    return group;
   }
 
-  public requestNatureVariant(assetId: NatureAssetId, variantIndex = 0): Promise<NatureVariantPrototype | null> {
-    const entry = getNatureAssetEntry(assetId);
-    return this.loadGlb(entry.file, entry.id)
-      .then(() => this.getNatureVariantPrototypeSync(assetId, variantIndex))
-      .catch(() => null);
-  }
+  private ensureAnimalBundleLoaded(kind: WildlifeKind): Promise<LoadedAnimalBundle | null> {
+    const cached = this.animalBundles.get(kind);
+    if (cached) return Promise.resolve(cached);
 
-  public instantiateAnimalGlbSync(kind: WildlifeKind): {
-    root: THREE.Group;
-    modelRoot: THREE.Object3D;
-    clips: THREE.AnimationClip[];
-    entryId: string;
-  } | null {
+    const existing = this.animalPromises.get(kind);
+    if (existing) return existing;
+
     const entry = getAnimalAssetEntry(kind);
-    if (!entry) return null;
-    const bundle = this.loadedBundles.get(entry.file);
+    if (!entry) return Promise.resolve(null);
+
+    const promise = (async () => {
+      try {
+        const gltf = await this.loadGltf(entry.file);
+        this.setStage(entry.id, 'PARSED');
+
+        gltf.scene.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        const safeHeight = Math.max(0.05, size.y);
+        const scaleFactor = entry.targetHeightMeters / safeHeight;
+
+        gltf.scene.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.isMesh && mesh.geometry) {
+            this.estimatedBytes += computeGeometryBytes(mesh.geometry);
+            if (mesh.material) {
+              this.estimatedBytes += collectTexturesFromMaterial(
+                mesh.material,
+                this.seenTextureUuids
+              );
+            }
+          }
+        });
+
+        const bundle: LoadedAnimalBundle = {
+          entryId: entry.id,
+          kind,
+          scene: gltf.scene,
+          clips: gltf.animations ?? [],
+          scaleFactor,
+          offsetX: -center.x * scaleFactor,
+          offsetY: -box.min.y * scaleFactor,
+          offsetZ: -center.z * scaleFactor,
+        };
+
+        this.animalBundles.set(kind, bundle);
+        this.setStage(entry.id, 'MATERIAL_LOADED');
+        this.emitChange();
+        return bundle;
+      } catch (err) {
+        console.warn(`[GlbAssetManager] Failed to load animal GLB ${entry.file}:`, err);
+        return null;
+      } finally {
+        this.animalPromises.delete(kind);
+      }
+    })();
+
+    this.animalPromises.set(kind, promise);
+    return promise;
+  }
+
+  public hasAnimalBundle(kind: WildlifeKind): boolean {
+    return this.animalBundles.has(kind);
+  }
+
+  public async requestAnimalGlb(kind: WildlifeKind): Promise<AnimalInstanceResult | null> {
+    await this.ensureAnimalBundleLoaded(kind);
+    return this.instantiateAnimalGlbSync(kind);
+  }
+
+  public instantiateAnimalGlbSync(kind: WildlifeKind): AnimalInstanceResult | null {
+    const bundle = this.animalBundles.get(kind);
     if (!bundle) return null;
 
-    const cloned = SkeletonUtils.clone(bundle.gltf.scene);
-    cloned.updateMatrixWorld(true);
+    const modelRoot = SkeletonUtils.clone(bundle.scene);
+    modelRoot.scale.setScalar(bundle.scaleFactor);
+    modelRoot.position.set(bundle.offsetX, bundle.offsetY, bundle.offsetZ);
+    modelRoot.traverse((child) => {
+      child.userData.sharedGlbResource = true;
+    });
 
-    const box = new THREE.Box3().setFromObject(cloned);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
+    const root = new THREE.Group();
+    root.name = `animal_${bundle.entryId}`;
+    root.add(modelRoot);
 
-    const rawH = Math.max(0.05, size.y);
-    const scaleFactor = entry.targetHeightMeters / rawH;
-
-    const wrapper = new THREE.Group();
-    cloned.scale.multiplyScalar(scaleFactor);
-    cloned.position.set(
-      -center.x * scaleFactor,
-      -box.min.y * scaleFactor,
-      -center.z * scaleFactor
-    );
-    wrapper.add(cloned);
-
-    this.setStage(entry.id, 'RENDERED');
+    this.setStage(bundle.entryId, 'RENDERED');
     return {
-      root: wrapper,
-      modelRoot: cloned,
-      clips: bundle.gltf.animations,
-      entryId: entry.id,
+      entryId: bundle.entryId,
+      kind,
+      root,
+      modelRoot,
+      clips: bundle.clips,
     };
   }
 
-  public requestAnimalGlb(kind: WildlifeKind): Promise<{
-    root: THREE.Group;
-    modelRoot: THREE.Object3D;
-    clips: THREE.AnimationClip[];
-    entryId: string;
-  } | null> {
-    const entry = getAnimalAssetEntry(kind);
-    if (!entry) return Promise.resolve(null);
-    return this.loadGlb(entry.file, entry.id)
-      .then(() => this.instantiateAnimalGlbSync(kind))
-      .catch(() => null);
+  private ensurePropBundleLoaded(id: PropAssetId): Promise<LoadedPropBundle | null> {
+    const cached = this.propBundles.get(id);
+    if (cached) return Promise.resolve(cached);
+
+    const existing = this.propPromises.get(id);
+    if (existing) return existing;
+
+    const entry = getPropAssetEntry(id);
+    const promise = (async () => {
+      try {
+        const gltf = await this.loadGltf(entry.file);
+        this.setStage(entry.id, 'PARSED');
+
+        gltf.scene.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        gltf.scene.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.isMesh && mesh.geometry) {
+            this.estimatedBytes += computeGeometryBytes(mesh.geometry);
+            if (mesh.material) {
+              this.estimatedBytes += collectTexturesFromMaterial(
+                mesh.material,
+                this.seenTextureUuids
+              );
+            }
+          }
+        });
+
+        const bundle: LoadedPropBundle = {
+          entry,
+          scene: gltf.scene,
+          clips: gltf.animations ?? [],
+          rawHeight: Math.max(0.05, size.y),
+          centerOffsetX: center.x,
+          minY: box.min.y,
+          centerOffsetZ: center.z,
+        };
+
+        this.propBundles.set(id, bundle);
+        this.setStage(entry.id, 'MATERIAL_LOADED');
+        this.emitChange();
+        return bundle;
+      } catch (err) {
+        console.warn(`[GlbAssetManager] Failed to load prop GLB ${entry.file}:`, err);
+        return null;
+      } finally {
+        this.propPromises.delete(id);
+      }
+    })();
+
+    this.propPromises.set(id, promise);
+    return promise;
   }
 
   public hasPropBundle(id: PropAssetId): boolean {
-    const entry = getPropAssetEntry(id);
-    return this.loadedBundles.has(entry.file);
+    return this.propBundles.has(id);
   }
 
   public instantiateWeaponGlbSync(
     id: 'axe_battle' | 'hammer_war',
-    targetLengthMeters?: number
+    targetHeight?: number
   ): THREE.Group | null {
-    const entry = getPropAssetEntry(id);
-    const bundle = this.loadedBundles.get(entry.file);
+    const bundle = this.propBundles.get(id);
     if (!bundle) return null;
 
-    const cloned = bundle.gltf.scene.clone(true);
-    cloned.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(cloned);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-
-    const rawH = Math.max(0.05, size.y);
-    const scaleFactor = (targetLengthMeters ?? entry.targetHeightMeters) / rawH;
-
-    const wrapper = new THREE.Group();
-    cloned.scale.multiplyScalar(scaleFactor);
+    const scale = (targetHeight ?? bundle.entry.targetHeightMeters) / bundle.rawHeight;
+    const cloned = bundle.scene.clone(true);
+    cloned.scale.setScalar(scale);
     cloned.position.set(
-      -center.x * scaleFactor,
-      -box.min.y * scaleFactor,
-      -center.z * scaleFactor
+      -bundle.centerOffsetX * scale,
+      -bundle.minY * scale,
+      -bundle.centerOffsetZ * scale
     );
-    wrapper.add(cloned);
-    wrapper.traverse((child) => {
+    cloned.traverse((child) => {
       child.userData.sharedGlbResource = true;
     });
-    this.setStage(entry.id, 'RENDERED');
-    return wrapper;
+
+    const root = new THREE.Group();
+    root.name = `weapon_${id}`;
+    root.add(cloned);
+    this.setStage(id, 'RENDERED');
+    return root;
   }
 
-  public instantiateMannequinGlbSync(targetHeightMeters = 1.72): {
-    root: THREE.Group;
-    modelRoot: THREE.Object3D;
-    clips: THREE.AnimationClip[];
-    entryId: PropAssetId;
-  } | null {
-    const entry = getPropAssetEntry('training_mannequin');
-    const bundle = this.loadedBundles.get(entry.file);
+  public instantiateMannequinGlbSync(targetHeight?: number): MannequinInstanceResult | null {
+    const bundle = this.propBundles.get('training_mannequin');
     if (!bundle) return null;
 
-    const cloned = SkeletonUtils.clone(bundle.gltf.scene);
-    cloned.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(cloned);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-
-    const rawH = Math.max(0.1, size.y);
-    const scaleFactor = targetHeightMeters / rawH;
-
-    const wrapper = new THREE.Group();
-    cloned.scale.multiplyScalar(scaleFactor);
-    cloned.position.set(
-      -center.x * scaleFactor,
-      -box.min.y * scaleFactor,
-      -center.z * scaleFactor
+    const scale = (targetHeight ?? bundle.entry.targetHeightMeters) / bundle.rawHeight;
+    const modelRoot = SkeletonUtils.clone(bundle.scene);
+    modelRoot.scale.setScalar(scale);
+    modelRoot.position.set(
+      -bundle.centerOffsetX * scale,
+      -bundle.minY * scale,
+      -bundle.centerOffsetZ * scale
     );
-    wrapper.add(cloned);
-    wrapper.traverse((child) => {
+    modelRoot.traverse((child) => {
       child.userData.sharedGlbResource = true;
     });
-    this.setStage(entry.id, 'RENDERED');
+
+    const root = new THREE.Group();
+    root.name = 'training_mannequin';
+    root.add(modelRoot);
+    this.setStage('training_mannequin', 'RENDERED');
+
     return {
-      root: wrapper,
-      modelRoot: cloned,
-      clips: bundle.gltf.animations,
-      entryId: 'training_mannequin',
+      root,
+      modelRoot,
+      clips: bundle.clips,
     };
+  }
+
+  public preloadWorldEssentials(): Promise<void> {
+    if (this.preloadPromise) return this.preloadPromise;
+
+    this.preloadPromise = (async () => {
+      // Phase 1: Essential ground/village vegetation & weapons
+      await Promise.allSettled([
+        this.ensureNaturePackLoaded('grass'),
+        this.ensureNaturePackLoaded('flowers'),
+        this.ensureNaturePackLoaded('bushes'),
+        this.ensureNaturePackLoaded('rocks'),
+        this.ensureNaturePackLoaded('trees'),
+        this.ensurePropBundleLoaded('axe_battle'),
+        this.ensurePropBundleLoaded('hammer_war'),
+      ]);
+
+      // Phase 2: Remaining biome trees, floral bushes, and training mannequin
+      await Promise.allSettled([
+        this.ensureNaturePackLoaded('birch_trees'),
+        this.ensureNaturePackLoaded('maple_trees'),
+        this.ensureNaturePackLoaded('pine_trees'),
+        this.ensureNaturePackLoaded('palm_trees'),
+        this.ensureNaturePackLoaded('dead_trees_a'),
+        this.ensureNaturePackLoaded('dead_trees_b'),
+        this.ensureNaturePackLoaded('flower_bushes'),
+        this.ensurePropBundleLoaded('training_mannequin'),
+      ]);
+
+      // Phase 3: Wildlife & domestic animal GLBs
+      await Promise.allSettled(
+        ANIMAL_ASSET_CATALOG.map((animal) => this.ensureAnimalBundleLoaded(animal.kind))
+      );
+    })();
+
+    return this.preloadPromise;
   }
 }
 
-export const glbAssetManager = new GlbAssetManagerImpl();
+export const glbAssetManager = new GlbAssetManager();

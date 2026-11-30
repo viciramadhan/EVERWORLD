@@ -40,7 +40,10 @@ import {
   WeatherType,
   createDefaultEconomy,
 } from '../model/worldModels';
+import { BurialAndLegacyEngine } from './BurialAndLegacyEngine';
 import { EcologyEngine } from './ecologyEngine';
+import { initializeHumanDefaults } from './HumanLifeEngine';
+import { LifeSimulationKernel } from './LifeSimulationKernel';
 import { NpcLifeSimulator } from './npcLifeSimulator';
 import { SeededRandom } from './prng';
 import { TechAndPoliticsEngine } from './techAndPoliticsEngine';
@@ -468,11 +471,22 @@ export const WorldSimulationFactory = {
     TerrainEngine.configure(worldConfig);
 
     const regions = createRegions(worldConfig);
-    const buildings = createInitialBuildings(worldConfig);
+    const buildings = BurialAndLegacyEngine.ensureCemeteryBuilding(createInitialBuildings(worldConfig));
     const roads = createInitialRoads(buildings, worldConfig);
-    const npcs = createInitialCitizens(buildings, worldConfig);
+    const initialTime = { minuteOfDay: 480, day: 1, year: 1, season: Season.SEMI };
+    const npcs = createInitialCitizens(buildings, worldConfig).map((npc) =>
+      initializeHumanDefaults(npc, buildings, initialTime)
+    );
     const nodes = createWorldResources(buildings, roads, worldConfig);
     const wildlife = EcologyEngine.spawnInitialWildlife(worldConfig, buildings);
+    const lifeSim = LifeSimulationKernel.createInitialLifeSimState({
+      config: worldConfig,
+      time: initialTime,
+      buildings,
+      resourceNodes: nodes,
+      weather: WeatherType.CERAH,
+      windStrength: 0.25,
+    });
 
     const [spawnX, spawnZ]: [number, number] =
       heroProfile.originRegionId === 'reg_oakhaven'
@@ -591,7 +605,7 @@ export const WorldSimulationFactory = {
       hasExistingSave: false,
       offlineSummary: null,
       worldConfig,
-      time: { minuteOfDay: 480, day: 1, year: 1, season: Season.SEMI },
+      time: initialTime,
       weather: WeatherType.CERAH,
       windStrength: 0.25,
       player,
@@ -601,6 +615,7 @@ export const WorldSimulationFactory = {
       buildings,
       roads,
       resourceNodes: nodes,
+      lifeSim,
       economy: {
         ...baseEcon,
         foodSupply: Math.max(18, 36 + tierDelta),

@@ -52,6 +52,13 @@ import {
   getQuestProgressRatio,
   hexToCss,
 } from '../../model/worldModels';
+import {
+  DISASTER_DISPLAY,
+  DisasterType,
+  HUMAN_LIFECYCLE_STAGE_DISPLAY,
+  PLANT_LIFECYCLE_DISPLAY,
+} from '../../model/lifeModels';
+import { DISEASE_CATALOG } from '../../engine/DiseaseEngine';
 import { HeroPreviewViewport } from '../world/HeroPreviewViewport';
 import { ModelPreviewViewport } from '../world/ModelPreviewViewport';
 import { NatureCatalogueContent, WildlifeEncyclopediaContent } from './WildlifeAndNatureSheets';
@@ -253,6 +260,7 @@ const BuildMenuContent: React.FC<{
     BuildingType.STORAGE_SHED,
     BuildingType.PLAYER_CABIN,
     BuildingType.FARM,
+    BuildingType.CLINIC,
     BuildingType.LANTERN_POST,
     BuildingType.DOCK,
     BuildingType.FORGE,
@@ -762,6 +770,69 @@ const SocietyAndPoliticsContent: React.FC<{
         </div>
       </div>
 
+      {state.lifeSim && (
+        <>
+          <div className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/60 p-3 space-y-1.5">
+            <div className="text-sm font-semibold text-[#D9AD5B]">
+              Ekosistem, Jaring Makanan & Iklim
+            </div>
+            <div className="text-xs text-[#F2ECE0] font-mono-tabular">
+              Biodiversitas: {state.lifeSim.biodiversityScore}% • Jaring Makanan:{' '}
+              {state.lifeSim.foodWebHealth}% • Suhu: {state.lifeSim.climateTemperatureC.toFixed(1)}°C
+              {' • '}Curah Hujan: {state.lifeSim.rainfallMmPerDay.toFixed(1)} mm/hari
+            </div>
+            <div className="text-xs text-[#AAB8C2] font-mono-tabular">
+              Serangga: {state.lifeSim.microPopulations.insects} • Penyerbuk:{' '}
+              {state.lifeSim.microPopulations.pollinators} • Katak:{' '}
+              {state.lifeSim.microPopulations.frogs} • Ular:{' '}
+              {state.lifeSim.microPopulations.snakes} • Elang:{' '}
+              {state.lifeSim.microPopulations.raptors} • Pengurai:{' '}
+              {state.lifeSim.microPopulations.decomposers}
+            </div>
+            <div className="text-xs text-[#AAB8C2]">
+              Tekanan Manusia — Deforestasi:{' '}
+              {Math.round(state.lifeSim.humanImpact.cumulativeDeforestation * 100)}% • Limpasan
+              Sedimen: {Math.round(state.lifeSim.humanImpact.sedimentRunoff * 100)}% • Polusi Air:{' '}
+              {Math.round(state.lifeSim.humanImpact.waterContamination * 100)}%
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/60 p-3 space-y-1.5">
+            <div className="text-sm font-semibold text-[#F2ECE0]">
+              Risiko & Bencana Alam ({state.lifeSim.activeDisasters.length} aktif)
+            </div>
+            <div className="text-xs text-[#AAB8C2] font-mono-tabular">
+              {(Object.keys(DISASTER_DISPLAY) as DisasterType[])
+                .map(
+                  (d) =>
+                    `${DISASTER_DISPLAY[d]}: ${Math.round((state.lifeSim?.disasterRisks[d] ?? 0) * 100)}%`
+                )
+                .join(' • ')}
+            </div>
+            {state.lifeSim.activeDisasters.map((dis) => (
+              <div key={dis.id} className="text-xs text-[#DF5959]">
+                • {dis.damageReport} (Sisa {dis.remainingDays.toFixed(1)} hari)
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/60 p-3 space-y-1">
+            <div className="text-sm font-semibold text-[#F2ECE0]">
+              Pemakaman & Catatan Leluhur ({state.lifeSim.cemetery.graves.length} makam)
+            </div>
+            <div className="text-xs text-[#AAB8C2]">
+              Total Kelahiran: {state.lifeSim.totalBirths} • Total Wafat:{' '}
+              {state.lifeSim.totalDeaths}
+            </div>
+            {state.lifeSim.cemetery.graves.slice(-5).map((g) => (
+              <div key={g.id} className="text-xs text-[#D9AD5B]">
+                • {g.inscription} — {g.familySummary}
+              </div>
+            ))}
+          </div>
+        </>
+      )}
+
       <div className="text-xs font-semibold text-[#F2ECE0] pt-1">Pilih Kebijakan & Dekrit Desa</div>
       {Object.values(VillagePolicy).map((policy) => {
         const meta = VILLAGE_POLICY_META[policy];
@@ -865,8 +936,11 @@ const EntityInspectorContent: React.FC<{
                   {npc.name} • {OCCUPATION_INFO[npc.occupation].displayName}
                 </h3>
                 <p className="text-xs text-[#AAB8C2]">
-                  Usia {npc.ageYears} th ({LIFE_STAGE_DISPLAY[npc.lifeStage]}) • Sifat:{' '}
-                  {PERSONALITY_DISPLAY[npc.personality]} • Koin: {npc.coins}
+                  Usia {npc.ageYears} th (
+                  {npc.detailedLifeStage
+                    ? HUMAN_LIFECYCLE_STAGE_DISPLAY[npc.detailedLifeStage]
+                    : LIFE_STAGE_DISPLAY[npc.lifeStage]}
+                  ) • Sifat: {PERSONALITY_DISPLAY[npc.personality]} • Koin: {npc.coins}
                 </p>
               </div>
               <div className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/60 p-3 space-y-1 text-xs">
@@ -877,9 +951,22 @@ const EntityInspectorContent: React.FC<{
                   Keahlian: Lv.{npc.skillLevel}/5 • Relasi denganmu: {playerRel}/100
                 </div>
                 <div className="text-[#AAB8C2] font-mono-tabular">
-                  Energi: {Math.trunc(npc.energy)}% • Kenyang: {Math.trunc(npc.hunger)}% • Sosial:{' '}
-                  {Math.trunc(npc.social)}%
+                  Kesehatan: {Math.trunc(npc.health ?? 100)}/{Math.trunc(npc.maxHealth ?? 100)} •
+                  Energi: {Math.trunc(npc.energy)}% • Kenyang: {Math.trunc(npc.hunger)}%
                 </div>
+                {npc.birthYear && (
+                  <div className="text-[#AAB8C2]">
+                    Lahir: Tahun {npc.birthYear}, Hari {npc.birthDay ?? 1}
+                    {npc.isPregnant ? ' • Sedang Mengandung' : ''}
+                  </div>
+                )}
+                {npc.diseaseState && (
+                  <div className="text-[#DF5959]">
+                    Kondisi Medis: {DISEASE_CATALOG[npc.diseaseState.diseaseId].displayName} (
+                    {npc.diseaseState.stage}
+                    {npc.diseaseState.treated ? ' • Dirawat Klinik' : ''})
+                  </div>
+                )}
                 <div className="text-[#F2ECE0]">Pasangan: {partnerName}</div>
                 {childrenNames.length > 0 && (
                   <div className="text-[#F2ECE0]">Anak: {childrenNames.join(', ')}</div>
@@ -969,12 +1056,26 @@ const EntityInspectorContent: React.FC<{
           if (!node) return <div className="text-sm text-[#AAB8C2]">Objek tidak ditemukan.</div>;
           const meta = RESOURCE_NODE_META[node.type];
           const yieldMeta = RESOURCE_ITEM_META[meta.yieldItem];
+          const linkedPlant = state.lifeSim?.plants.find((pl) => pl.linkedNodeId === node.id);
           return (
             <>
               <h3 className="font-display text-lg font-bold text-[#F2ECE0]">{meta.displayName}</h3>
               <p className="text-sm text-[#F2ECE0]">
                 Menghasilkan: {yieldMeta.displayName} • Tersisa: {node.remaining} unit
               </p>
+              {linkedPlant && (
+                <div className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/60 p-3 space-y-1 text-xs">
+                  <div className="text-[#56C27D] font-semibold">
+                    Fase Biologis: {PLANT_LIFECYCLE_DISPLAY[linkedPlant.stage]} (Gen{' '}
+                    {linkedPlant.generation})
+                  </div>
+                  <div className="text-[#AAB8C2] font-mono-tabular">
+                    Kesehatan: {Math.round(linkedPlant.health)}% • Hidrasi:{' '}
+                    {Math.round(linkedPlant.hydration * 100)}% • Nutrisi:{' '}
+                    {Math.round(linkedPlant.nutrients * 100)}%
+                  </div>
+                </div>
+              )}
               <p className="text-xs text-[#AAB8C2]">
                 Dekati objek ini lalu tekan Kumpulkan atau tombol AKSI untuk menambang atau memanen.
               </p>
@@ -1037,11 +1138,25 @@ const EntityInspectorContent: React.FC<{
                   <span>
                     HP {Math.trunc(w.health)}/{Math.trunc(w.maxHealth)}
                   </span>
-                  <span>Stamina {Math.trunc(w.stamina)}%</span>
+                  <span>
+                    Stamina {Math.trunc(w.stamina)}% • Usia {Math.trunc(w.ageDays)} hr
+                  </span>
                 </div>
                 <div className="text-[#56C27D]">
-                  Perilaku: {w.behaviorState} • Animasi: {w.animState}
+                  Fase: {w.lifecycleStage ?? 'ADULT'} ({w.sex ?? 'F'}) • Perilaku: {w.behaviorState}
                 </div>
+                {typeof w.hunger === 'number' && typeof w.thirst === 'number' && (
+                  <div className="text-[#AAB8C2] font-mono-tabular">
+                    Kenyang: {Math.trunc(w.hunger)}% • Hidrasi: {Math.trunc(w.thirst)}%
+                    {w.isPregnant ? ' • Mengandung' : ''}
+                  </div>
+                )}
+                {w.diseaseState && (
+                  <div className="text-[#DF5959]">
+                    Penyakit: {DISEASE_CATALOG[w.diseaseState.diseaseId].displayName} (
+                    {w.diseaseState.stage})
+                  </div>
+                )}
                 {w.herdId && <div className="text-[#AAB8C2]">Kawanan: {w.herdId}</div>}
                 <p className="text-[#AAB8C2] pt-0.5">{meta.behaviorDesc}</p>
               </div>

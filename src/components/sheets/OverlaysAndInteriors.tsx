@@ -49,6 +49,20 @@ export const OfflineCatchupDialog: React.FC<{
           <p>• Produksi Pangan: +{summary.foodProduced}</p>
           <p>• Produksi Kayu: +{summary.woodProduced}</p>
           <p>• Produksi Batu: +{summary.stoneProduced}</p>
+          {(summary.births || summary.deaths || summary.gravesAdded || summary.plantSeedsSprouted || summary.disastersOccurred) ? (
+            <div className="pt-1.5 border-t border-[#3B4D5C]/50 text-xs text-[#AAB8C2] space-y-0.5">
+              <div>
+                • Dinamika Ekosistem: {summary.plantSeedsSprouted ?? 0} bibit tumbuh,{' '}
+                {summary.births ?? 0} kelahiran warga, {summary.deaths ?? 0} wafat (
+                {summary.gravesAdded ?? 0} makam)
+              </div>
+              {(summary.disastersOccurred ?? 0) > 0 && (
+                <div className="text-[#DF5959]">
+                  • Bencana Alam Terjadi: {summary.disastersOccurred} kejadian
+                </div>
+              )}
+            </div>
+          ) : null}
           {summary.architectEvents.length > 0 && (
             <div className="pt-2 border-t border-[#3B4D5C]/60 space-y-1">
               <div className="text-xs font-semibold text-[#F2ECE0]">

@@ -738,6 +738,45 @@ export function buildBuildingGroup(
       break;
     }
 
+    case BuildingType.CLINIC: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.8, 0.04, d + 0.8);
+      addPart(g, GEO_BOX, stdMat(0x788087, 0.88), 0, 0.3, 0, w + 0.3, 0.6, d + 0.3);
+      addPart(g, GEO_BOX, stdMat(0xf0eadc, 0.82), 0, 1.8, 0, w, 2.4, d);
+      addPart(g, GEO_ROOF, stdMat(0x2e7d5e, 0.78), 0, 3.0, 0, w + 0.2, 1.5, d + 0.2);
+      // Herbal clinic cross emblem
+      const crossMat = stdMat(0x3ba874, 0.55, 0.1, 0x1e6644, 0.45);
+      addPart(g, GEO_BOX, crossMat, 0, 2.1, d * 0.5 + 0.06, 0.26, 0.78, 0.08);
+      addPart(g, GEO_BOX, crossMat, 0, 2.1, d * 0.5 + 0.06, 0.78, 0.26, 0.08);
+      // Planter boxes outside clinic
+      addPart(g, GEO_BOX, stdMat(0x6e4a2e, 0.85), -1.4, 0.4, d * 0.5 + 0.35, 1.1, 0.4, 0.45);
+      addPart(g, GEO_BOX, stdMat(0x4f9c54, 0.8), -1.4, 0.68, d * 0.5 + 0.35, 0.95, 0.28, 0.35);
+      break;
+    }
+
+    case BuildingType.CEMETERY: {
+      // Low perimeter stone border posts, memorial arch gate, and sanctuary ground
+      const stoneMat = stdMat(0x7e858c, 0.9);
+      const darkStone = stdMat(0x5b6269, 0.92);
+      addPart(g, GEO_BOX, stdMat(0x4f6148, 0.95), 0, 0.03, 0, w, 0.06, d);
+      // Entrance stone arch on south side
+      addPart(g, GEO_BOX, stoneMat, -1.0, 1.25, d * 0.5, 0.45, 2.5, 0.45);
+      addPart(g, GEO_BOX, stoneMat, 1.0, 1.25, d * 0.5, 0.45, 2.5, 0.45);
+      addPart(g, GEO_BOX, darkStone, 0, 2.6, d * 0.5, 2.6, 0.38, 0.52);
+      // Corner stone markers
+      for (const [cx, cz] of [
+        [-w * 0.48, -d * 0.48],
+        [w * 0.48, -d * 0.48],
+        [-w * 0.48, d * 0.48],
+        [w * 0.48, d * 0.48],
+      ]) {
+        addPart(g, GEO_BOX, darkStone, cx, 0.48, cz, 0.36, 0.96, 0.36);
+      }
+      // Central memorial obelisk
+      addPart(g, GEO_BOX, darkStone, 0, 0.3, -d * 0.35, 1.1, 0.6, 1.1);
+      addPart(g, GEO_BOX, stoneMat, 0, 1.3, -d * 0.35, 0.55, 1.6, 0.55);
+      break;
+    }
+
     default: {
       // Half-timbered house, market, workshop, inn, cabin, storage shed
       const wallH = 2.25 + (bld.level - 1) * 1.1;

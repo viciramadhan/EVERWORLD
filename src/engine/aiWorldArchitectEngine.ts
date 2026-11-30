@@ -68,6 +68,10 @@ function defaultFurnitureFor(type: BuildingType): string[] {
       return ['Tungku Baja', 'Paron Tempa', 'Rak Senjata'];
     case BuildingType.STORAGE_SHED:
       return ['Peti Kayu', 'Rak Logistik'];
+    case BuildingType.CLINIC:
+      return ['Meja Apotek Herbal', 'Ranjang Perawatan', 'Lemari Ramuan'];
+    case BuildingType.CEMETERY:
+      return ['Gerbang Batu', 'Pohon Kenangan', 'Batu Nisan'];
     case BuildingType.STARTER_HOUSE:
     case BuildingType.PLAYER_CABIN:
       return ['Tempat Tidur', 'Meja Kayu', 'Perapian'];
@@ -361,6 +365,8 @@ export const AiWorldArchitectEngine = {
     }
 
     // Priority B: Utility-driven building & regional expansion
+    const hasClinic = curBuildings.some((b) => b.type === BuildingType.CLINIC);
+    const hasIllCitizen = curNpcs.some((n) => Boolean(n.diseaseState));
     const hasWorkshop = curBuildings.some((b) => b.type === BuildingType.WORKSHOP);
     const hasLanterns = curBuildings.some((b) => b.type === BuildingType.LANTERN_POST);
     const hasGranary = curBuildings.some((b) => b.type === BuildingType.GRANARY);
@@ -383,6 +389,13 @@ export const AiWorldArchitectEngine = {
 
     let plan: PlanCandidate | null = null;
     if (
+      !hasClinic &&
+      (hasIllCitizen || curEconomy.prosperity >= 46) &&
+      curEconomy.woodSupply >= 10 &&
+      curEconomy.stoneSupply >= 8
+    ) {
+      plan = { type: BuildingType.CLINIC, title: 'Klinik Herbal Everdale', woodCost: 10, stoneCost: 8 };
+    } else if (
       !hasWorkshop &&
       curNpcs.length >= 8 &&
       curEconomy.prosperity >= 42 &&

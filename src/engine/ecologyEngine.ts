@@ -10,6 +10,8 @@ import {
   WorldType,
 } from '../model/blueprintModels';
 import { Building, WeatherType } from '../model/worldModels';
+import { AnimalLifecycleStage, DiseaseStage } from '../model/lifeModels';
+import { initializeAnimalDefaults } from './AnimalLifeEngine';
 import { SeededRandom, hashString } from './prng';
 import { TerrainBiome, TerrainEngine } from './terrainEngine';
 
@@ -35,7 +37,7 @@ function createEntity(
 ): WildlifeEntity {
   const meta = WILDLIFE_KIND_META[kind];
   const h = TerrainEngine.getHeight(x, z);
-  return {
+  const raw: WildlifeEntity = {
     id,
     kind,
     category: meta.category,
@@ -56,6 +58,7 @@ function createEntity(
     stateTimer: 1.5 + rng.nextFloat() * 4.0,
     ageDays: 30 + Math.floor(rng.nextFloat() * 240),
   };
+  return initializeAnimalDefaults(raw, Number.parseInt(id.replace(/\D/g, ''), 10) || 1);
 }
 
 function findValidSpot(
@@ -196,12 +199,36 @@ export const EcologyEngine = {
     const alertDist = playerCrouching ? 2.6 : playerSprinting ? 10.5 : 6.0;
 
     // Pre-index wolves and herd centers cleanly without heavy allocation
-    const wolves = wildlife.filter((a) => a.kind === WildlifeKind.WOLF);
+    const wolves = wildlife.filter(
+      (a) =>
+        a.kind === WildlifeKind.WOLF &&
+        a.health > 0 &&
+        a.lifecycleStage !== AnimalLifecycleStage.DEAD &&
+        a.lifecycleStage !== AnimalLifecycleStage.DECOMPOSING
+    );
     const prey = wildlife.filter(
-      (a) => a.kind === WildlifeKind.DEER || a.kind === WildlifeKind.FOX
+      (a) =>
+        (a.kind === WildlifeKind.DEER || a.kind === WildlifeKind.FOX) &&
+        a.health > 0 &&
+        a.lifecycleStage !== AnimalLifecycleStage.DEAD &&
+        a.lifecycleStage !== AnimalLifecycleStage.DECOMPOSING
     );
 
     return wildlife.map((w) => {
+      if (
+        w.health <= 0 ||
+        w.lifecycleStage === AnimalLifecycleStage.DEAD ||
+        w.lifecycleStage === AnimalLifecycleStage.DECOMPOSING
+      ) {
+        return {
+          ...w,
+          behaviorState: 'REST',
+          animState: 'DEATH',
+          targetX: w.x,
+          targetZ: w.z,
+        };
+      }
+
       const distToPlayer = Math.hypot(w.x - playerX, w.z - playerZ);
 
       // 3-Tier Distance LOD:
@@ -232,7 +259,8 @@ export const EcologyEngine = {
       let nextStamina = Math.min(100, w.stamina + 4.5 * dt);
       let tx = w.targetX;
       let tz = w.targetZ;
-      let speedMult = speedScale;
+      let speedMult =
+        speedScale * (w.diseaseState?.stage === DiseaseStage.INFECTED ? 0.58 : 1.0);
       let nextAnim: WildlifeAnimState = w.animState;
 
       // Companion follow/patrol logic (Husky & Shiba Inu)

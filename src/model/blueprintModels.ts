@@ -1,4 +1,5 @@
 import type { ResourceItem } from './worldModels';
+import type { AnimalLifecycleStage, DiseaseInstance } from './lifeModels';
 
 export enum GameFlowStage {
   TITLE_MENU = 'TITLE_MENU',
@@ -742,6 +743,19 @@ export interface WildlifeEntity {
   animState: WildlifeAnimState;
   stateTimer: number;
   ageDays: number;
+  lifecycleStage?: AnimalLifecycleStage;
+  hunger?: number;
+  thirst?: number;
+  sex?: 'M' | 'F';
+  isPregnant?: boolean;
+  gestationDaysRemaining?: number;
+  reproductionCooldownDays?: number;
+  deadDays?: number;
+  territoryX?: number;
+  territoryZ?: number;
+  parentId?: string | null;
+  diseaseState?: DiseaseInstance | null;
+  causeOfDeath?: string | null;
 }
 
 export enum ChronicleCategory {
@@ -751,6 +765,7 @@ export enum ChronicleCategory {
   ECONOMY = 'ECONOMY',
   TECH_MAGIC = 'TECH_MAGIC',
   ECOLOGY = 'ECOLOGY',
+  DISASTER = 'DISASTER',
   HERO = 'HERO',
 }
 
@@ -761,6 +776,7 @@ export const CHRONICLE_CATEGORY_DISPLAY: Record<ChronicleCategory, string> = {
   [ChronicleCategory.ECONOMY]: 'Ekonomi',
   [ChronicleCategory.TECH_MAGIC]: 'Teknologi',
   [ChronicleCategory.ECOLOGY]: 'Ekologi',
+  [ChronicleCategory.DISASTER]: 'Bencana Alam',
   [ChronicleCategory.HERO]: 'Pahlawan',
 };
 

@@ -8,11 +8,13 @@ import {
   EverworldUiState,
   OfflineSimulationSummary,
   ResourceItem,
+  ResourceNodeType,
   SEASON_DISPLAY,
   Season,
   WeatherType,
 } from '../model/worldModels';
 import { AiWorldArchitectEngine } from '../engine/aiWorldArchitectEngine';
+import { LifeSimulationKernel, toTotalGameMinutes } from '../engine/LifeSimulationKernel';
 import { ObjectRepairEngine } from '../engine/objectRepairEngine';
 import { TechAndPoliticsEngine } from '../engine/techAndPoliticsEngine';
 import { TerrainEngine } from '../engine/terrainEngine';
@@ -21,7 +23,7 @@ const WORLD_SAVE_KEY = 'everworld_world_save';
 const WORLD_SAVE_BAK_KEY = 'everworld_world_save_bak';
 const ARCHITECT_LOG_KEY = 'everworld_world_architect';
 const ARCHITECT_LOG_BAK_KEY = 'everworld_world_architect_bak';
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 const MAX_OFFLINE_GAME_HOURS = 24;
 const REAL_SECONDS_PER_OFFLINE_GAME_HOUR = 30;
@@ -163,7 +165,7 @@ export const SaveRepository = {
       };
     });
 
-    return {
+    const baseMigrated: EverworldUiState = {
       ...raw,
       isLoaded: true,
       hasExistingSave: true,
@@ -179,30 +181,60 @@ export const SaveRepository = {
         inventory: raw.player.inventory || { [ResourceItem.WOOD]: 6 },
       },
     };
+    return LifeSimulationKernel.ensureLifeSimState(baseMigrated);
   },
 
   runBoundedOfflineCatchup(
     state: EverworldUiState,
     gameHours: number
   ): { state: EverworldUiState; summary: OfflineSimulationSummary } {
-    let cur = state;
+    let cur = LifeSimulationKernel.ensureLifeSimState(state);
     const startFood = cur.economy.foodSupply;
     const startWood = cur.economy.woodSupply;
     const startStone = cur.economy.stoneSupply;
     const archEvents: string[] = [];
 
-    const farmers = Math.max(1, cur.npcs.filter((n) => n.occupation === 'FARMER').length);
-    const woodcutters = Math.max(1, cur.npcs.filter((n) => n.occupation === 'WOODCUTTER').length);
-    const miners = Math.max(1, cur.npcs.filter((n) => n.occupation === 'MINER').length);
-    const merchants = cur.npcs.filter((n) => n.occupation === 'MERCHANT').length;
+    const steps = Math.max(0, Math.min(24, Math.floor(gameHours)));
+    if (steps <= 0) {
+      const emptySummary: OfflineSimulationSummary = {
+        simulatedGameHours: 0,
+        foodProduced: 0,
+        woodProduced: 0,
+        stoneProduced: 0,
+        architectEvents: [],
+        births: 0,
+        deaths: 0,
+        gravesAdded: 0,
+        plantSeedsSprouted: 0,
+        disastersOccurred: 0,
+      };
+      return {
+        state: {
+          ...cur,
+          offlineSummary: null,
+          isLoaded: true,
+          hasExistingSave: true,
+        },
+        summary: emptySummary,
+      };
+    }
 
     let foodGain = 0;
     let woodGain = 0;
     let stoneGain = 0;
     let treasuryGain = 0;
-    const steps = Math.max(1, Math.min(24, gameHours));
+    let totalBirths = 0;
+    let totalDeaths = 0;
+    let totalGraves = 0;
+    let totalSeeds = 0;
+    let totalDisasters = 0;
 
     for (let h = 0; h < steps; h++) {
+      const farmers = Math.max(1, cur.npcs.filter((n) => n.occupation === 'FARMER').length);
+      const woodcutters = Math.max(1, cur.npcs.filter((n) => n.occupation === 'WOODCUTTER').length);
+      const miners = Math.max(1, cur.npcs.filter((n) => n.occupation === 'MINER').length);
+      const merchants = cur.npcs.filter((n) => n.occupation === 'MERCHANT').length;
+
       const [nextTime, nextWeather, nextWind, dayRolled] = advanceTimeAndWeather(cur, 60);
       if (dayRolled && nextTime.day % 30 === 1) {
         cur = {
@@ -252,7 +284,7 @@ export const SaveRepository = {
 
       if (archRes.notification) archEvents.push(archRes.notification);
 
-      cur = {
+      const preKernel: EverworldUiState = {
         ...cur,
         time: nextTime,
         weather: nextWeather,
@@ -263,10 +295,26 @@ export const SaveRepository = {
         architect: archRes.architect,
         economy: archRes.economy,
       };
+
+      // Advance biological & ecological simulation exactly to nextTime without double-counting
+      const kernelRes = LifeSimulationKernel.step(preKernel, toTotalGameMinutes(nextTime), {
+        fixedStepMinutes: 60,
+        forceFlush: true,
+      });
+      cur = kernelRes.state;
+      totalBirths += kernelRes.births;
+      totalDeaths += kernelRes.deaths;
+      totalGraves += kernelRes.gravesAdded;
+      totalSeeds += kernelRes.plantSeedsSprouted;
+      totalDisasters += kernelRes.disastersOccurred;
     }
 
+    // Only replenish non-plant mineral/crystal nodes during offline catch-up; plants regenerate biologically
     const refreshedNodes = cur.resourceNodes.map((n) =>
-      n.remaining <= 0
+      n.remaining <= 0 &&
+      n.type !== ResourceNodeType.TREE &&
+      n.type !== ResourceNodeType.SHRUB &&
+      n.type !== ResourceNodeType.HERB_PATCH
         ? { ...n, remaining: 4, respawnTimer: 0 }
         : n
     );
@@ -285,6 +333,11 @@ export const SaveRepository = {
       woodProduced: Math.max(0, cur.economy.woodSupply - startWood),
       stoneProduced: Math.max(0, cur.economy.stoneSupply - startStone),
       architectEvents: archEvents.slice(-5),
+      births: totalBirths,
+      deaths: totalDeaths,
+      gravesAdded: totalGraves,
+      plantSeedsSprouted: totalSeeds,
+      disastersOccurred: totalDisasters,
     };
 
     return {

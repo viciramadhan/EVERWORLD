@@ -21,6 +21,8 @@ import {
   getHousingCapacity,
   getTimeHour,
 } from '../model/worldModels';
+import { DiseaseStage, HumanLifecycleStage } from '../model/lifeModels';
+import { DISEASE_CATALOG } from './DiseaseEngine';
 import { EconomyEngine } from './economyEngine';
 import { NavigationEngine } from './navigationEngine';
 import { TerrainEngine } from './terrainEngine';
@@ -103,6 +105,7 @@ export const NpcLifeSimulator = {
     dtSeconds: number;
     gameMinutesElapsed: number;
     dayRolledOver: boolean;
+    skipDemographics?: boolean;
   }): NpcTickResult {
     const {
       npcs,
@@ -120,6 +123,7 @@ export const NpcLifeSimulator = {
       dtSeconds,
       gameMinutesElapsed,
       dayRolledOver,
+      skipDemographics = false,
     } = params;
 
     let curEconomy = economy;
@@ -138,6 +142,7 @@ export const NpcLifeSimulator = {
     const guardhouse = buildings.find((b) => b.type === BuildingType.GUARDHOUSE);
     const dock = buildings.find((b) => b.type === BuildingType.DOCK);
     const forge = buildings.find((b) => b.type === BuildingType.FORGE);
+    const clinic = buildings.find((b) => b.type === BuildingType.CLINIC);
 
     const caravanStops: Array<[number, number]> = [
       [market?.x ?? 18, market?.z ?? -10],
@@ -152,8 +157,8 @@ export const NpcLifeSimulator = {
       const distToPlayer = Math.hypot(cur.x - playerX, cur.z - playerZ);
       const lodTier = distToPlayer <= 54 ? NpcLodTier.FULL : NpcLodTier.BACKGROUND;
 
-      // 1. Aging & life stage progression
-      if (dayRolledOver && time.day % 12 === 0) {
+      // 1. Aging & life stage progression (delegated to HumanLifeEngine when kernel is active)
+      if (!skipDemographics && dayRolledOver && time.day % 12 === 0) {
         const newAge = cur.ageYears + 1;
         const newStage =
           newAge < 8
@@ -226,7 +231,18 @@ export const NpcLifeSimulator = {
       let destZ: number;
       let actionText: string;
 
-      if (isSleepTime && home) {
+      const isInfected = cur.diseaseState?.stage === DiseaseStage.INFECTED;
+      const isIsolated = Boolean(cur.diseaseState?.isolated);
+      const isRetired =
+        cur.detailedLifeStage === HumanLifecycleStage.ELDERLY ||
+        cur.occupation === Occupation.UNEMPLOYED;
+
+      if (isIsolated || (isInfected && clinic)) {
+        const shelter = clinic ?? home;
+        destX = shelter?.x ?? cur.x;
+        destZ = (shelter?.z ?? cur.z) + 1.1;
+        actionText = clinic ? 'Dirawat & Isolasi di Klinik Herbal' : 'Beristirahat Sakit di Rumah';
+      } else if (isSleepTime && home) {
         destX = home.x;
         destZ = home.z + 1.4;
         actionText =
@@ -240,6 +256,10 @@ export const NpcLifeSimulator = {
         destX = activeProject.x + slotOffset;
         destZ = activeProject.z + 1.8;
         actionText = `Membangun ${activeProject.targetName}`;
+      } else if (isRetired) {
+        destX = home?.x ?? well?.x ?? 18;
+        destZ = (home?.z ?? well?.z ?? 0) + 1.8;
+        actionText = 'Menikmati Masa Pensiun';
       } else if (cur.isCaravan) {
         const stop = caravanStops[caravanIdx % caravanStops.length];
         const stopName =
@@ -415,11 +435,23 @@ export const NpcLifeSimulator = {
         }
       }
 
-      // 5. Work output & skill progression ticks
+      // 5. Work output & skill progression ticks (blocked when sick/isolated/retired)
       let nextSkill = cur.skillLevel;
       let nextMemory = cur.memoryLog;
-      if (distToDest < 3.0 && !isSleepTime && !isStormShelter && !cur.isCaravan) {
-        const workFactor = (gameMinutesElapsed / 45) * (1 + cur.skillLevel * 0.1);
+      if (
+        distToDest < 3.0 &&
+        !isSleepTime &&
+        !isStormShelter &&
+        !cur.isCaravan &&
+        !isIsolated &&
+        !isRetired
+      ) {
+        const diseasePenalty =
+          isInfected && cur.diseaseState
+            ? 1 - (DISEASE_CATALOG[cur.diseaseState.diseaseId]?.workAbilityPenalty ?? 0.5)
+            : 1;
+        const workFactor =
+          (gameMinutesElapsed / 45) * (1 + cur.skillLevel * 0.1) * Math.max(0.1, diseasePenalty);
         const weatherCropMult =
           cur.occupation === Occupation.FARMER ? WEATHER_INFO[weather].cropGrowthMultiplier : 1;
         const farmTechBonus = unlockedTechIds.includes('tech_irrigation') ? 1 : 0;
@@ -513,8 +545,8 @@ export const NpcLifeSimulator = {
       }
     }
 
-    // 6. Autonomous marriage & birth
-    if (dayRolledOver) {
+    // 6. Autonomous marriage & birth (delegated to HumanLifeEngine when kernel is active)
+    if (!skipDemographics && dayRolledOver) {
       const housingCap = getHousingCapacity(buildings);
       const singleAdults = updated.filter(
         (n) => n.lifeStage === LifeStage.ADULT && n.partnerId === null && !n.isCaravan
