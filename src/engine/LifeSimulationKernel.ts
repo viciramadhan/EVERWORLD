@@ -52,6 +52,7 @@ export interface LifeKernelStepResult {
   deaths: number;
   gravesAdded: number;
   plantSeedsSprouted: number;
+  cropYieldProduced?: number;
   disastersOccurred: number;
   notifications: string[];
 }
@@ -195,6 +196,7 @@ export const LifeSimulationKernel = {
         deaths: 0,
         gravesAdded: 0,
         plantSeedsSprouted: 0,
+        cropYieldProduced: 0,
         disastersOccurred: 0,
         notifications: [],
       };
@@ -212,6 +214,7 @@ export const LifeSimulationKernel = {
     let totalDeathsStep = 0;
     let totalGravesStep = 0;
     let totalSeedsStep = 0;
+    let totalCropYieldStep = 0;
     let totalDisastersStep = 0;
     const notifications: string[] = [];
 
@@ -286,6 +289,7 @@ export const LifeSimulationKernel = {
       let grassPatches = plantRes.grassPatches;
       curNodes = plantRes.resourceNodes;
       totalSeedsStep += plantRes.seedsSprouted;
+      totalCropYieldStep += plantRes.cropYieldProduced;
       if (plantRes.cropYieldProduced > 0) {
         curEconomy = {
           ...curEconomy,
@@ -434,7 +438,11 @@ export const LifeSimulationKernel = {
         totalBirths: lifeSim.totalBirths + humanRes.births,
         totalDeaths: lifeSim.totalDeaths + humanRes.deaths,
         totalAnimalBirths: lifeSim.totalAnimalBirths + animalRes.births,
-        totalAnimalDeaths: lifeSim.totalAnimalDeaths + animalRes.deaths,
+        totalAnimalDeaths:
+          lifeSim.totalAnimalDeaths +
+          animalRes.deaths +
+          diseaseRes.animalDeaths +
+          disasterRes.animalDeaths,
         recentEcoEvents: combinedEvents,
       };
       ticksProcessed++;
@@ -456,6 +464,7 @@ export const LifeSimulationKernel = {
       deaths: totalDeathsStep,
       gravesAdded: totalGravesStep,
       plantSeedsSprouted: totalSeedsStep,
+      cropYieldProduced: totalCropYieldStep,
       disastersOccurred: totalDisastersStep,
       notifications,
     };

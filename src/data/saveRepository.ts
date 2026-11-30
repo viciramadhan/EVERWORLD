@@ -28,10 +28,75 @@ const SCHEMA_VERSION = 7;
 const MAX_OFFLINE_GAME_HOURS = 24;
 const REAL_SECONDS_PER_OFFLINE_GAME_HOUR = 30;
 
-interface SaveEnvelope {
+export interface SaveEnvelope {
   schemaVersion: number;
   savedAtMs: number;
   state: EverworldUiState;
+}
+
+export interface SaveWriteResult {
+  ok: boolean;
+  error?: string;
+  savedAtMs?: number;
+}
+
+export type LoadWorldResult =
+  | {
+      ok: true;
+      state: EverworldUiState;
+      summary: OfflineSimulationSummary | null;
+      recoveredFromBackup: boolean;
+    }
+  | {
+      ok: false;
+      reason: 'NOT_FOUND' | 'CORRUPT';
+      message: string;
+    };
+
+function isPlainRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+function parseAndValidateSaveEnvelope(raw: string | null): SaveEnvelope | null {
+  if (!raw || raw.trim().length === 0) return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!isPlainRecord(parsed)) return null;
+    const schemaVersion = parsed.schemaVersion;
+    if (typeof schemaVersion !== 'number' || !Number.isFinite(schemaVersion) || schemaVersion < 1) {
+      return null;
+    }
+    const state = parsed.state;
+    if (!isPlainRecord(state)) return null;
+    if (!isPlainRecord(state.player)) return null;
+    if (
+      typeof state.player.x !== 'number' ||
+      !Number.isFinite(state.player.x) ||
+      typeof state.player.z !== 'number' ||
+      !Number.isFinite(state.player.z)
+    ) {
+      return null;
+    }
+    if (!isPlainRecord(state.time)) return null;
+    if (
+      typeof state.time.day !== 'number' ||
+      !Number.isFinite(state.time.day) ||
+      typeof state.time.year !== 'number' ||
+      !Number.isFinite(state.time.year)
+    ) {
+      return null;
+    }
+    if (
+      !Array.isArray(state.buildings) ||
+      !Array.isArray(state.npcs) ||
+      !Array.isArray(state.wildlife)
+    ) {
+      return null;
+    }
+    return parsed as unknown as SaveEnvelope;
+  } catch {
+    return null;
+  }
 }
 
 function advanceTimeAndWeather(
@@ -73,18 +138,19 @@ function advanceTimeAndWeather(
 export const SaveRepository = {
   hasSavedWorld(): boolean {
     try {
-      return (
-        Boolean(localStorage.getItem(WORLD_SAVE_KEY)) ||
-        Boolean(localStorage.getItem(WORLD_SAVE_BAK_KEY))
-      );
+      const primaryValid = parseAndValidateSaveEnvelope(localStorage.getItem(WORLD_SAVE_KEY));
+      if (primaryValid) return true;
+      const backupValid = parseAndValidateSaveEnvelope(localStorage.getItem(WORLD_SAVE_BAK_KEY));
+      return Boolean(backupValid);
     } catch {
       return false;
     }
   },
 
-  saveWorld(state: EverworldUiState): void {
+  saveWorld(state: EverworldUiState): SaveWriteResult {
+    let serialized: string;
+    const now = Date.now();
     try {
-      const now = Date.now();
       const snapshot: EverworldUiState = {
         ...state,
         lastSavedTimestamp: now,
@@ -97,26 +163,85 @@ export const SaveRepository = {
         savedAtMs: now,
         state: snapshot,
       };
-      const prev = localStorage.getItem(WORLD_SAVE_KEY);
-      if (prev) localStorage.setItem(WORLD_SAVE_BAK_KEY, prev);
-      localStorage.setItem(WORLD_SAVE_KEY, JSON.stringify(envelope));
+      serialized = JSON.stringify(envelope);
+    } catch {
+      return { ok: false, error: 'Gagal menyusun data dunia untuk disimpan.' };
+    }
 
+    try {
+      const prev = localStorage.getItem(WORLD_SAVE_KEY);
+      if (parseAndValidateSaveEnvelope(prev)) {
+        try {
+          localStorage.setItem(WORLD_SAVE_BAK_KEY, prev!);
+        } catch {
+          // Do not abort primary save if backup write hits storage limit, and preserve existing backup if untouched
+        }
+      }
+      localStorage.setItem(WORLD_SAVE_KEY, serialized);
+    } catch {
+      return {
+        ok: false,
+        error: 'Penyimpanan lokal penuh atau tidak tersedia; progres gagal disimpan.',
+      };
+    }
+
+    try {
       const prevArch = localStorage.getItem(ARCHITECT_LOG_KEY);
-      if (prevArch) localStorage.setItem(ARCHITECT_LOG_BAK_KEY, prevArch);
+      if (prevArch) {
+        try {
+          localStorage.setItem(ARCHITECT_LOG_BAK_KEY, prevArch);
+        } catch {
+          // Non-fatal backup write failure
+        }
+      }
       localStorage.setItem(ARCHITECT_LOG_KEY, JSON.stringify(state.architect));
     } catch {
-      // Ignore storage quota issues
+      // Non-fatal architect log cache failure
     }
+
+    return { ok: true, savedAtMs: now };
   },
 
-  loadWorld(): { state: EverworldUiState; summary: OfflineSimulationSummary | null } | null {
+  loadWorldWithStatus(): LoadWorldResult {
+    let primaryRaw: string | null = null;
+    let backupRaw: string | null = null;
     try {
-      const raw =
-        localStorage.getItem(WORLD_SAVE_KEY) || localStorage.getItem(WORLD_SAVE_BAK_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as SaveEnvelope;
-      if (!parsed || !parsed.state || parsed.schemaVersion < 1) return null;
+      primaryRaw = localStorage.getItem(WORLD_SAVE_KEY);
+      backupRaw = localStorage.getItem(WORLD_SAVE_BAK_KEY);
+    } catch {
+      return {
+        ok: false,
+        reason: 'CORRUPT',
+        message: 'Penyimpanan lokal tidak dapat diakses.',
+      };
+    }
 
+    if (!primaryRaw && !backupRaw) {
+      return {
+        ok: false,
+        reason: 'NOT_FOUND',
+        message: 'Belum ada data simpanan dunia.',
+      };
+    }
+
+    let parsed = parseAndValidateSaveEnvelope(primaryRaw);
+    let recoveredFromBackup = false;
+    if (!parsed) {
+      parsed = parseAndValidateSaveEnvelope(backupRaw);
+      if (parsed) {
+        recoveredFromBackup = true;
+      }
+    }
+
+    if (!parsed) {
+      return {
+        ok: false,
+        reason: 'CORRUPT',
+        message: 'Data simpanan utama dan cadangan rusak atau tidak valid.',
+      };
+    }
+
+    try {
       const loaded = this.migrateState(parsed.state);
       TerrainEngine.configure(loaded.worldConfig);
 
@@ -128,19 +253,45 @@ export const SaveRepository = {
       );
 
       if (simulatedGameHours >= 1) {
-        return this.runBoundedOfflineCatchup(loaded, simulatedGameHours);
+        const catchup = this.runBoundedOfflineCatchup(loaded, simulatedGameHours);
+        return {
+          ok: true,
+          state: catchup.state,
+          summary: catchup.summary,
+          recoveredFromBackup,
+        };
       }
       return {
+        ok: true,
         state: {
           ...loaded,
           isLoaded: true,
           hasExistingSave: true,
         },
         summary: null,
+        recoveredFromBackup,
       };
     } catch {
-      return null;
+      return {
+        ok: false,
+        reason: 'CORRUPT',
+        message: 'Gagal memigrasi data simpanan dunia.',
+      };
     }
+  },
+
+  loadWorld(): {
+    state: EverworldUiState;
+    summary: OfflineSimulationSummary | null;
+    recoveredFromBackup?: boolean;
+  } | null {
+    const res = this.loadWorldWithStatus();
+    if (!res.ok) return null;
+    return {
+      state: res.state,
+      summary: res.summary,
+      recoveredFromBackup: res.recoveredFromBackup,
+    };
   },
 
   migrateState(raw: EverworldUiState): EverworldUiState {
@@ -207,9 +358,6 @@ export const SaveRepository = {
     gameHours: number
   ): { state: EverworldUiState; summary: OfflineSimulationSummary } {
     let cur = LifeSimulationKernel.ensureLifeSimState(state);
-    const startFood = cur.economy.foodSupply;
-    const startWood = cur.economy.woodSupply;
-    const startStone = cur.economy.stoneSupply;
     const archEvents: string[] = [];
 
     const steps = Math.max(0, Math.min(24, Math.floor(gameHours)));
@@ -237,10 +385,9 @@ export const SaveRepository = {
       };
     }
 
-    let foodGain = 0;
-    let woodGain = 0;
-    let stoneGain = 0;
-    let treasuryGain = 0;
+    let totalFoodProduced = 0;
+    let totalWoodProduced = 0;
+    let totalStoneProduced = 0;
     let totalBirths = 0;
     let totalDeaths = 0;
     let totalGraves = 0;
@@ -248,10 +395,22 @@ export const SaveRepository = {
     let totalDisasters = 0;
 
     for (let h = 0; h < steps; h++) {
-      const farmers = Math.max(1, cur.npcs.filter((n) => n.occupation === 'FARMER').length);
-      const woodcutters = Math.max(1, cur.npcs.filter((n) => n.occupation === 'WOODCUTTER').length);
-      const miners = Math.max(1, cur.npcs.filter((n) => n.occupation === 'MINER').length);
-      const merchants = cur.npcs.filter((n) => n.occupation === 'MERCHANT').length;
+      const liveNpcs = cur.npcs.filter(
+        (n) => (n.health ?? 100) > 0 && n.detailedLifeStage !== 'DECEASED'
+      );
+      const farmers =
+        liveNpcs.length > 0
+          ? Math.max(1, liveNpcs.filter((n) => n.occupation === 'FARMER').length)
+          : 0;
+      const woodcutters =
+        liveNpcs.length > 0
+          ? Math.max(1, liveNpcs.filter((n) => n.occupation === 'WOODCUTTER').length)
+          : 0;
+      const miners =
+        liveNpcs.length > 0
+          ? Math.max(1, liveNpcs.filter((n) => n.occupation === 'MINER').length)
+          : 0;
+      const merchants = liveNpcs.filter((n) => n.occupation === 'MERCHANT').length;
 
       const [nextTime, nextWeather, nextWind, dayRolled] = advanceTimeAndWeather(cur, 60);
       if (dayRolled && nextTime.day % 30 === 1) {
@@ -268,10 +427,14 @@ export const SaveRepository = {
         };
       }
 
-      foodGain += farmers * 2;
-      woodGain += woodcutters * 1;
-      stoneGain += miners * 1;
-      treasuryGain += merchants * 5;
+      const hourFoodProd = farmers * 2;
+      const hourWoodProd = woodcutters * 1;
+      const hourStoneProd = miners * 1;
+      const hourTreasuryProd = merchants * 5;
+
+      totalFoodProduced += hourFoodProd;
+      totalWoodProduced += hourWoodProd;
+      totalStoneProduced += hourStoneProd;
 
       const wornBuildings: Building[] = ObjectRepairEngine.applyWeatherWear(
         cur.buildings,
@@ -289,10 +452,10 @@ export const SaveRepository = {
         resourceNodes: cur.resourceNodes,
         economy: {
           ...cur.economy,
-          foodSupply: startFood + foodGain,
-          woodSupply: startWood + woodGain,
-          stoneSupply: startStone + stoneGain,
-          treasury: cur.economy.treasury + treasuryGain,
+          foodSupply: cur.economy.foodSupply + hourFoodProd,
+          woodSupply: cur.economy.woodSupply + hourWoodProd,
+          stoneSupply: cur.economy.stoneSupply + hourStoneProd,
+          treasury: cur.economy.treasury + hourTreasuryProd,
         },
         dtSeconds: 4.5,
         forceEvaluate: h % 2 === 0,
@@ -320,6 +483,7 @@ export const SaveRepository = {
         forceFlush: true,
       });
       cur = kernelRes.state;
+      totalFoodProduced += kernelRes.cropYieldProduced ?? 0;
       totalBirths += kernelRes.births;
       totalDeaths += kernelRes.deaths;
       totalGraves += kernelRes.gravesAdded;
@@ -347,9 +511,9 @@ export const SaveRepository = {
 
     const summary: OfflineSimulationSummary = {
       simulatedGameHours: steps,
-      foodProduced: Math.max(0, cur.economy.foodSupply - startFood),
-      woodProduced: Math.max(0, cur.economy.woodSupply - startWood),
-      stoneProduced: Math.max(0, cur.economy.stoneSupply - startStone),
+      foodProduced: totalFoodProduced,
+      woodProduced: totalWoodProduced,
+      stoneProduced: totalStoneProduced,
       architectEvents: archEvents.slice(-5),
       births: totalBirths,
       deaths: totalDeaths,

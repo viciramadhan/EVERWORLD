@@ -1,10 +1,12 @@
 import {
   ActiveDisaster,
+  AnimalLifecycleStage,
   DISASTER_DISPLAY,
   DisasterRiskSummary,
   DisasterType,
   EcosystemCell,
   HumanImpactState,
+  HumanLifecycleStage,
   PlantEntity,
   PlantLifecycleStage,
 } from '../model/lifeModels';
@@ -105,6 +107,7 @@ export const NaturalDisasterEngine = {
     wildlife: WildlifeEntity[];
     npcs: NpcEntity[];
     disastersTriggered: number;
+    animalDeaths: number;
     events: string[];
     chronicleEvents: Array<{ title: string; detail: string }>;
   } {
@@ -145,6 +148,7 @@ export const NaturalDisasterEngine = {
         wildlife,
         npcs,
         disastersTriggered: 0,
+        animalDeaths: 0,
         events: [],
         chronicleEvents: [],
       };
@@ -159,6 +163,7 @@ export const NaturalDisasterEngine = {
     const events: string[] = [];
     const chronicleEvents: Array<{ title: string; detail: string }> = [];
     let disastersTriggered = 0;
+    let animalDeaths = 0;
 
     // 1. Trigger new disasters probabilistically when risk is elevated (max 2 concurrent)
     if (nextDisasters.length < 2) {
@@ -285,13 +290,20 @@ export const NaturalDisasterEngine = {
 
       if (d.type === DisasterType.WILDFIRE || d.type === DisasterType.LANDSLIDE) {
         nextPlants = nextPlants.map((pl) => {
-          if (pl.stage === PlantLifecycleStage.DEAD) return pl;
+          if (
+            pl.stage === PlantLifecycleStage.DEAD ||
+            pl.stage === PlantLifecycleStage.DECOMPOSING
+          ) {
+            return pl;
+          }
           if (Math.hypot(pl.x - d.centerX, pl.z - d.centerZ) > d.radius) return pl;
           const hp = clamp(pl.health - 28 * sev * stepFraction, 0, 100);
           return {
             ...pl,
             health: hp,
             stage: hp <= 0 ? PlantLifecycleStage.DEAD : pl.stage,
+            fruitYield: hp <= 0 ? 0 : pl.fruitYield,
+            pollinationLevel: hp <= 0 ? 0 : pl.pollinationLevel,
           };
         });
       }
@@ -299,21 +311,57 @@ export const NaturalDisasterEngine = {
       // Mild health impact to exposed outdoor wildlife/NPCs
       if (d.type === DisasterType.WILDFIRE || d.type === DisasterType.FLOOD || d.type === DisasterType.LANDSLIDE) {
         nextWildlife = nextWildlife.map((w) => {
-          if (w.health <= 0 || Math.hypot(w.x - d.centerX, w.z - d.centerZ) > d.radius) return w;
+          if (
+            w.health <= 0 ||
+            w.lifecycleStage === AnimalLifecycleStage.DEAD ||
+            w.lifecycleStage === AnimalLifecycleStage.DECOMPOSING ||
+            Math.hypot(w.x - d.centerX, w.z - d.centerZ) > d.radius
+          ) {
+            return w;
+          }
+          const nextHp = Math.max(0, w.health - 10 * sev * stepFraction);
+          if (nextHp <= 0) {
+            animalDeaths++;
+            return {
+              ...w,
+              health: 0,
+              lifecycleStage: AnimalLifecycleStage.DEAD,
+              behaviorState: 'REST',
+              animState: 'DEATH',
+              deadDays: 0,
+              isPregnant: false,
+              gestationDaysRemaining: 0,
+              causeOfDeath: DISASTER_DISPLAY[d.type],
+            };
+          }
           return {
             ...w,
-            health: Math.max(0, w.health - 10 * sev * stepFraction),
-            causeOfDeath: w.health - 10 * sev * stepFraction <= 0 ? DISASTER_DISPLAY[d.type] : w.causeOfDeath,
+            health: nextHp,
           };
         });
         nextNpcs = nextNpcs.map((n) => {
-          if ((n.health ?? 100) <= 0 || Math.hypot(n.x - d.centerX, n.z - d.centerZ) > d.radius) return n;
+          if (
+            (n.health ?? 100) <= 0 ||
+            n.detailedLifeStage === HumanLifecycleStage.DECEASED ||
+            Math.hypot(n.x - d.centerX, n.z - d.centerZ) > d.radius
+          ) {
+            return n;
+          }
           const dmg = 6 * sev * stepFraction;
           const nextHp = Math.max(0, (n.health ?? 100) - dmg);
+          if (nextHp <= 0) {
+            return {
+              ...n,
+              health: 0,
+              detailedLifeStage: HumanLifecycleStage.DECEASED,
+              isPregnant: false,
+              pregnancyDaysRemaining: 0,
+              causeOfDeath: DISASTER_DISPLAY[d.type],
+            };
+          }
           return {
             ...n,
             health: nextHp,
-            causeOfDeath: nextHp <= 0 ? DISASTER_DISPLAY[d.type] : n.causeOfDeath,
           };
         });
       }
@@ -335,6 +383,7 @@ export const NaturalDisasterEngine = {
       wildlife: nextWildlife,
       npcs: nextNpcs,
       disastersTriggered,
+      animalDeaths,
       events,
       chronicleEvents,
     };

@@ -140,13 +140,19 @@ export const FoodWebEngine = {
     const herbivoreCount = wildlife.filter(
       (w) =>
         w.health > 0 &&
+        w.lifecycleStage !== AnimalLifecycleStage.DEAD &&
+        w.lifecycleStage !== AnimalLifecycleStage.DECOMPOSING &&
         (w.kind === WildlifeKind.DEER ||
           w.kind === WildlifeKind.STAG ||
           w.kind === WildlifeKind.COW ||
           w.kind === WildlifeKind.ALPACA)
     ).length;
     const predatorCount = wildlife.filter(
-      (w) => w.health > 0 && (w.kind === WildlifeKind.WOLF || w.kind === WildlifeKind.FOX)
+      (w) =>
+        w.health > 0 &&
+        w.lifecycleStage !== AnimalLifecycleStage.DEAD &&
+        w.lifecycleStage !== AnimalLifecycleStage.DECOMPOSING &&
+        (w.kind === WildlifeKind.WOLF || w.kind === WildlifeKind.FOX)
     ).length;
 
     const trophicPresence =

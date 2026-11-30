@@ -442,6 +442,9 @@ export const PlantLifeEngine = {
         if (nextDecomp < 1.0) {
           survivingPlants.push({
             ...pl,
+            health: 0,
+            fruitYield: 0,
+            pollinationLevel: 0,
             decomposedProgress: nextDecomp,
             biomass: Math.max(0, pl.biomass * (1 - 0.35 * deltaDays)),
           });
@@ -472,6 +475,9 @@ export const PlantLifeEngine = {
         const nextDecomp = pl.decomposedProgress + 0.5 * deltaDays;
         survivingPlants.push({
           ...pl,
+          health: 0,
+          fruitYield: 0,
+          pollinationLevel: 0,
           stage:
             nextDecomp >= 0.4
               ? PlantLifecycleStage.DECOMPOSING
@@ -527,6 +533,8 @@ export const PlantLifeEngine = {
       if (nextHealth <= 0 || nextAge >= spec.maxLifespanDays) {
         nextStage = PlantLifecycleStage.DEAD;
         nextHealth = 0;
+        nextFruitYield = 0;
+        nextPollination = 0;
       } else if (droughtStress > 0.32 || nextHealth < 38) {
         // Wilting when water-stressed or critically damaged (recoverable if water returns!)
         nextStage = PlantLifecycleStage.WILTING;
@@ -656,6 +664,9 @@ export const PlantLifeEngine = {
             nextHealth = Math.max(0, nextHealth - 3.5 * deltaDays);
             if (nextAge >= spec.maxLifespanDays || nextHealth <= 0) {
               nextStage = PlantLifecycleStage.DEAD;
+              nextHealth = 0;
+              nextFruitYield = 0;
+              nextPollination = 0;
             }
             break;
           }

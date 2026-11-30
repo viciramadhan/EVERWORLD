@@ -220,6 +220,28 @@ export const HumanLifeEngine = {
     // 1. Aging, education, occupation transitions, retirement, health & mortality check
     for (const rawNpc of npcs) {
       const npc = initializeHumanDefaults(rawNpc, buildings, time);
+
+      // Already dead from prior step, DiseaseEngine, or NaturalDisasterEngine -> never heal or age
+      if (
+        (npc.health ?? 100) <= 0 ||
+        npc.detailedLifeStage === HumanLifecycleStage.DECEASED ||
+        npc.diseaseState?.stage === DiseaseStage.DECEASED
+      ) {
+        const finalCause = npc.causeOfDeath ?? 'Sakit Berat';
+        deadCitizens.push({
+          npc: {
+            ...npc,
+            health: 0,
+            detailedLifeStage: HumanLifecycleStage.DECEASED,
+            isPregnant: false,
+            pregnancyDaysRemaining: 0,
+            causeOfDeath: finalCause,
+          },
+          cause: finalCause,
+        });
+        continue;
+      }
+
       const nextBioDays = (npc.biologicalAgeDays ?? 0) + deltaDays;
       const newAge = Math.floor(nextBioDays / DAYS_PER_HUMAN_YEAR);
       const prevDetailed = npc.detailedLifeStage ?? computeHumanLifecycleStage(npc.ageYears, true);
@@ -250,7 +272,7 @@ export const HumanLifeEngine = {
         }
       }
 
-      if (nextHealth <= 0 || npc.diseaseState?.stage === DiseaseStage.DECEASED) {
+      if (nextHealth <= 0) {
         const finalCause = causeOfDeath ?? 'Sakit Berat';
         deadCitizens.push({
           npc: {
@@ -259,6 +281,8 @@ export const HumanLifeEngine = {
             biologicalAgeDays: nextBioDays,
             health: 0,
             detailedLifeStage: HumanLifecycleStage.DECEASED,
+            isPregnant: false,
+            pregnancyDaysRemaining: 0,
             causeOfDeath: finalCause,
           },
           cause: finalCause,
@@ -376,8 +400,8 @@ export const HumanLifeEngine = {
         causeOfDeath: cause,
       });
       curCemetery = burial.cemetery;
-      deaths++;
       if (!burial.alreadyRecorded) {
+        deaths++;
         gravesAdded++;
         events.push(burial.chronicleDetail);
         chronicleEvents.push({
@@ -588,7 +612,7 @@ export const HumanLifeEngine = {
         mother.childrenIds.length < 2 &&
         living.length + newborns.length < housingCap &&
         curFood >= 20 &&
-        !mother.diseaseState &&
+        (!mother.diseaseState || mother.diseaseState.stage === DiseaseStage.IMMUNE) &&
         rng.nextFloat() < 0.16 * deltaDays
       ) {
         living[i] = {

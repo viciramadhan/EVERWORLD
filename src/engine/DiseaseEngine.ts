@@ -1,10 +1,12 @@
 import {
+  AnimalLifecycleStage,
   DiseaseDefinition,
   DiseaseId,
   DiseaseInstance,
   DiseaseStage,
   EcosystemCell,
   HostKingdom,
+  HumanLifecycleStage,
   PlantEntity,
   PlantLifecycleStage,
   TransmissionMethod,
@@ -246,6 +248,7 @@ export const DiseaseEngine = {
     npcs: NpcEntity[];
     wildlife: WildlifeEntity[];
     plants: PlantEntity[];
+    animalDeaths: number;
     events: string[];
   } {
     const {
@@ -262,10 +265,11 @@ export const DiseaseEngine = {
     } = params;
 
     if (deltaDays <= 0) {
-      return { npcs, wildlife, plants, events: [] };
+      return { npcs, wildlife, plants, animalDeaths: 0, events: [] };
     }
 
     const events: string[] = [];
+    let animalDeaths = 0;
     const hasClinic = buildings.some((b) => b.type === BuildingType.CLINIC && b.condition > 30);
     const hasWell = buildings.some((b) => b.type === BuildingType.WELL && b.condition > 30);
 
@@ -303,6 +307,9 @@ export const DiseaseEngine = {
           return {
             ...npc,
             health: 0,
+            detailedLifeStage: HumanLifecycleStage.DECEASED,
+            isPregnant: false,
+            pregnancyDaysRemaining: 0,
             diseaseState: res.diseaseState,
             causeOfDeath: dName,
           };
@@ -411,9 +418,16 @@ export const DiseaseEngine = {
         });
         const newHp = clamp(w.health + res.healthDelta, 0, w.maxHealth);
         if (res.diedFromDisease) {
+          animalDeaths++;
           return {
             ...w,
             health: 0,
+            lifecycleStage: AnimalLifecycleStage.DEAD,
+            behaviorState: 'REST' as const,
+            animState: 'DEATH' as const,
+            deadDays: 0,
+            isPregnant: false,
+            gestationDaysRemaining: 0,
             diseaseState: res.diseaseState,
             causeOfDeath: DISEASE_CATALOG[w.diseaseState.diseaseId].displayName,
           };
@@ -481,6 +495,9 @@ export const DiseaseEngine = {
         return {
           ...pl,
           health: newHp,
+          stage: newHp <= 0 ? PlantLifecycleStage.DEAD : pl.stage,
+          fruitYield: newHp <= 0 ? 0 : pl.fruitYield,
+          pollinationLevel: newHp <= 0 ? 0 : pl.pollinationLevel,
           diseaseState: res.diseaseState,
         };
       }
@@ -506,6 +523,7 @@ export const DiseaseEngine = {
       npcs: nextNpcs,
       wildlife: nextWildlife,
       plants: nextPlants,
+      animalDeaths,
       events,
     };
   },

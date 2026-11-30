@@ -12,6 +12,7 @@ import {
   ResourceNodeType,
   RoadSegment,
 } from '../model/worldModels';
+import { PlantLifecycleStage } from '../model/lifeModels';
 import { glbAssetManager } from './glbAssetManager';
 
 // Shared geometries for pooled builders
@@ -59,6 +60,42 @@ function stdMat(
     metalness,
     emissive,
     emissiveIntensity,
+  });
+}
+
+const SHARED_ACCENT_MATS = new Map<string, THREE.MeshStandardMaterial>();
+function sharedAccentMat(color: number, roughness = 0.62): THREE.MeshStandardMaterial {
+  const key = `${color}_${roughness}`;
+  let mat = SHARED_ACCENT_MATS.get(key);
+  if (!mat) {
+    mat = new THREE.MeshStandardMaterial({ color, roughness, metalness: 0.04 });
+    SHARED_ACCENT_MATS.set(key, mat);
+  }
+  return mat;
+}
+
+function applyTintedCloneMaterial(root: THREE.Object3D, tintColorHex: number, lerpFactor: number): void {
+  const tint = new THREE.Color(tintColorHex);
+  root.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh || !mesh.material) return;
+    if (Array.isArray(mesh.material)) {
+      mesh.material = mesh.material.map((m) => {
+        const cloned = m.clone();
+        if ('color' in cloned && (cloned as THREE.MeshStandardMaterial).color) {
+          (cloned as THREE.MeshStandardMaterial).color.lerp(tint, lerpFactor);
+        }
+        return cloned;
+      });
+    } else {
+      const cloned = mesh.material.clone();
+      if ('color' in cloned && (cloned as THREE.MeshStandardMaterial).color) {
+        (cloned as THREE.MeshStandardMaterial).color.lerp(tint, lerpFactor);
+      }
+      mesh.material = cloned;
+    }
+    mesh.userData.sharedGlbResource = false;
+    mesh.userData.ownedDisposableMaterial = true;
   });
 }
 
@@ -967,7 +1004,11 @@ export function canBuildNodeWithGlb(node: ResourceNode): boolean {
   }
 }
 
-export function buildResourceNodeGroup(node: ResourceNode, enableShadows: boolean): THREE.Group {
+export function buildResourceNodeGroup(
+  node: ResourceNode,
+  enableShadows: boolean,
+  plantStage?: PlantLifecycleStage
+): THREE.Group {
   const g = new THREE.Group();
   g.position.set(node.x, node.y, node.z);
   g.userData.nodeId = node.id;
@@ -975,17 +1016,25 @@ export function buildResourceNodeGroup(node: ResourceNode, enableShadows: boolea
   const s = node.scale;
   const seed = Math.abs(hashString(node.id));
   const biome = TerrainEngine.getBiome(node.x, node.z);
+  const isFlowering = plantStage === PlantLifecycleStage.FLOWERING;
+  const isFruiting = plantStage === PlantLifecycleStage.FRUITING;
+  const isAging = plantStage === PlantLifecycleStage.AGING;
+  const isWilting = plantStage === PlantLifecycleStage.WILTING;
+  const isDead =
+    plantStage === PlantLifecycleStage.DEAD || plantStage === PlantLifecycleStage.DECOMPOSING;
 
   switch (node.type) {
     case ResourceNodeType.TREE: {
-      const pick = selectTreeAssetForBiome(biome, seed);
+      const pick = isDead
+        ? { assetId: 'dead_trees_a' as const, variantIndex: seed % 5 }
+        : selectTreeAssetForBiome(biome, seed);
       const glbTree = glbAssetManager.instantiateNatureVariant(
         pick.assetId,
         pick.variantIndex,
         s
       );
 
-      if (enableShadows) {
+      if (enableShadows && !isDead) {
         const sh = new THREE.Mesh(
           GEO_CYL,
           new THREE.MeshBasicMaterial({
@@ -1005,7 +1054,30 @@ export function buildResourceNodeGroup(node: ResourceNode, enableShadows: boolea
         const canopyPivot = new THREE.Group();
         canopyPivot.name = 'sway_pivot';
         glbTree.rotation.y = ((seed % 360) * Math.PI) / 180;
+        if (isWilting) {
+          applyTintedCloneMaterial(glbTree, 0x8f6b32, 0.62);
+          canopyPivot.scale.set(0.95, 0.86, 0.95);
+          canopyPivot.rotation.z = 0.06;
+        } else if (isAging) {
+          applyTintedCloneMaterial(glbTree, 0xa8923e, 0.45);
+          canopyPivot.scale.set(0.98, 0.94, 0.98);
+        } else if (isDead && pick.assetId !== 'dead_trees_a') {
+          applyTintedCloneMaterial(glbTree, 0x5c4b3b, 0.85);
+        }
         canopyPivot.add(glbTree);
+        if (isFlowering || isFruiting) {
+          const accentMat = sharedAccentMat(isFruiting ? 0xd9483b : 0xfce1ef);
+          const offsets: ReadonlyArray<[number, number, number]> = [
+            [0.95, 3.2, 0.6],
+            [-0.85, 3.5, 0.7],
+            [0.5, 4.0, -0.85],
+            [-0.75, 2.95, -0.75],
+            [0.15, 4.45, 0.35],
+          ];
+          for (const [ox, oy, oz] of offsets) {
+            addPart(canopyPivot, GEO_SPHERE, accentMat, ox * s, oy * s, oz * s, 0.25 * s, 0.25 * s, 0.25 * s);
+          }
+        }
         g.add(canopyPivot);
         g.userData.isGlb = true;
         break;
@@ -1015,18 +1087,36 @@ export function buildResourceNodeGroup(node: ResourceNode, enableShadows: boolea
         biome === TerrainBiome.HIGHLAND ||
         node.z < -12 ||
         ((Math.trunc(node.x) + Math.trunc(node.z)) & 1) === 0;
-      addPart(g, GEO_CONE, stdMat(0x57361f, 0.9), 0, 0.45 * s, 0, 1.05 * s, 0.9 * s, 1.05 * s);
+      addPart(g, GEO_CONE, stdMat(isDead ? 0x52453a : 0x57361f, 0.9), 0, 0.45 * s, 0, 1.05 * s, 0.9 * s, 1.05 * s);
       const canopyPivot = new THREE.Group();
       canopyPivot.name = 'sway_pivot';
-      addPart(canopyPivot, GEO_CYL, stdMat(0x664024, 0.9), 0, 1.65 * s, 0, 0.5 * s, 3.3 * s, 0.5 * s);
-      if (isConifer) {
-        addPart(canopyPivot, GEO_CONE, stdMat(0x24592b, 0.86), 0, 2.6 * s, 0, 2.9 * s, 2.0 * s, 2.9 * s);
-        addPart(canopyPivot, GEO_CONE, stdMat(0x2b6933, 0.86), 0, 3.6 * s, 0, 2.3 * s, 1.9 * s, 2.3 * s);
-        addPart(canopyPivot, GEO_CONE, stdMat(0x367a3b, 0.86), 0, 4.5 * s, 0, 1.55 * s, 1.7 * s, 1.55 * s);
+      addPart(canopyPivot, GEO_CYL, stdMat(isDead ? 0x5c4d40 : 0x664024, 0.9), 0, 1.65 * s, 0, 0.5 * s, 3.3 * s, 0.5 * s);
+      if (isDead) {
+        addPart(canopyPivot, GEO_CYL, stdMat(0x5c4d40, 0.92), 0.38 * s, 2.7 * s, 0.1 * s, 0.18 * s, 1.1 * s, 0.18 * s, 0, 0, -35);
+        addPart(canopyPivot, GEO_CYL, stdMat(0x5c4d40, 0.92), -0.34 * s, 3.1 * s, -0.1 * s, 0.15 * s, 0.95 * s, 0.15 * s, 0, 0, 38);
       } else {
-        addPart(canopyPivot, GEO_SPHERE, stdMat(0x2e7030, 0.85), 0, 3.25 * s, 0, 2.9 * s, 2.1 * s, 2.9 * s);
-        addPart(canopyPivot, GEO_SPHERE, stdMat(0x3d873b, 0.85), 0.65 * s, 3.85 * s, -0.35 * s, 2.15 * s, 1.85 * s, 2.15 * s);
-        addPart(canopyPivot, GEO_SPHERE, stdMat(0x459442, 0.85), -0.55 * s, 4.35 * s, 0.4 * s, 1.75 * s, 1.6 * s, 1.75 * s);
+        const c1 = isWilting ? 0x7d652f : isAging ? 0x8f8737 : isConifer ? 0x24592b : 0x2e7030;
+        const c2 = isWilting ? 0x8f7438 : isAging ? 0xa3973e : isConifer ? 0x2b6933 : 0x3d873b;
+        const c3 = isWilting ? 0x9e8141 : isAging ? 0xb5a648 : isConifer ? 0x367a3b : 0x459442;
+        if (isConifer) {
+          addPart(canopyPivot, GEO_CONE, stdMat(c1, 0.86), 0, 2.6 * s, 0, 2.9 * s, 2.0 * s, 2.9 * s);
+          addPart(canopyPivot, GEO_CONE, stdMat(c2, 0.86), 0, 3.6 * s, 0, 2.3 * s, 1.9 * s, 2.3 * s);
+          addPart(canopyPivot, GEO_CONE, stdMat(c3, 0.86), 0, 4.5 * s, 0, 1.55 * s, 1.7 * s, 1.55 * s);
+        } else {
+          addPart(canopyPivot, GEO_SPHERE, stdMat(c1, 0.85), 0, 3.25 * s, 0, 2.9 * s, 2.1 * s, 2.9 * s);
+          addPart(canopyPivot, GEO_SPHERE, stdMat(c2, 0.85), 0.65 * s, 3.85 * s, -0.35 * s, 2.15 * s, 1.85 * s, 2.15 * s);
+          addPart(canopyPivot, GEO_SPHERE, stdMat(c3, 0.85), -0.55 * s, 4.35 * s, 0.4 * s, 1.75 * s, 1.6 * s, 1.75 * s);
+        }
+        if (isWilting) {
+          canopyPivot.scale.set(0.94, 0.85, 0.94);
+          canopyPivot.rotation.z = 0.06;
+        }
+        if (isFlowering || isFruiting) {
+          const accentMat = sharedAccentMat(isFruiting ? 0xd9483b : 0xfce1ef);
+          addPart(canopyPivot, GEO_SPHERE, accentMat, 0.8 * s, 3.4 * s, 0.5 * s, 0.28 * s, 0.28 * s, 0.28 * s);
+          addPart(canopyPivot, GEO_SPHERE, accentMat, -0.75 * s, 3.7 * s, -0.45 * s, 0.26 * s, 0.26 * s, 0.26 * s);
+          addPart(canopyPivot, GEO_SPHERE, accentMat, 0.1 * s, 4.25 * s, 0.6 * s, 0.24 * s, 0.24 * s, 0.24 * s);
+        }
       }
       g.add(canopyPivot);
       break;
@@ -1049,34 +1139,84 @@ export function buildResourceNodeGroup(node: ResourceNode, enableShadows: boolea
       if (glbBush) {
         markSharedGlb(glbBush);
         glbBush.rotation.y = ((seed % 360) * Math.PI) / 180;
+        if (isDead) {
+          applyTintedCloneMaterial(glbBush, 0x5c4b3b, 0.82);
+          sway.scale.set(0.85, 0.62, 0.85);
+        } else if (isWilting) {
+          applyTintedCloneMaterial(glbBush, 0x8c6b32, 0.65);
+          sway.scale.set(0.92, 0.78, 0.92);
+          sway.rotation.z = 0.1;
+        } else if (isAging) {
+          applyTintedCloneMaterial(glbBush, 0x9c8e3a, 0.42);
+        }
         sway.add(glbBush);
+        if (isFlowering || isFruiting) {
+          const accentMat = sharedAccentMat(
+            isFruiting ? 0xc92a42 : isHerb ? 0xffd966 : 0xf7a8c4
+          );
+          addPart(sway, GEO_SPHERE, accentMat, 0.26 * s, 0.62 * s, 0.18 * s, 0.2 * s, 0.2 * s, 0.2 * s);
+          addPart(sway, GEO_SPHERE, accentMat, -0.22 * s, 0.56 * s, -0.16 * s, 0.18 * s, 0.18 * s, 0.18 * s);
+        }
         g.add(sway);
         g.userData.isGlb = true;
         break;
       }
 
+      const bodyColor = isDead
+        ? 0x5c4b3b
+        : isWilting
+          ? 0x8a6a32
+          : isAging
+            ? 0x8e8638
+            : isHerb
+              ? 0x2e946b
+              : 0x307a33;
       addPart(
         sway,
         GEO_SPHERE,
-        stdMat(isHerb ? 0x2e946b : 0x307a33, 0.85),
+        stdMat(bodyColor, 0.85),
         0,
         0.38 * s,
         0,
         1.05 * s,
-        0.75 * s,
+        (isWilting ? 0.58 : 0.75) * s,
         1.05 * s
       );
-      addPart(
-        sway,
-        GEO_SPHERE,
-        stdMat(isHerb ? 0x73f2b8 : 0xe63857, 0.5),
-        0.25 * s,
-        0.65 * s,
-        0.15 * s,
-        0.24 * s,
-        0.24 * s,
-        0.24 * s
-      );
+      if (!isDead && !isWilting) {
+        const dotColor = isFruiting
+          ? 0xc92a42
+          : isFlowering
+            ? isHerb
+              ? 0xffdf6b
+              : 0xf7a8c4
+            : isHerb
+              ? 0x73f2b8
+              : 0xe63857;
+        addPart(
+          sway,
+          GEO_SPHERE,
+          stdMat(dotColor, 0.5),
+          0.25 * s,
+          0.65 * s,
+          0.15 * s,
+          0.24 * s,
+          0.24 * s,
+          0.24 * s
+        );
+        if (isFlowering || isFruiting) {
+          addPart(
+            sway,
+            GEO_SPHERE,
+            stdMat(dotColor, 0.5),
+            -0.22 * s,
+            0.58 * s,
+            -0.18 * s,
+            0.2 * s,
+            0.2 * s,
+            0.2 * s
+          );
+        }
+      }
       g.add(sway);
       break;
     }

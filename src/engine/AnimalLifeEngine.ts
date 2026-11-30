@@ -344,7 +344,12 @@ export function stageForAnimalAge(kind: WildlifeKind, ageDays: number, health: n
 
 export function initializeAnimalDefaults(w: WildlifeEntity, index: number): WildlifeEntity {
   const ageDays = w.ageDays ?? 45;
-  const stage = w.lifecycleStage ?? stageForAnimalAge(w.kind, ageDays, w.health);
+  const stage =
+    w.health <= 0
+      ? w.lifecycleStage === AnimalLifecycleStage.DECOMPOSING
+        ? AnimalLifecycleStage.DECOMPOSING
+        : AnimalLifecycleStage.DEAD
+      : w.lifecycleStage ?? stageForAnimalAge(w.kind, ageDays, w.health);
   return {
     ...w,
     lifecycleStage: stage,
@@ -411,16 +416,26 @@ export const AnimalLifeEngine = {
     const grassMap = new Map<string, GrassPatchStats>();
     for (const g of grassPatches) grassMap.set(g.cellKey, { ...g });
 
+    // Deduplicate input wildlife by id while preserving order
+    const dedupedWildlife: WildlifeEntity[] = [];
+    const seenInputIds = new Set<string>();
+    for (const w of wildlife) {
+      if (seenInputIds.has(w.id)) continue;
+      seenInputIds.add(w.id);
+      dedupedWildlife.push(w);
+    }
+
     const plantDamage = new Map<string, number>();
     const cellOrganicGain = new Map<string, number>();
-    const killedPreyIds = new Set<string>();
+    const killedPreyReasons = new Map<string, string>();
+    const naturalDeadIds = new Set<string>();
     const newOffspring: WildlifeEntity[] = [];
     const events: string[] = [];
     let births = 0;
     let deaths = 0;
 
     // Count total active species & live prey pool
-    const liveAnimals = wildlife.filter(
+    const liveAnimals = dedupedWildlife.filter(
       (w) =>
         w.health > 0 &&
         w.lifecycleStage !== AnimalLifecycleStage.DEAD &&
@@ -429,18 +444,33 @@ export const AnimalLifeEngine = {
 
     const surviving: WildlifeEntity[] = [];
 
-    for (let i = 0; i < wildlife.length; i++) {
-      const base = initializeAnimalDefaults(wildlife[i], i);
+    for (let i = 0; i < dedupedWildlife.length; i++) {
+      const base = initializeAnimalDefaults(dedupedWildlife[i], i);
       const spec = ANIMAL_SPECIES_CATALOG[base.kind];
       const cellKey = EcosystemEngine.getCellKey(base.x, base.z);
       const cell = cellMap.get(cellKey);
 
-      // Dead / Decomposing decomposition into soil organic matter
+      // Already-killed in this tick by an earlier predator -> convert cleanly to DEAD carcass (counted once post-loop)
+      if (killedPreyReasons.has(base.id)) {
+        surviving.push({
+          ...base,
+          health: 0,
+          lifecycleStage: AnimalLifecycleStage.DEAD,
+          behaviorState: 'REST',
+          animState: 'DEATH',
+          deadDays: 0,
+          isPregnant: false,
+          gestationDaysRemaining: 0,
+          causeOfDeath: killedPreyReasons.get(base.id)!,
+        });
+        continue;
+      }
+
+      // Dead / Decomposing from prior tick -> advance decomposition and return organic matter
       if (
         base.health <= 0 ||
         base.lifecycleStage === AnimalLifecycleStage.DEAD ||
-        base.lifecycleStage === AnimalLifecycleStage.DECOMPOSING ||
-        killedPreyIds.has(base.id)
+        base.lifecycleStage === AnimalLifecycleStage.DECOMPOSING
       ) {
         const nextDeadDays = (base.deadDays ?? 0) + deltaDays;
         const nutrientDeposit = Math.min(25, (spec.biomassKg * 0.14) * Math.min(1, deltaDays));
@@ -457,6 +487,8 @@ export const AnimalLifeEngine = {
             behaviorState: 'REST',
             animState: 'DEATH',
             deadDays: nextDeadDays,
+            isPregnant: false,
+            gestationDaysRemaining: 0,
           });
         }
         continue;
@@ -530,7 +562,8 @@ export const AnimalLifeEngine = {
             const preyTarget = liveAnimals.find(
               (p) =>
                 p.id !== base.id &&
-                !killedPreyIds.has(p.id) &&
+                !killedPreyReasons.has(p.id) &&
+                !naturalDeadIds.has(p.id) &&
                 spec.preyKinds.includes(p.kind) &&
                 Math.hypot(p.x - base.x, p.z - base.z) <= 44
             );
@@ -539,10 +572,11 @@ export const AnimalLifeEngine = {
                 (base.diseaseState?.stage === DiseaseStage.INFECTED ? 0.3 : 0.72) *
                 Math.min(1, deltaDays * 1.4);
               if (rng.nextFloat() < huntSuccess) {
-                killedPreyIds.add(preyTarget.id);
+                const predatorName = WILDLIFE_KIND_META[base.kind].displayName;
+                killedPreyReasons.set(preyTarget.id, `Dimangsa ${predatorName}`);
                 nextHunger = clamp(nextHunger + 68, 0, 100);
                 events.push(
-                  `${WILDLIFE_KIND_META[base.kind].displayName} memangsa ${WILDLIFE_KIND_META[preyTarget.kind].displayName}.`
+                  `${predatorName} memangsa ${WILDLIFE_KIND_META[preyTarget.kind].displayName}.`
                 );
               }
             }
@@ -557,7 +591,11 @@ export const AnimalLifeEngine = {
       } else if (nextThirst <= 5) {
         nextHealth -= 34 * deltaDays;
         if (nextHealth <= 0) causeOfDeath = 'Dehidrasi';
-      } else if (nextHunger > 45 && nextThirst > 45 && !base.diseaseState) {
+      } else if (
+        nextHunger > 45 &&
+        nextThirst > 45 &&
+        (!base.diseaseState || base.diseaseState.stage === DiseaseStage.IMMUNE)
+      ) {
         nextHealth = clamp(nextHealth + 6 * deltaDays, 0, base.maxHealth);
       }
 
@@ -575,6 +613,7 @@ export const AnimalLifeEngine = {
       }
 
       if (nextHealth <= 0) {
+        naturalDeadIds.add(base.id);
         deaths++;
         surviving.push({
           ...base,
@@ -586,6 +625,8 @@ export const AnimalLifeEngine = {
           behaviorState: 'REST',
           animState: 'DEATH',
           deadDays: 0,
+          isPregnant: false,
+          gestationDaysRemaining: 0,
           causeOfDeath: causeOfDeath ?? 'Kematian Alami',
         });
         continue;
@@ -669,11 +710,13 @@ export const AnimalLifeEngine = {
         underCap &&
         nextHunger >= 55 &&
         nextThirst >= 55 &&
-        !base.diseaseState
+        (!base.diseaseState || base.diseaseState.stage === DiseaseStage.IMMUNE)
       ) {
         const hasMate = liveAnimals.some(
           (m) =>
             m.id !== base.id &&
+            !killedPreyReasons.has(m.id) &&
+            !naturalDeadIds.has(m.id) &&
             m.kind === base.kind &&
             (m.sex ?? 'M') === 'M' &&
             m.ageDays >= spec.sexualMaturityDays &&
@@ -717,8 +760,54 @@ export const AnimalLifeEngine = {
       });
     }
 
-    // Also account for killed prey counted in deaths
-    deaths += killedPreyIds.size;
+    // Post-loop predation reconciliation: ensure prey killed after their own turn in `surviving`
+    // are converted to DEAD carcasses, never double-counted, and cannot leave same-tick offspring.
+    const reconciledSurviving: WildlifeEntity[] = [];
+    const seenOutputIds = new Set<string>();
+    let reconciledPredationDeaths = 0;
+
+    for (const entry of surviving) {
+      if (seenOutputIds.has(entry.id)) continue;
+      seenOutputIds.add(entry.id);
+
+      const predationReason = killedPreyReasons.get(entry.id);
+      if (predationReason && !naturalDeadIds.has(entry.id)) {
+        reconciledPredationDeaths++;
+        reconciledSurviving.push({
+          ...entry,
+          health: 0,
+          lifecycleStage: AnimalLifecycleStage.DEAD,
+          behaviorState: 'REST',
+          animState: 'DEATH',
+          deadDays: 0,
+          isPregnant: false,
+          gestationDaysRemaining: 0,
+          causeOfDeath: predationReason,
+        });
+      } else {
+        reconciledSurviving.push(entry);
+      }
+    }
+
+    deaths += reconciledPredationDeaths;
+
+    const validOffspring: WildlifeEntity[] = [];
+    for (const child of newOffspring) {
+      if (
+        child.parentId &&
+        (killedPreyReasons.has(child.parentId) || naturalDeadIds.has(child.parentId))
+      ) {
+        continue;
+      }
+      let finalId = child.id;
+      let suffix = 1;
+      while (seenOutputIds.has(finalId)) {
+        finalId = `${child.id}_${suffix++}`;
+      }
+      seenOutputIds.add(finalId);
+      validOffspring.push(finalId === child.id ? child : { ...child, id: finalId });
+    }
+    births = validOffspring.length;
 
     const nextPlants = plants.map((pl) => {
       const dmg = plantDamage.get(pl.id);
@@ -743,7 +832,7 @@ export const AnimalLifeEngine = {
     }
 
     return {
-      wildlife: [...surviving, ...newOffspring],
+      wildlife: [...reconciledSurviving, ...validOffspring],
       cells: nextCells,
       plants: nextPlants,
       grassPatches: Array.from(grassMap.values()),

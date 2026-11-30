@@ -32,6 +32,11 @@ import {
   getBuildingWidth,
   isWorldNight,
 } from '../model/worldModels';
+import {
+  PlantEntity,
+  PlantLifecycleStage,
+  PlantSpeciesId,
+} from '../model/lifeModels';
 import { AnimalAnimationController } from './animalAnimationController';
 import { NatureVariantPrototype, glbAssetManager } from './glbAssetManager';
 import { HumanoidRig, createHumanoidRig, updateHumanoidRig } from './humanoidBuilder';
@@ -86,12 +91,266 @@ export interface ChunkPlacementItem {
   treeVariantIndex?: number;
 }
 
+export const BIO_PLANT_CHUNK_SIZE = 24;
+
 export interface FallbackGrassBlade {
   x: number;
   y: number;
   z: number;
   s: number;
   phase: number;
+}
+
+export type BioPlantVisualForm =
+  | 'SEED'
+  | 'SPROUT'
+  | 'WHEAT'
+  | 'HERB'
+  | 'BUSH'
+  | 'TREE_CONIFER'
+  | 'TREE_DECIDUOUS'
+  | 'DEAD_WOOD'
+  | 'HUMUS';
+
+export interface PlantVisualSpec {
+  plantId: string;
+  speciesId: PlantSpeciesId;
+  stage: PlantLifecycleStage;
+  form: BioPlantVisualForm;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  scaleX: number;
+  scaleY: number;
+  scaleZ: number;
+  primaryColorHex: number;
+  accentColorHex: number | null;
+  accentScale: number;
+  opacity: number;
+  isDeadOrDecomposing: boolean;
+}
+
+export function shouldRenderBioPlantInChunk(
+  pl: PlantEntity,
+  linkedNodeRemaining?: number
+): boolean {
+  if (pl.stage === PlantLifecycleStage.DECOMPOSING && pl.decomposedProgress >= 0.55) {
+    return false;
+  }
+  if (pl.linkedNodeId !== null) {
+    if (linkedNodeRemaining !== undefined && linkedNodeRemaining > 0) {
+      return false;
+    }
+    return (
+      pl.stage === PlantLifecycleStage.SEED ||
+      pl.stage === PlantLifecycleStage.GERMINATING ||
+      pl.stage === PlantLifecycleStage.DEAD ||
+      pl.stage === PlantLifecycleStage.DECOMPOSING
+    );
+  }
+  return true;
+}
+
+export function computePlantVisualSpec(
+  pl: PlantEntity,
+  terrainHeight?: number
+): PlantVisualSpec | null {
+  if (pl.stage === PlantLifecycleStage.DECOMPOSING && pl.decomposedProgress >= 0.55) {
+    return null;
+  }
+
+  const seed = Math.abs(hashString(pl.id));
+  const yaw = ((seed % 360) * Math.PI) / 180;
+  const y = terrainHeight ?? TerrainEngine.getHeight(pl.x, pl.z);
+  const baseScale = Math.max(0.28, pl.scale || 1);
+  const isTree =
+    pl.speciesId === PlantSpeciesId.TREE_OAK ||
+    pl.speciesId === PlantSpeciesId.TREE_PINE ||
+    pl.speciesId === PlantSpeciesId.TREE_BIRCH ||
+    pl.speciesId === PlantSpeciesId.TREE_PALM;
+  const isCrop = pl.speciesId === PlantSpeciesId.CROP_WHEAT;
+  const isBush = pl.speciesId === PlantSpeciesId.BUSH_BERRY;
+
+  if (pl.stage === PlantLifecycleStage.DECOMPOSING) {
+    const fade = Math.max(0.08, 1 - Math.min(1, pl.decomposedProgress / 0.55));
+    const spread = (isTree ? 1.45 : isBush ? 0.9 : 0.65) * baseScale * (0.45 + 0.55 * fade);
+    return {
+      plantId: pl.id,
+      speciesId: pl.speciesId,
+      stage: pl.stage,
+      form: 'HUMUS',
+      x: pl.x,
+      y: y - 0.02,
+      z: pl.z,
+      yaw,
+      scaleX: spread,
+      scaleY: (isTree ? 0.42 : 0.28) * fade,
+      scaleZ: spread,
+      primaryColorHex: 0x3b2d22,
+      accentColorHex: null,
+      accentScale: 0,
+      opacity: Math.max(0.15, Math.min(0.88, 0.2 + fade * 0.68)),
+      isDeadOrDecomposing: true,
+    };
+  }
+
+  if (pl.stage === PlantLifecycleStage.DEAD || pl.health <= 0) {
+    const hScale = (isTree ? 3.2 : isBush ? 0.72 : 0.48) * baseScale;
+    const wScale = (isTree ? 0.78 : isBush ? 0.55 : 0.34) * baseScale;
+    return {
+      plantId: pl.id,
+      speciesId: pl.speciesId,
+      stage: PlantLifecycleStage.DEAD,
+      form: 'DEAD_WOOD',
+      x: pl.x,
+      y: y - 0.02,
+      z: pl.z,
+      yaw,
+      scaleX: wScale,
+      scaleY: hScale,
+      scaleZ: wScale,
+      primaryColorHex: 0x5c4b3b,
+      accentColorHex: null,
+      accentScale: 0,
+      opacity: 1,
+      isDeadOrDecomposing: true,
+    };
+  }
+
+  if (pl.stage === PlantLifecycleStage.SEED) {
+    return {
+      plantId: pl.id,
+      speciesId: pl.speciesId,
+      stage: pl.stage,
+      form: 'SEED',
+      x: pl.x,
+      y: y + 0.02,
+      z: pl.z,
+      yaw,
+      scaleX: 0.24,
+      scaleY: 0.16,
+      scaleZ: 0.24,
+      primaryColorHex: isCrop ? 0xb59142 : 0x6e4e2e,
+      accentColorHex: null,
+      accentScale: 0,
+      opacity: 1,
+      isDeadOrDecomposing: false,
+    };
+  }
+
+  if (pl.stage === PlantLifecycleStage.GERMINATING) {
+    return {
+      plantId: pl.id,
+      speciesId: pl.speciesId,
+      stage: pl.stage,
+      form: 'SPROUT',
+      x: pl.x,
+      y,
+      z: pl.z,
+      yaw,
+      scaleX: 0.28,
+      scaleY: 0.38,
+      scaleZ: 0.28,
+      primaryColorHex: 0x76cc49,
+      accentColorHex: null,
+      accentScale: 0,
+      opacity: 1,
+      isDeadOrDecomposing: false,
+    };
+  }
+
+  const stageSizeFactor =
+    pl.stage === PlantLifecycleStage.SEEDLING
+      ? 0.42
+      : pl.stage === PlantLifecycleStage.YOUNG
+        ? 0.68
+        : pl.stage === PlantLifecycleStage.WILTING
+          ? 0.74
+          : pl.stage === PlantLifecycleStage.AGING
+            ? 0.92
+            : 1.0;
+
+  let form: BioPlantVisualForm = 'HERB';
+  let baseW = 0.55;
+  let baseH = 0.65;
+  let healthyHex = 0x3b9c46;
+  if (isTree) {
+    const conifer = pl.speciesId === PlantSpeciesId.TREE_PINE;
+    form = conifer ? 'TREE_CONIFER' : 'TREE_DECIDUOUS';
+    baseW = conifer ? 1.55 : 1.75;
+    baseH = conifer ? 3.8 : 3.4;
+    healthyHex =
+      pl.speciesId === PlantSpeciesId.TREE_PINE
+        ? 0x286333
+        : pl.speciesId === PlantSpeciesId.TREE_BIRCH
+          ? 0x529c46
+          : pl.speciesId === PlantSpeciesId.TREE_PALM
+            ? 0x4ca340
+            : 0x347d38;
+  } else if (isCrop) {
+    form = 'WHEAT';
+    baseW = 0.46;
+    baseH = 0.95;
+    healthyHex = 0x5e9c38;
+  } else if (isBush) {
+    form = 'BUSH';
+    baseW = 0.88;
+    baseH = 0.76;
+    healthyHex = 0x338239;
+  }
+
+  let primaryColorHex = healthyHex;
+  let accentColorHex: number | null = null;
+  let accentScale = 0;
+
+  switch (pl.stage) {
+    case PlantLifecycleStage.SEEDLING:
+      primaryColorHex = isCrop ? 0x6ec44f : 0x56b848;
+      break;
+    case PlantLifecycleStage.YOUNG:
+      primaryColorHex = isCrop ? 0x60ab3d : healthyHex;
+      break;
+    case PlantLifecycleStage.MATURE:
+      primaryColorHex = healthyHex;
+      break;
+    case PlantLifecycleStage.FLOWERING:
+      primaryColorHex = isCrop ? 0x8db342 : healthyHex;
+      accentColorHex = isCrop ? 0xe8d974 : isTree ? 0xfce1ef : 0xffd966;
+      accentScale = (isTree ? 0.42 : 0.24) * baseScale;
+      break;
+    case PlantLifecycleStage.FRUITING:
+      primaryColorHex = isCrop ? 0xd9a838 : healthyHex;
+      accentColorHex = isCrop ? 0xf2c144 : isTree ? 0xd9483b : 0xc92a42;
+      accentScale = (isTree ? 0.44 : 0.26) * baseScale;
+      break;
+    case PlantLifecycleStage.AGING:
+      primaryColorHex = isCrop ? 0xb58d3a : 0x998e3b;
+      break;
+    case PlantLifecycleStage.WILTING:
+      primaryColorHex = 0x8f6b32;
+      break;
+  }
+
+  const droopX = pl.stage === PlantLifecycleStage.WILTING ? 0.88 : 1.0;
+  return {
+    plantId: pl.id,
+    speciesId: pl.speciesId,
+    stage: pl.stage,
+    form,
+    x: pl.x,
+    y: y - 0.02,
+    z: pl.z,
+    yaw,
+    scaleX: baseW * baseScale * stageSizeFactor * droopX,
+    scaleY: baseH * baseScale * stageSizeFactor,
+    scaleZ: baseW * baseScale * stageSizeFactor * droopX,
+    primaryColorHex,
+    accentColorHex,
+    accentScale,
+    opacity: 1,
+    isDeadOrDecomposing: false,
+  };
 }
 
 export function computeVisibleChunkRange(
@@ -505,6 +764,55 @@ export class World3DController {
   >();
   private glbVegInstanceCount = 0;
 
+  // Chunk-based biological plant lifecycle instancing (all 11 stages)
+  private bioPlantsContainer = new THREE.Group();
+  private bioPlantChunkCache = new Map<
+    string,
+    {
+      cx: number;
+      cz: number;
+      key: string;
+      group: THREE.Group;
+      accentGroup: THREE.Group;
+      instanceCount: number;
+      centerX: number;
+      centerY: number;
+      centerZ: number;
+      boundingRadius: number;
+      inRange: boolean;
+      wasInFrustum: boolean;
+    }
+  >();
+  private readonly linkedPlantStageMap = new Map<string, PlantLifecycleStage>();
+  private readonly nodeRemainingMap = new Map<string, number>();
+  private readonly bioGeoSeed = new THREE.SphereGeometry(0.5, 6, 5).translate(0, 0.25, 0);
+  private readonly bioGeoSprout = new THREE.ConeGeometry(0.42, 1.0, 5).translate(0, 0.5, 0);
+  private readonly bioGeoWheat = new THREE.CylinderGeometry(0.24, 0.42, 1.0, 5).translate(0, 0.5, 0);
+  private readonly bioGeoHerb = new THREE.DodecahedronGeometry(0.5, 0).translate(0, 0.4, 0);
+  private readonly bioGeoBush = new THREE.DodecahedronGeometry(0.54, 0).translate(0, 0.42, 0);
+  private readonly bioGeoConifer = new THREE.ConeGeometry(0.5, 1.0, 7).translate(0, 0.5, 0);
+  private readonly bioGeoDeciduous = new THREE.DodecahedronGeometry(0.5, 0).translate(0, 0.62, 0);
+  private readonly bioGeoDeadSnag = new THREE.CylinderGeometry(0.16, 0.36, 1.0, 6).translate(0, 0.5, 0);
+  private readonly bioGeoHumus = new THREE.DodecahedronGeometry(0.55, 0).translate(0, 0.2, 0);
+  private readonly bioGeoAccent = new THREE.SphereGeometry(0.45, 6, 5);
+  private readonly bioMatSolid = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.86,
+    metalness: 0.02,
+  });
+  private readonly bioMatHumus = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.96,
+    metalness: 0.0,
+    transparent: true,
+    opacity: 0.72,
+  });
+  private readonly bioMatAccent = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.55,
+    metalness: 0.04,
+  });
+
   // Animated Training Mannequins (desk-break-50-animations.glb)
   private mannequinContainer = new THREE.Group();
   private mannequinInstances: Array<{
@@ -645,6 +953,7 @@ export class World3DController {
     this.scene.add(this.buildingsContainer);
     this.scene.add(this.gravesContainer);
     this.scene.add(this.nodesContainer);
+    this.scene.add(this.bioPlantsContainer);
     this.scene.add(this.glbVegContainer);
     this.scene.add(this.mannequinContainer);
     this.scene.add(this.npcsContainer);
@@ -1203,6 +1512,300 @@ export class World3DController {
     this.glbVegInstanceCount = totalVisibleInstances;
   }
 
+  private disposeOwnedNodeMaterials(group: THREE.Group): void {
+    group.traverse((child) => {
+      const mesh = child as THREE.Mesh;
+      if (mesh.userData.ownedDisposableMaterial && mesh.isMesh && mesh.material) {
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material.dispose();
+        }
+      }
+    });
+  }
+
+  private updateBioPlantChunks(
+    playerX: number,
+    playerZ: number,
+    state: EverworldUiState
+  ): void {
+    const plants = state.lifeSim?.plants ?? [];
+    const quality = GRAPHICS_QUALITY_META[state.graphicsQuality];
+    const maxRange = Math.min(MAX_CULL_DISTANCE, quality.buildingRange);
+    const { pcx, pcz, loadChunkRadius, unloadChunkRadius } = computeVisibleChunkRange(
+      playerX,
+      playerZ,
+      BIO_PLANT_CHUNK_SIZE,
+      maxRange
+    );
+
+    // 1. Evict chunks outside unload radius
+    for (const [chunkId, chunk] of this.bioPlantChunkCache) {
+      if (
+        Math.abs(chunk.cx - pcx) > unloadChunkRadius ||
+        Math.abs(chunk.cz - pcz) > unloadChunkRadius
+      ) {
+        this.bioPlantsContainer.remove(chunk.group);
+        this.bioPlantChunkCache.delete(chunkId);
+      }
+    }
+
+    // 2. Bucket visible biological plants into fixed world chunks
+    const chunkBuckets = new Map<string, { cx: number; cz: number; list: PlantEntity[] }>();
+    for (const pl of plants) {
+      const cx = Math.floor(pl.x / BIO_PLANT_CHUNK_SIZE);
+      const cz = Math.floor(pl.z / BIO_PLANT_CHUNK_SIZE);
+      if (Math.abs(cx - pcx) > loadChunkRadius || Math.abs(cz - pcz) > loadChunkRadius) {
+        continue;
+      }
+      const linkedRem = pl.linkedNodeId ? this.nodeRemainingMap.get(pl.linkedNodeId) : undefined;
+      if (!shouldRenderBioPlantInChunk(pl, linkedRem)) continue;
+      const chunkId = `${cx},${cz}`;
+      let bucket = chunkBuckets.get(chunkId);
+      if (!bucket) {
+        bucket = { cx, cz, list: [] };
+        chunkBuckets.set(chunkId, bucket);
+      }
+      bucket.list.push(pl);
+    }
+
+    // Remove chunks that no longer contain any renderable biological plants
+    for (const [chunkId, chunk] of this.bioPlantChunkCache) {
+      if (
+        Math.abs(chunk.cx - pcx) <= loadChunkRadius &&
+        Math.abs(chunk.cz - pcz) <= loadChunkRadius &&
+        !chunkBuckets.has(chunkId)
+      ) {
+        this.bioPlantsContainer.remove(chunk.group);
+        this.bioPlantChunkCache.delete(chunkId);
+      }
+    }
+
+    const deadTreeProto = glbAssetManager.getNatureVariantPrototypeSync('dead_trees_a', 0);
+    const tempColor = new THREE.Color();
+
+    // 3. Build or refresh dirty chunks cleanly using InstancedMesh batches
+    for (const [chunkId, bucket] of chunkBuckets) {
+      const { cx, cz, list } = bucket;
+      list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+      let sig = `${chunkId}|${deadTreeProto ? 1 : 0}`;
+      for (const pl of list) {
+        const decompBucket =
+          pl.stage === PlantLifecycleStage.DECOMPOSING
+            ? Math.round(pl.decomposedProgress * 10)
+            : 0;
+        sig += `|${pl.id}:${pl.stage}:${Math.round((pl.scale || 1) * 20)}:${decompBucket}`;
+      }
+
+      const existing = this.bioPlantChunkCache.get(chunkId);
+      if (existing && existing.key === sig) continue;
+      if (existing) this.bioPlantsContainer.remove(existing.group);
+
+      const formBatches = new Map<
+        BioPlantVisualForm,
+        Array<{ matrix: THREE.Matrix4; colorHex: number }>
+      >();
+      const deadGlbMatrices: THREE.Matrix4[] = [];
+      const accentInstances: Array<{ matrix: THREE.Matrix4; colorHex: number }> = [];
+
+      let minY = Number.POSITIVE_INFINITY;
+      let maxY = Number.NEGATIVE_INFINITY;
+      let instanceCount = 0;
+
+      for (const pl of list) {
+        const spec = computePlantVisualSpec(pl);
+        if (!spec) continue;
+
+        if (
+          spec.form === 'DEAD_WOOD' &&
+          deadTreeProto &&
+          (spec.speciesId === PlantSpeciesId.TREE_OAK ||
+            spec.speciesId === PlantSpeciesId.TREE_PINE ||
+            spec.speciesId === PlantSpeciesId.TREE_BIRCH ||
+            spec.speciesId === PlantSpeciesId.TREE_PALM)
+        ) {
+          const s = Math.max(0.4, pl.scale || 1);
+          this._dummyObj.position.set(spec.x, spec.y, spec.z);
+          this._dummyObj.rotation.set(0, spec.yaw, 0);
+          this._dummyObj.scale.set(s, s, s);
+          this._dummyObj.updateMatrix();
+          deadGlbMatrices.push(this._dummyObj.matrix.clone());
+          minY = Math.min(minY, spec.y);
+          maxY = Math.max(maxY, spec.y + deadTreeProto.boundingSize.y * s);
+          instanceCount++;
+          continue;
+        }
+
+        this._dummyObj.position.set(spec.x, spec.y, spec.z);
+        this._dummyObj.rotation.set(
+          0,
+          spec.yaw,
+          spec.stage === PlantLifecycleStage.WILTING ? 0.14 : 0
+        );
+        this._dummyObj.scale.set(spec.scaleX, spec.scaleY, spec.scaleZ);
+        this._dummyObj.updateMatrix();
+
+        let batch = formBatches.get(spec.form);
+        if (!batch) {
+          batch = [];
+          formBatches.set(spec.form, batch);
+        }
+        batch.push({
+          matrix: this._dummyObj.matrix.clone(),
+          colorHex: spec.primaryColorHex,
+        });
+        minY = Math.min(minY, spec.y);
+        maxY = Math.max(maxY, spec.y + spec.scaleY);
+        instanceCount++;
+
+        if (spec.accentColorHex !== null && spec.accentScale > 0) {
+          this._dummyObj.position.set(
+            spec.x,
+            spec.y + spec.scaleY * 0.82,
+            spec.z
+          );
+          this._dummyObj.rotation.set(0, spec.yaw, 0);
+          this._dummyObj.scale.setScalar(spec.accentScale);
+          this._dummyObj.updateMatrix();
+          accentInstances.push({
+            matrix: this._dummyObj.matrix.clone(),
+            colorHex: spec.accentColorHex,
+          });
+        }
+      }
+
+      const chunkGroup = new THREE.Group();
+      chunkGroup.name = `bio_plant_chunk_${cx}_${cz}`;
+      const accentGroup = new THREE.Group();
+
+      for (const [form, entries] of formBatches) {
+        if (entries.length === 0) continue;
+        const geo =
+          form === 'SEED'
+            ? this.bioGeoSeed
+            : form === 'SPROUT'
+              ? this.bioGeoSprout
+              : form === 'WHEAT'
+                ? this.bioGeoWheat
+                : form === 'BUSH'
+                  ? this.bioGeoBush
+                  : form === 'TREE_CONIFER'
+                    ? this.bioGeoConifer
+                    : form === 'TREE_DECIDUOUS'
+                      ? this.bioGeoDeciduous
+                      : form === 'DEAD_WOOD'
+                        ? this.bioGeoDeadSnag
+                        : form === 'HUMUS'
+                          ? this.bioGeoHumus
+                          : this.bioGeoHerb;
+        const mat = form === 'HUMUS' ? this.bioMatHumus : this.bioMatSolid;
+        const inst = new THREE.InstancedMesh(geo, mat, entries.length);
+        inst.userData.sharedGlbResource = true;
+        inst.frustumCulled = true;
+        for (let i = 0; i < entries.length; i++) {
+          inst.setMatrixAt(i, entries[i].matrix);
+          tempColor.setHex(entries[i].colorHex);
+          inst.setColorAt(i, tempColor);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+        if (inst.boundingSphere) inst.boundingSphere.radius += 1.5;
+        chunkGroup.add(inst);
+      }
+
+      if (deadTreeProto && deadGlbMatrices.length > 0) {
+        for (const part of deadTreeProto.parts) {
+          const inst = new THREE.InstancedMesh(part.geometry, part.material, deadGlbMatrices.length);
+          inst.userData.sharedGlbResource = true;
+          inst.frustumCulled = true;
+          for (let i = 0; i < deadGlbMatrices.length; i++) {
+            inst.setMatrixAt(i, deadGlbMatrices[i]);
+          }
+          inst.instanceMatrix.needsUpdate = true;
+          inst.computeBoundingSphere();
+          if (inst.boundingSphere) inst.boundingSphere.radius += 1.8;
+          chunkGroup.add(inst);
+        }
+      }
+
+      if (accentInstances.length > 0) {
+        const accentInst = new THREE.InstancedMesh(
+          this.bioGeoAccent,
+          this.bioMatAccent,
+          accentInstances.length
+        );
+        accentInst.userData.sharedGlbResource = true;
+        accentInst.frustumCulled = true;
+        for (let i = 0; i < accentInstances.length; i++) {
+          accentInst.setMatrixAt(i, accentInstances[i].matrix);
+          tempColor.setHex(accentInstances[i].colorHex);
+          accentInst.setColorAt(i, tempColor);
+        }
+        accentInst.instanceMatrix.needsUpdate = true;
+        if (accentInst.instanceColor) accentInst.instanceColor.needsUpdate = true;
+        accentInst.computeBoundingSphere();
+        if (accentInst.boundingSphere) accentInst.boundingSphere.radius += 1.2;
+        accentGroup.add(accentInst);
+        chunkGroup.add(accentGroup);
+      }
+
+      this.bioPlantsContainer.add(chunkGroup);
+      const midX = cx * BIO_PLANT_CHUNK_SIZE + BIO_PLANT_CHUNK_SIZE * 0.5;
+      const midZ = cz * BIO_PLANT_CHUNK_SIZE + BIO_PLANT_CHUNK_SIZE * 0.5;
+      const midY =
+        Number.isFinite(minY) && Number.isFinite(maxY)
+          ? (minY + maxY) * 0.5
+          : TerrainEngine.getHeight(midX, midZ) + 1.5;
+      const halfH =
+        Number.isFinite(minY) && Number.isFinite(maxY) ? Math.max(1.5, (maxY - minY) * 0.5) : 3;
+      const boundingRadius = Math.hypot(
+        BIO_PLANT_CHUNK_SIZE * 0.5 + 2.5,
+        halfH,
+        BIO_PLANT_CHUNK_SIZE * 0.5 + 2.5
+      );
+
+      this.bioPlantChunkCache.set(chunkId, {
+        cx,
+        cz,
+        key: sig,
+        group: chunkGroup,
+        accentGroup,
+        instanceCount,
+        centerX: midX,
+        centerY: midY,
+        centerZ: midZ,
+        boundingRadius,
+        inRange: true,
+        wasInFrustum: true,
+      });
+    }
+
+    // 4. Buffered distance, LOD & frustum hysteresis without regenerating world positions
+    const enterMax = maxRange + BIO_PLANT_CHUNK_SIZE * 0.85;
+    const exitMax = enterMax + CULL_DISTANCE_HYSTERESIS;
+    for (const chunk of this.bioPlantChunkCache.values()) {
+      const dist = Math.hypot(chunk.centerX - playerX, chunk.centerZ - playerZ);
+      chunk.inRange = computeDistanceHysteresis(chunk.inRange, dist, enterMax, exitMax);
+      if (!chunk.inRange) {
+        chunk.group.visible = false;
+        chunk.wasInFrustum = false;
+        continue;
+      }
+      const pad = chunk.wasInFrustum ? FRUSTUM_HYSTERESIS_EXIT_PAD : FRUSTUM_HYSTERESIS_ENTER_PAD;
+      const inFrustum = this.isSphereInFrustum(
+        chunk.centerX,
+        chunk.centerY,
+        chunk.centerZ,
+        chunk.boundingRadius + pad
+      );
+      chunk.wasInFrustum = inFrustum;
+      chunk.group.visible = inFrustum;
+      chunk.accentGroup.visible = inFrustum && dist <= 40;
+    }
+  }
+
   private isSphereInFrustum(x: number, y: number, z: number, radius: number): boolean {
     this._cullSphere.center.set(x, y, z);
     this._cullSphere.radius = radius;
@@ -1620,7 +2223,20 @@ export class World3DController {
     // 9. Active AI Construction Scaffolding
     updateConstructionGroup(this.constructionGroup, state.architect.activeProject);
 
-    // 10. Resource Nodes (Buffered Distance & Frustum Hysteresis, Real Bounding Sphere, GLB auto-upgrade)
+    // 10. Resource Nodes (Buffered Distance & Frustum Hysteresis, Synced Biological Plant Stages)
+    this.linkedPlantStageMap.clear();
+    if (state.lifeSim?.plants) {
+      for (const pl of state.lifeSim.plants) {
+        if (pl.linkedNodeId) {
+          this.linkedPlantStageMap.set(pl.linkedNodeId, pl.stage);
+        }
+      }
+    }
+    this.nodeRemainingMap.clear();
+    for (const node of state.resourceNodes) {
+      this.nodeRemainingMap.set(node.id, node.remaining);
+    }
+
     const activeNodeIds = new Set<string>();
     const nodeEnterDist = maxDrawRange;
     const nodeExitDist = maxDrawRange + CULL_DISTANCE_HYSTERESIS;
@@ -1634,10 +2250,14 @@ export class World3DController {
 
       activeNodeIds.add(node.id);
       const glbReady = canBuildNodeWithGlb(node) ? 1 : 0;
-      const key = `${node.id}|${quality.enableShadowDisks ? 1 : 0}|${glbReady}`;
+      const linkedStage = this.linkedPlantStageMap.get(node.id);
+      const key = `${node.id}|${quality.enableShadowDisks ? 1 : 0}|${glbReady}|${linkedStage ?? 'NONE'}`;
       if (!entry || entry.key !== key) {
-        if (entry) this.nodesContainer.remove(entry.group);
-        const grp = buildResourceNodeGroup(node, quality.enableShadowDisks);
+        if (entry) {
+          this.disposeOwnedNodeMaterials(entry.group);
+          this.nodesContainer.remove(entry.group);
+        }
+        const grp = buildResourceNodeGroup(node, quality.enableShadowDisks, linkedStage);
         this.nodesContainer.add(grp);
         const bounds = computeObjectBoundingSphere(grp, node.x, node.y, node.z, 2.4);
         entry = {
@@ -1686,12 +2306,14 @@ export class World3DController {
     }
     for (const [id, entry] of this.nodeCache) {
       if (!activeNodeIds.has(id)) {
+        this.disposeOwnedNodeMaterials(entry.group);
         this.nodesContainer.remove(entry.group);
         this.nodeCache.delete(id);
       }
     }
 
-    // 11. Chunk-Based Biome GLB Vegetation (+ world-locked fallback grass chunks while GLBs stream)
+    // 11. Chunk-Based Biome GLB Vegetation & Biological Plant Lifecycle Chunks
+    this.updateBioPlantChunks(p.x, p.z, state);
     this.updateBiomeGlbVegetation(p.x, p.z, state);
     const hasGlbGrass = glbAssetManager.getNatureVariantPrototypeSync('grass', 0) !== null;
     if (hasGlbGrass) {
@@ -2241,8 +2863,26 @@ export class World3DController {
     }
     this.wildlifeCache.clear();
     this.vegChunkCache.clear();
+    this.bioPlantChunkCache.clear();
+    this.bioPlantsContainer.clear();
+    this.bioGeoSeed.dispose();
+    this.bioGeoSprout.dispose();
+    this.bioGeoWheat.dispose();
+    this.bioGeoHerb.dispose();
+    this.bioGeoBush.dispose();
+    this.bioGeoConifer.dispose();
+    this.bioGeoDeciduous.dispose();
+    this.bioGeoDeadSnag.dispose();
+    this.bioGeoHumus.dispose();
+    this.bioGeoAccent.dispose();
+    this.bioMatSolid.dispose();
+    this.bioMatHumus.dispose();
+    this.bioMatAccent.dispose();
     this.grassChunkCache.clear();
     this.grassPositions = [];
+    for (const entry of this.nodeCache.values()) {
+      this.disposeOwnedNodeMaterials(entry.group);
+    }
     this.nodeCache.clear();
     this.buildingCache.clear();
     this.roadCache.clear();

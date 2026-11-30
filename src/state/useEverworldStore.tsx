@@ -248,10 +248,18 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         audioMuted: cur.audioMuted,
         hasExistingSave: SaveRepository.hasSavedWorld(),
       };
-      SaveRepository.saveWorld(fresh);
-      return { ...fresh, hasExistingSave: true, lastSavedTimestamp: Date.now() };
+      const saveRes = SaveRepository.saveWorld(fresh);
+      if (!saveRes.ok && saveRes.error) {
+        setToastDuration(4);
+      }
+      return {
+        ...fresh,
+        hasExistingSave: saveRes.ok || fresh.hasExistingSave,
+        lastSavedTimestamp: saveRes.ok ? (saveRes.savedAtMs ?? Date.now()) : 0,
+        statusToast: saveRes.ok ? null : (saveRes.error ?? null),
+      };
     });
-  }, [updateState]);
+  }, [setToastDuration, updateState]);
 
   const startNewWorld = useCallback(() => {
     updateState((cur) => {
@@ -265,25 +273,46 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         audioMuted: cur.audioMuted,
         hasExistingSave: SaveRepository.hasSavedWorld(),
       };
-      SaveRepository.saveWorld(fresh);
-      return { ...fresh, hasExistingSave: true, lastSavedTimestamp: Date.now() };
+      const saveRes = SaveRepository.saveWorld(fresh);
+      if (!saveRes.ok && saveRes.error) {
+        setToastDuration(4);
+      }
+      return {
+        ...fresh,
+        hasExistingSave: saveRes.ok || fresh.hasExistingSave,
+        lastSavedTimestamp: saveRes.ok ? (saveRes.savedAtMs ?? Date.now()) : 0,
+        statusToast: saveRes.ok ? null : (saveRes.error ?? null),
+      };
     });
-  }, [updateState]);
+  }, [setToastDuration, updateState]);
 
   const continueSavedWorld = useCallback(() => {
-    const loaded = SaveRepository.loadWorld();
-    if (loaded) {
+    const res = SaveRepository.loadWorldWithStatus();
+    if (res.ok) {
+      if (res.recoveredFromBackup) {
+        setToastDuration(4.5);
+      }
       updateState(() => ({
-        ...loaded.state,
+        ...res.state,
         flowStage: GameFlowStage.IN_GAME,
         showTitleGate: false,
         isPaused: false,
         hasExistingSave: true,
+        statusToast: res.recoveredFromBackup
+          ? 'Simpanan utama rusak; dunia dipulihkan dari cadangan otomatis.'
+          : res.state.statusToast,
       }));
-    } else {
+    } else if (res.reason === 'NOT_FOUND') {
       startNewWorld();
+    } else {
+      setToastDuration(5);
+      updateState((it) => ({
+        ...it,
+        hasExistingSave: SaveRepository.hasSavedWorld(),
+        statusToast: res.message,
+      }));
     }
-  }, [startNewWorld, updateState]);
+  }, [setToastDuration, startNewWorld, updateState]);
 
   const togglePauseMenu = useCallback(
     (paused?: boolean) => {
@@ -339,6 +368,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const bld = stateRef.current.buildings.find((b) => b.id === buildingId);
       if (!bld) return;
       audioEngine.playSuccess();
+      worldMutationEpochRef.current += 1;
       updateState((prev) => {
         const { state: stepped } = SaveRepository.runBoundedOfflineCatchup(prev, 6);
         const [leveledPlayer, levelUpMsg] = applyPlayerXp(stepped.player, 12);
@@ -418,6 +448,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const simulateTimeSkip = useCallback(
     (gameHours: number) => {
+      worldMutationEpochRef.current += 1;
       updateState((prev) => {
         const { state: stepped } = SaveRepository.runBoundedOfflineCatchup(prev, gameHours);
         const updatedEra = TechAndPoliticsEngine.computeEvolutionEra(
@@ -1448,13 +1479,15 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   }, [setToastDuration, updateState]);
 
   const manualSaveGame = useCallback(() => {
-    SaveRepository.saveWorld(stateRef.current);
-    setToastDuration(3);
+    const saveRes = SaveRepository.saveWorld(stateRef.current);
+    setToastDuration(saveRes.ok ? 3 : 4.5);
     updateState((it) => ({
       ...it,
-      hasExistingSave: true,
-      lastSavedTimestamp: Date.now(),
-      statusToast: 'Dunia & AI Architect berhasil disimpan!',
+      hasExistingSave: saveRes.ok ? true : SaveRepository.hasSavedWorld(),
+      lastSavedTimestamp: saveRes.ok ? (saveRes.savedAtMs ?? Date.now()) : it.lastSavedTimestamp,
+      statusToast: saveRes.ok
+        ? 'Dunia & AI Architect berhasil disimpan!'
+        : (saveRes.error ?? 'Gagal menyimpan dunia ke penyimpanan lokal.'),
     }));
   }, [setToastDuration, updateState]);
 
@@ -1625,7 +1658,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
           let savedTs = snapshot.lastSavedTimestamp;
           if (shouldAutosave) {
-            SaveRepository.saveWorld({
+            const saveRes = SaveRepository.saveWorld({
               ...snapshot,
               npcs: nextNpcs,
               wildlife: nextWildlife,
@@ -1639,7 +1672,12 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               chronicle: nextChronicle,
               lifeSim: nextLifeSim,
             });
-            savedTs = Date.now();
+            if (saveRes.ok) {
+              savedTs = saveRes.savedAtMs ?? Date.now();
+            } else if (!aiToast && saveRes.error) {
+              aiToast = saveRes.error;
+              aiToastDur = 4;
+            }
           }
 
           updateState((latest) => {
