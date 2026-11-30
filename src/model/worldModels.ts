@@ -19,6 +19,7 @@ import type {
   OccupationHistoryEntry,
   ResidenceHistoryEntry,
 } from './lifeModels';
+import type { LivingMythosState } from './livingMythosModels';
 
 export enum Season {
   SEMI = 'SEMI',
@@ -805,6 +806,7 @@ export interface EverworldUiState {
   lightningFlashAlpha: number;
   lastSavedTimestamp: number;
   lifeSim?: LifeSimulationState;
+  livingMythos?: LivingMythosState;
 }
 
 export function getHousingCapacity(buildings: Building[]): number {

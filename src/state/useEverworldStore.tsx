@@ -5,12 +5,21 @@ import { audioEngine } from '../engine/audioEngine';
 import { EcologyEngine } from '../engine/ecologyEngine';
 import { EnvironmentImpactEngine } from '../engine/EnvironmentImpactEngine';
 import { LifeSimulationKernel, toTotalGameMinutes } from '../engine/LifeSimulationKernel';
+import { CompanionMatrixEngine } from '../engine/companionMatrixEngine';
+import { LivingMythosOrchestrator } from '../engine/livingMythosOrchestrator';
+import { MasterWorldClock, REAL_PHYSICS_DELTA_SEC } from '../engine/masterWorldClock';
 import { NpcLifeSimulator } from '../engine/npcLifeSimulator';
 import { ObjectRepairEngine } from '../engine/objectRepairEngine';
+import { SeededRandom } from '../engine/prng';
 import { TechAndPoliticsEngine } from '../engine/techAndPoliticsEngine';
 import { TerrainEngine, TERRAIN_BIOME_DISPLAY } from '../engine/terrainEngine';
 import { WorldSimulationFactory } from '../engine/worldSimulationFactory';
 import { PlantLifecycleStage } from '../model/lifeModels';
+import {
+  DualWorldLocation,
+  PlayerEndgameChoice,
+  PlayerSkillId,
+} from '../model/livingMythosModels';
 import {
   ChronicleCategory,
   GameFlowStage,
@@ -102,6 +111,13 @@ interface EverworldContextValue {
   forceArchitectEvaluation: () => void;
   manualSaveGame: () => void;
   resetAndCreateNewWorld: () => void;
+  triggerEmergencyWakeUp: () => void;
+  initiateConsciousnessTransfer: (target: Exclude<DualWorldLocation, 'STRANDED'>) => void;
+  performEarthNaturalSleep: () => void;
+  performNeutralZonePurification: () => void;
+  advanceTaraRecoveryStep: (stepId: 'SHARED_MEMORIES' | 'PURIFY_ECHO' | 'PROMISE_ANCHOR') => void;
+  setPlayerEndgameChoice: (choice: PlayerEndgameChoice) => void;
+  startRitualTara: () => void;
 }
 
 const EverworldContext = createContext<EverworldContextValue | null>(null);
@@ -178,6 +194,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const moveInputRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
   const npcAccumulatorRef = useRef(0);
+  const fixedTickAccumRef = useRef(0);
+  const pendingFixedTicksRef = useRef(0);
   const weatherTimerRef = useRef(38);
   const autosaveTimerRef = useRef(25);
   const toastTimerRef = useRef(0);
@@ -924,7 +942,10 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       )
         baseToolBonus = 2;
 
-      const traitBonus = p.profile.traits.includes(HeroTrait.RAJIN) && Math.random() < 0.45 ? 1 : 0;
+      const gatherRng = new SeededRandom(
+        Math.floor(prev.time.minuteOfDay * 10 + prev.time.day * 97 + p.xp * 7 + node.x * 13) || 101
+      );
+      const traitBonus = p.profile.traits.includes(HeroTrait.RAJIN) && gatherRng.nextFloat() < 0.45 ? 1 : 0;
       const techBonus =
         node.type === ResourceNodeType.MANA_SHARD &&
         (prev.unlockedTechIds.includes('tech_arcane_alchemy') ||
@@ -1500,7 +1521,12 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   useEffect(() => {
     const dt = 1 / 30;
 
-    const scheduleBackgroundAiStep = (simDt: number, dayRolled: boolean, shouldAutosave: boolean) => {
+    const scheduleBackgroundAiStep = (
+      simDt: number,
+      dayRolled: boolean,
+      shouldAutosave: boolean,
+      fixedTicksToProcess = 10
+    ) => {
       if (aiBusyRef.current) return;
       aiBusyRef.current = true;
       aiTaskTimeoutRef.current = window.setTimeout(() => {
@@ -1635,6 +1661,32 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             aiToastDur = 4;
           }
 
+          // Living Mythos Orchestrator step (MasterClock 20 Hz, LOD caps, Resonance, Narrative Director, Watchdog)
+          const mythosStep = LivingMythosOrchestrator.stepFixedTicks(
+            {
+              ...snapshot,
+              buildings: nextBuildings,
+              roads: nextRoads,
+              npcs: nextNpcs,
+              wildlife: nextWildlife,
+              resourceNodes: nextNodes,
+              regions: nextRegions,
+              economy: nextEconomy,
+              architect: nextArchitect,
+              chronicle: nextChronicle,
+              lifeSim: nextLifeSim,
+            },
+            fixedTicksToProcess
+          );
+          nextNpcs = mythosStep.state.npcs;
+          nextWildlife = mythosStep.state.wildlife;
+          nextChronicle = mythosStep.state.chronicle;
+          const nextLivingMythos = mythosStep.state.livingMythos;
+          if (mythosStep.notifications.length > 0 && !aiToast) {
+            aiToast = mythosStep.notifications[mythosStep.notifications.length - 1];
+            aiToastDur = 4.5;
+          }
+
           const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
             nextBuildings,
             nextNpcs.length,
@@ -1671,6 +1723,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               evolutionEra: nextEra,
               chronicle: nextChronicle,
               lifeSim: nextLifeSim,
+              livingMythos: nextLivingMythos,
             });
             if (saveRes.ok) {
               savedTs = saveRes.savedAtMs ?? Date.now();
@@ -1707,6 +1760,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               chronicle: nextChronicle,
               architect: nextArchitect,
               lifeSim: nextLifeSim,
+              livingMythos: nextLivingMythos,
               statusToast: aiToast ?? latest.statusToast,
               lastSavedTimestamp: savedTs,
               hasExistingSave: savedTs > 0 || latest.hasExistingSave,
@@ -1722,23 +1776,44 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const cur = stateRef.current;
       if (!cur.isLoaded || cur.showTitleGate || cur.isPaused) return;
 
-      const curTimeScale = Math.max(1, Math.min(3, cur.worldConfig.simulationSpeed));
-      const curRawMin = cur.time.minuteOfDay + dt * 2.5 * curTimeScale;
+      const freezePhase = cur.livingMythos?.clock.freezePhase ?? 'NONE';
+      const isFrozen = freezePhase === 'FROZEN';
+      const freezeMult = freezePhase === 'SLOWDOWN' ? 0.05 : isFrozen ? 0.0 : 1.0;
+
+      const curTimeScale = Math.max(1, Math.min(3, cur.worldConfig.simulationSpeed)) * freezeMult;
+      if (!isFrozen) {
+        fixedTickAccumRef.current += dt * Math.max(1, Math.min(3, cur.worldConfig.simulationSpeed));
+        while (fixedTickAccumRef.current >= REAL_PHYSICS_DELTA_SEC) {
+          fixedTickAccumRef.current -= REAL_PHYSICS_DELTA_SEC;
+          pendingFixedTicksRef.current += 1;
+        }
+      }
+
+      const curRawMin = cur.time.minuteOfDay + dt * 3.0 * curTimeScale;
       if (curRawMin >= 1440) {
         aiPendingDayRollRef.current = true;
       }
 
-      npcAccumulatorRef.current += dt;
-      autosaveTimerRef.current -= dt;
+      if (!isFrozen) {
+        npcAccumulatorRef.current += dt * freezeMult;
+        autosaveTimerRef.current -= dt;
+      }
 
       let triggerAiStep = false;
       let simDtToRun = 0;
       let dayRollToRun = false;
       let shouldAutosave = false;
-      if ((npcAccumulatorRef.current >= 0.5 || aiPendingDayRollRef.current) && !aiBusyRef.current) {
+      let fixedTicksForBatch = 0;
+      if (
+        !isFrozen &&
+        (npcAccumulatorRef.current >= 0.5 || aiPendingDayRollRef.current) &&
+        !aiBusyRef.current
+      ) {
         triggerAiStep = true;
         simDtToRun = Math.max(0.5, npcAccumulatorRef.current);
         dayRollToRun = aiPendingDayRollRef.current;
+        fixedTicksForBatch = Math.max(1, pendingFixedTicksRef.current);
+        pendingFixedTicksRef.current = 0;
         npcAccumulatorRef.current = 0;
         aiPendingDayRollRef.current = false;
         if (autosaveTimerRef.current <= 0) {
@@ -1751,34 +1826,55 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (toastTimerRef.current > 0) toastTimerRef.current -= dt;
         const clearedToast = toastTimerRef.current <= 0 ? null : prev.statusToast;
 
-        const timeScale = Math.max(1, Math.min(3, prev.worldConfig.simulationSpeed));
-        const gameMinElapsed = dt * 2.5 * timeScale;
+        // Real-time Tactical Freeze progression (runs independently of EW Freeze!)
+        let nextLivingMythos = prev.livingMythos;
+        if (nextLivingMythos && nextLivingMythos.clock.freezePhase !== 'NONE') {
+          nextLivingMythos = {
+            ...nextLivingMythos,
+            clock: MasterWorldClock.advanceRealTimeFreeze(nextLivingMythos.clock, dt),
+          };
+        }
+        const activeFreezePhase = nextLivingMythos?.clock.freezePhase ?? 'NONE';
+        const effectiveFrozen = activeFreezePhase === 'FROZEN';
+        const effectiveSlowScale = activeFreezePhase === 'SLOWDOWN' ? 0.05 : effectiveFrozen ? 0.0 : 1.0;
+
+        const timeScale = Math.max(1, Math.min(3, prev.worldConfig.simulationSpeed)) * effectiveSlowScale;
+        const gameMinElapsed = dt * 3.0 * timeScale;
         const rawMin = prev.time.minuteOfDay + gameMinElapsed;
-        const dayRoll = rawMin >= 1440;
+        const dayRoll = !effectiveFrozen && rawMin >= 1440;
         const nextDayRaw = dayRoll ? prev.time.day + 1 : prev.time.day;
         const nextYear = nextDayRaw > 120 ? prev.time.year + 1 : prev.time.year;
         const normDay = nextDayRaw > 120 ? 1 : nextDayRaw;
         const seasons = Object.values(Season);
         const nextSeason = seasons[Math.floor((normDay - 1) / 30) % seasons.length];
-        const nextTime = {
-          minuteOfDay: rawMin % 1440,
-          day: normDay,
-          year: nextYear,
-          season: nextSeason,
-        };
+        const nextTime = effectiveFrozen
+          ? prev.time
+          : {
+              minuteOfDay: rawMin % 1440,
+              day: normDay,
+              year: nextYear,
+              season: nextSeason,
+            };
 
-        weatherTimerRef.current -= dt;
+        if (!effectiveFrozen) {
+          weatherTimerRef.current -= dt;
+        }
         let nextWeather = prev.weather;
         let nextWind = prev.windStrength;
-        if (weatherTimerRef.current <= 0) {
-          weatherTimerRef.current = 32 + Math.random() * 35;
+        const weatherSeed =
+          (nextLivingMythos?.prngState ?? 2026) +
+          Math.floor(prev.time.minuteOfDay * 10) +
+          prev.time.day * 313;
+        const weatherRng = new SeededRandom(weatherSeed || 2026);
+        if (!effectiveFrozen && weatherTimerRef.current <= 0) {
+          weatherTimerRef.current = 32 + weatherRng.nextFloat() * 35;
           const stormThreshold =
             prev.worldConfig.weatherIntensity === WeatherIntensity.CALM
               ? 10
               : prev.worldConfig.weatherIntensity === WeatherIntensity.HARSH
                 ? 7
                 : 9;
-          const roll = Math.floor(Math.random() * 10);
+          const roll = weatherRng.nextInt(10);
           nextWeather =
             roll <= 4
               ? WeatherType.CERAH
@@ -1797,7 +1893,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
                   : 0.25;
         }
         const flashAlpha =
-          nextWeather === WeatherType.BADAI_PETIR && Math.random() < 0.008
+          !effectiveFrozen && nextWeather === WeatherType.BADAI_PETIR && weatherRng.nextFloat() < 0.008
             ? 0.45
             : Math.max(0, prev.lightningFlashAlpha - dt * 1.8);
 
@@ -2077,6 +2173,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           weather: nextWeather,
           windStrength: nextWind,
           player: p,
+          livingMythos: nextLivingMythos,
           discoveredRegionIds: nextDiscovered,
           discoveredWildlifeKinds: nextDiscoveredWildlife,
           resourceNodes: nodesChanged ? updatedNodes : prev.resourceNodes,
@@ -2090,7 +2187,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       });
 
       if (triggerAiStep) {
-        scheduleBackgroundAiStep(simDtToRun, dayRollToRun, shouldAutosave);
+        scheduleBackgroundAiStep(simDtToRun, dayRollToRun, shouldAutosave, fixedTicksForBatch);
       }
     }, 33);
 
@@ -2101,6 +2198,165 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     };
   }, [updateState]);
+
+  const triggerEmergencyWakeUp = useCallback(() => {
+    updateState((raw) => {
+      const prev = LivingMythosOrchestrator.ensureLivingMythosState(raw);
+      const nextClock = MasterWorldClock.triggerEmergencyWakeUp(prev.livingMythos!.clock);
+      setToastDuration(5);
+      return {
+        ...prev,
+        livingMythos: {
+          ...prev.livingMythos!,
+          clock: nextClock,
+        },
+        statusToast: `Emergency Wake-Up! Jaga Kesehatan di Bumi! (AstralDrift ${nextClock.astralDrift})`,
+      };
+    });
+  }, [setToastDuration, updateState]);
+
+  const initiateConsciousnessTransfer = useCallback(
+    (target: Exclude<DualWorldLocation, 'STRANDED'>) => {
+      updateState((raw) => {
+        const prev = LivingMythosOrchestrator.ensureLivingMythosState(raw);
+        const res = MasterWorldClock.initiateConsciousnessTransfer(prev.livingMythos!.clock, target);
+        setToastDuration(4);
+        if (!res.ok) {
+          return {
+            ...prev,
+            livingMythos: { ...prev.livingMythos!, clock: res.clock },
+            statusToast: res.reason ?? 'Transfer kesadaran gagal.',
+          };
+        }
+        const skills = CompanionMatrixEngine.advancePlayerSkill(
+          prev.livingMythos!.playerSkills,
+          'ASTRAL_NAVIGATION' as PlayerSkillId,
+          1.2
+        );
+        return {
+          ...prev,
+          livingMythos: {
+            ...prev.livingMythos!,
+            clock: res.clock,
+            playerSkills: skills,
+          },
+          statusToast: `Kesadaran berpindah ke ${target === 'EARTH' ? 'Bumi' : target === 'NEUTRAL_ZONE' ? 'Zona Netral' : 'Everworld'}.`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const performEarthNaturalSleep = useCallback(() => {
+    updateState((raw) => {
+      const prev = LivingMythosOrchestrator.ensureLivingMythosState(raw);
+      const nextClock = MasterWorldClock.performEarthNaturalSleep(prev.livingMythos!.clock, 8);
+      setToastDuration(4);
+      return {
+        ...prev,
+        livingMythos: {
+          ...prev.livingMythos!,
+          clock: nextClock,
+        },
+        statusToast: `Tidur alami di Bumi (-5 AstralDrift -> ${nextClock.astralDrift}).`,
+      };
+    });
+  }, [setToastDuration, updateState]);
+
+  const performNeutralZonePurification = useCallback(() => {
+    updateState((raw) => {
+      const prev = LivingMythosOrchestrator.ensureLivingMythosState(raw);
+      const res = MasterWorldClock.performNeutralZonePurification(
+        prev.livingMythos!.clock,
+        prev.time.day
+      );
+      setToastDuration(4);
+      if (!res.ok) {
+        return { ...prev, statusToast: res.reason ?? 'Pemurnian sedang cooldown.' };
+      }
+      return {
+        ...prev,
+        livingMythos: {
+          ...prev.livingMythos!,
+          clock: res.clock,
+        },
+        statusToast: `Pemurnian Zona Netral berhasil (-10 AstralDrift -> ${res.clock.astralDrift}).`,
+      };
+    });
+  }, [setToastDuration, updateState]);
+
+  const advanceTaraRecoveryStep = useCallback(
+    (stepId: 'SHARED_MEMORIES' | 'PURIFY_ECHO' | 'PROMISE_ANCHOR') => {
+      updateState((raw) => {
+        const prev = LivingMythosOrchestrator.ensureLivingMythosState(raw);
+        const res = CompanionMatrixEngine.advanceTaraRecoveryStep({
+          tara: prev.livingMythos!.companions.TARA,
+          stepId,
+          currentDay: prev.time.day,
+        });
+        setToastDuration(4.5);
+        if (!res.applied) {
+          return { ...prev, statusToast: 'Tahap Resonansi Kenangan Tara tersebut sudah diselesaikan.' };
+        }
+        return {
+          ...prev,
+          livingMythos: {
+            ...prev.livingMythos!,
+            companions: {
+              ...prev.livingMythos!.companions,
+              TARA: res.tara,
+            },
+          },
+          statusToast: `Resonansi Kenangan dengan Tara (Trust ${res.tara.trust}/100)!`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const setPlayerEndgameChoice = useCallback(
+    (choice: PlayerEndgameChoice) => {
+      updateState((raw) => {
+        const prev = LivingMythosOrchestrator.ensureLivingMythosState(raw);
+        setToastDuration(4.5);
+        return {
+          ...prev,
+          livingMythos: {
+            ...prev.livingMythos!,
+            narrative: {
+              ...prev.livingMythos!.narrative,
+              playerChoice: choice,
+              altarTitikNolIntegrity:
+                choice === 'HANCURKAN_ALTAR'
+                  ? 0
+                  : prev.livingMythos!.narrative.altarTitikNolIntegrity,
+            },
+          },
+          statusToast: `Keputusan Altar Titik Nol ditetapkan: ${choice}.`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const startRitualTara = useCallback(() => {
+    updateState((raw) => {
+      const prev = LivingMythosOrchestrator.ensureLivingMythosState(raw);
+      setToastDuration(4.5);
+      return {
+        ...prev,
+        livingMythos: {
+          ...prev.livingMythos!,
+          narrative: {
+            ...prev.livingMythos!.narrative,
+            act: 5,
+            ritualActive: !prev.livingMythos!.narrative.ritualCancelledByTrust,
+          },
+        },
+        statusToast: 'Ritual Tara di Altar Titik Nol dimulai — batas kritis 60 menit Everworld!',
+      };
+    });
+  }, [setToastDuration, updateState]);
 
   const value: EverworldContextValue = {
     state,
@@ -2155,6 +2411,13 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     forceArchitectEvaluation,
     manualSaveGame,
     resetAndCreateNewWorld,
+    triggerEmergencyWakeUp,
+    initiateConsciousnessTransfer,
+    performEarthNaturalSleep,
+    performNeutralZonePurification,
+    advanceTaraRecoveryStep,
+    setPlayerEndgameChoice,
+    startRitualTara,
   };
 
   return <EverworldContext.Provider value={value}>{children}</EverworldContext.Provider>;

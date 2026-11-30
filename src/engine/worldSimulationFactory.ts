@@ -44,8 +44,9 @@ import { BurialAndLegacyEngine } from './BurialAndLegacyEngine';
 import { EcologyEngine } from './ecologyEngine';
 import { initializeHumanDefaults } from './HumanLifeEngine';
 import { LifeSimulationKernel } from './LifeSimulationKernel';
+import { LivingMythosOrchestrator } from './livingMythosOrchestrator';
 import { NpcLifeSimulator } from './npcLifeSimulator';
-import { SeededRandom } from './prng';
+import { SeededRandom, hashString } from './prng';
 import { TechAndPoliticsEngine } from './techAndPoliticsEngine';
 import { TerrainEngine } from './terrainEngine';
 
@@ -620,6 +621,14 @@ export const WorldSimulationFactory = {
       roads,
       resourceNodes: nodes,
       lifeSim,
+      livingMythos: LivingMythosOrchestrator.createInitialState({
+        time: initialTime,
+        regions,
+        buildings,
+        npcs,
+        cells: lifeSim.cells,
+        seed: hashString(worldConfig.worldName) + 2026,
+      }),
       economy: {
         ...baseEcon,
         foodSupply: Math.max(18, 36 + tierDelta),

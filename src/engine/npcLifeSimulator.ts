@@ -24,7 +24,16 @@ import {
 import { DiseaseStage, HumanLifecycleStage } from '../model/lifeModels';
 import { DISEASE_CATALOG } from './DiseaseEngine';
 import { EconomyEngine } from './economyEngine';
+import {
+  BACKGROUND_AI_BUDGET_PER_TICK,
+  UTILITY_ROLE_WEIGHTS,
+  UtilityCandidate,
+  UtilityRoleWeights,
+  clamp,
+  selectUtilityActionWithHysteresis,
+} from './livingMythosMath';
 import { NavigationEngine } from './navigationEngine';
+import { SeededRandom } from './prng';
 import { TerrainEngine } from './terrainEngine';
 
 export interface NpcTickResult {
@@ -32,6 +41,41 @@ export interface NpcTickResult {
   economy: SettlementEconomy;
   regions: SettlementRegion[];
   events: string[];
+}
+
+function getUtilityWeightsForOccupation(occupation: Occupation): UtilityRoleWeights {
+  switch (occupation) {
+    case Occupation.MERCHANT:
+    case Occupation.BLACKSMITH:
+    case Occupation.BUILDER:
+      return UTILITY_ROLE_WEIGHTS.MERCHANT_ARTISAN;
+    case Occupation.GUARD:
+      return UTILITY_ROLE_WEIGHTS.GUARD_SOLDIER;
+    case Occupation.UNEMPLOYED:
+    case Occupation.STUDENT:
+      return UTILITY_ROLE_WEIGHTS.HEALER_ELDER;
+    case Occupation.FARMER:
+    case Occupation.WOODCUTTER:
+    case Occupation.MINER:
+    default:
+      return UTILITY_ROLE_WEIGHTS.FARMER_GATHERER;
+  }
+}
+
+function actionLabelToUtilityId(actionText: string): string {
+  if (actionText.includes('Klinik') || actionText.includes('Sakit') || actionText.includes('Berteduh')) {
+    return 'SHELTER_OR_CLINIC';
+  }
+  if (actionText.includes('Beristirahat di Rumah') || actionText.includes('Tidur Memulihkan Energi')) {
+    return 'REST';
+  }
+  if (actionText.includes('Bersosialisasi')) {
+    return 'EAT_OR_SOCIAL';
+  }
+  if (actionText.includes('Masa Pensiun') || actionText.includes('Berjalan-jalan')) {
+    return 'RETIRE_LEISURE';
+  }
+  return 'WORK';
 }
 
 function lerpAngleDeg(fromDeg: number, toDeg: number, factor: number): number {
@@ -106,6 +150,8 @@ export const NpcLifeSimulator = {
     gameMinutesElapsed: number;
     dayRolledOver: boolean;
     skipDemographics?: boolean;
+    rng?: SeededRandom;
+    regionDangerByRegionId?: Readonly<Record<string, number>>;
   }): NpcTickResult {
     const {
       npcs,
@@ -124,7 +170,12 @@ export const NpcLifeSimulator = {
       gameMinutesElapsed,
       dayRolledOver,
       skipDemographics = false,
+      regionDangerByRegionId = {},
     } = params;
+
+    const stepSeed =
+      Math.floor((time.year * 120 + time.day) * 1440 + time.minuteOfDay) + npcs.length * 31;
+    const rng = params.rng ?? new SeededRandom(stepSeed || 1337);
 
     let curEconomy = economy;
     let food = economy.foodSupply;
@@ -154,6 +205,7 @@ export const NpcLifeSimulator = {
     ];
 
     const hour = getTimeHour(time);
+    let backgroundEvaluationsUsed = 0;
 
     const updated: NpcEntity[] = npcs.map((npc, idx) => {
       let cur = npc;
@@ -182,7 +234,7 @@ export const NpcLifeSimulator = {
               Occupation.MINER,
               Occupation.MERCHANT,
             ];
-            newOcc = choices[Math.floor(Math.random() * choices.length)];
+            newOcc = choices[rng.nextInt(choices.length)];
           } else if (newStage === LifeStage.ELDER) {
             newOcc = Occupation.UNEMPLOYED;
           }
@@ -216,7 +268,7 @@ export const NpcLifeSimulator = {
         newHunger = Math.min(100, newHunger + 48);
       }
 
-      // 3. Decide destination & action
+      // 3. Utility AI Decision Selection (normalized Need/Economy/Social * (1 - RiskFactor) + 0.05 Hysteresis + Hard Interrupt >= 0.85)
       const home =
         buildings.find((b) => b.id === cur.homeBuildingId) ??
         buildings.find(
@@ -246,7 +298,80 @@ export const NpcLifeSimulator = {
         !cur.isCaravan;
       const lateralSlot = ((idx % 3) - 1) * 0.85;
 
-      if (isIsolated || (isInfected && clinic)) {
+      const regionRisk = clamp(regionDangerByRegionId[cur.homeRegionId] ?? 0.06, 0, 0.85);
+      const outdoorRisk = clamp(
+        (isStormShelter ? 0.68 : 0.05) + regionRisk,
+        0,
+        0.9
+      );
+      const criticalNeedUrgency = Math.max(
+        isIsolated || isInfected || isStormShelter ? 0.96 : 0,
+        isSleepTime ? 0.91 : 0,
+        (100 - newEnergy) / 100
+      );
+
+      const previousActionId = actionLabelToUtilityId(cur.currentAction);
+      const withinBgBudget =
+        lodTier === NpcLodTier.FULL ||
+        backgroundEvaluationsUsed < BACKGROUND_AI_BUDGET_PER_TICK ||
+        criticalNeedUrgency >= 0.85 ||
+        dayRolledOver;
+
+      let chosenActionId = previousActionId;
+      if (withinBgBudget) {
+        if (lodTier === NpcLodTier.BACKGROUND && criticalNeedUrgency < 0.85) {
+          backgroundEvaluationsUsed += 1;
+        }
+        const candidates: UtilityCandidate[] = [
+          {
+            id: 'SHELTER_OR_CLINIC',
+            needUrgency: isIsolated || isInfected || isStormShelter ? 0.96 : 0.05,
+            economicGain: 0,
+            socialNorm: isStormShelter ? 0.85 : 0.15,
+            riskFactor: 0.02,
+            isSurvivalAction: true,
+          },
+          {
+            id: 'REST',
+            needUrgency: isSleepTime ? 0.91 : clamp((100 - newEnergy) / 100, 0, 1),
+            economicGain: 0,
+            socialNorm: hour >= 22 || hour < 6 ? 0.92 : 0.18,
+            riskFactor: 0.02,
+            isSurvivalAction: isSleepTime || newEnergy < 25,
+          },
+          {
+            id: 'EAT_OR_SOCIAL',
+            needUrgency: clamp((100 - newSocial) / 100, 0, 1) * (hour >= 17 && hour <= 20 ? 1.15 : 0.65),
+            economicGain: 0.08,
+            socialNorm: hour >= 17 && hour <= 20 ? 0.92 : newSocial < 32 ? 0.86 : 0.35,
+            riskFactor: clamp(outdoorRisk * 0.6, 0, 0.75),
+          },
+          {
+            id: 'RETIRE_LEISURE',
+            needUrgency: isRetired ? 0.68 : 0.05,
+            economicGain: 0.05,
+            socialNorm: isRetired ? 0.86 : 0.12,
+            riskFactor: 0.04,
+          },
+          {
+            id: 'WORK',
+            needUrgency: assignedAsBuilder || cur.isCaravan ? 0.35 : 0.15,
+            economicGain: isRetired ? 0.02 : assignedAsBuilder || cur.isCaravan ? 0.95 : 0.88,
+            socialNorm: isRetired ? 0.08 : 0.74,
+            riskFactor: cur.occupation === Occupation.GUARD ? regionRisk * 0.25 : outdoorRisk,
+          },
+        ];
+
+        const utilityOutcome = selectUtilityActionWithHysteresis({
+          candidates,
+          weights: getUtilityWeightsForOccupation(cur.occupation),
+          currentActionId: previousActionId,
+          criticalNeedUrgency,
+        });
+        chosenActionId = utilityOutcome.chosenId;
+      }
+
+      if (chosenActionId === 'SHELTER_OR_CLINIC' && (isIsolated || isInfected)) {
         const shelter = clinic ?? home;
         if (shelter) {
           [destX, destZ] = spotOf(shelter, lateralSlot, 1.0);
@@ -255,11 +380,11 @@ export const NpcLifeSimulator = {
           destZ = cur.z;
         }
         actionText = clinic ? 'Dirawat & Isolasi di Klinik Herbal' : 'Beristirahat Sakit di Rumah';
-      } else if (isSleepTime && home) {
+      } else if (chosenActionId === 'REST' && home) {
         [destX, destZ] = spotOf(home, lateralSlot, 0.95);
         actionText =
           hour >= 22 || hour < 6 ? 'Beristirahat di Rumah' : 'Tidur Memulihkan Energi';
-      } else if (isStormShelter && home) {
+      } else if (chosenActionId === 'SHELTER_OR_CLINIC' && home) {
         [destX, destZ] = spotOf(home, lateralSlot, 0.95);
         actionText = 'Berteduh dari Badai Petir';
       } else if (assignedAsBuilder && activeProject) {
@@ -267,7 +392,7 @@ export const NpcLifeSimulator = {
         destX = activeProject.x + slotOffset;
         destZ = activeProject.z + 2.2;
         actionText = `Membangun ${activeProject.targetName}`;
-      } else if (isRetired) {
+      } else if (chosenActionId === 'RETIRE_LEISURE' || isRetired) {
         const porch = home ?? well;
         if (porch) {
           [destX, destZ] = spotOf(porch, lateralSlot, 1.25);
@@ -287,7 +412,7 @@ export const NpcLifeSimulator = {
         destX = stop[0];
         destZ = stop[1];
         actionText = `Karavan Dagang ke ${stopName}`;
-      } else if ((hour >= 17 && hour <= 20) || newSocial < 32) {
+      } else if (chosenActionId === 'EAT_OR_SOCIAL' || (hour >= 17 && hour <= 20) || newSocial < 32) {
         const regionCenter = regions.find((r) => r.id === cur.homeRegionId);
         const hxBase = regionCenter?.centerX ?? well?.x ?? TerrainEngine.VILLAGE_CENTER_X;
         const hzBase = regionCenter?.centerZ ?? well?.z ?? TerrainEngine.VILLAGE_CENTER_Z;
@@ -525,7 +650,7 @@ export const NpcLifeSimulator = {
         const farmTechBonus = unlockedTechIds.includes('tech_irrigation') ? 1 : 0;
         const policyFoodBonus = policy === VillagePolicy.FOOD_SUBSIDY ? 1 : 0;
         const steelTechBonus = unlockedTechIds.includes('tech_steel_forging') ? 1 : 0;
-        if (Math.random() < workFactor * weatherCropMult * 0.35) {
+        if (rng.nextFloat() < workFactor * weatherCropMult * 0.35) {
           switch (cur.occupation) {
             case Occupation.FARMER:
               food += 2 + farmTechBonus + policyFoodBonus;
@@ -537,7 +662,7 @@ export const NpcLifeSimulator = {
               break;
             case Occupation.MINER:
               stone += 1 + steelTechBonus;
-              if (Math.random() < 0.38 + steelTechBonus * 0.2) ore += 1;
+              if (rng.nextFloat() < 0.38 + steelTechBonus * 0.2) ore += 1;
               coins += 4;
               break;
             case Occupation.MERCHANT:
@@ -554,7 +679,7 @@ export const NpcLifeSimulator = {
             default:
               break;
           }
-          if (nextSkill < 5 && cur.occupation !== Occupation.UNEMPLOYED && Math.random() < 0.08) {
+          if (nextSkill < 5 && cur.occupation !== Occupation.UNEMPLOYED && rng.nextFloat() < 0.08) {
             nextSkill += 1;
             nextMemory = [
               ...nextMemory,
@@ -605,7 +730,7 @@ export const NpcLifeSimulator = {
           (b) => b.id !== a.id && Math.hypot(b.x - a.x, b.z - a.z) < 5.5
         );
         if (!peer) continue;
-        if (Math.random() < 0.18) {
+        if (rng.nextFloat() < 0.18) {
           const rels = { ...a.relationships };
           rels[peer.id] = Math.min(100, (rels[peer.id] ?? 15) + 2);
           updated[i] = { ...a, relationships: rels };
@@ -619,7 +744,7 @@ export const NpcLifeSimulator = {
       const singleAdults = updated.filter(
         (n) => n.lifeStage === LifeStage.ADULT && n.partnerId === null && !n.isCaravan
       );
-      if (singleAdults.length >= 2 && Math.random() < 0.25) {
+      if (singleAdults.length >= 2 && rng.nextFloat() < 0.25) {
         const a = singleAdults[0];
         const b = singleAdults[1];
         const idxA = updated.findIndex((n) => n.id === a.id);
@@ -650,7 +775,7 @@ export const NpcLifeSimulator = {
       const marriedAdult = updated.find(
         (n) => n.lifeStage === LifeStage.ADULT && n.partnerId !== null && n.childrenIds.length < 2
       );
-      if (marriedAdult && updated.length < housingCap && food >= 22 && Math.random() < 0.2) {
+      if (marriedAdult && updated.length < housingCap && food >= 22 && rng.nextFloat() < 0.2) {
         const childId = `npc_gen_${time.year}_${time.day}_${updated.length + 1}`;
         const childNames = ['Nadia', 'Kiran', 'Raka', 'Tania', 'Damar', 'Lira', 'Bima'];
         const childName = childNames[updated.length % childNames.length];
@@ -665,7 +790,7 @@ export const NpcLifeSimulator = {
           ageYears: 1,
           genderPresentation: updated.length % 2 === 0 ? 'Perempuan' : 'Laki-laki',
           lifeStage: LifeStage.CHILD,
-          personality: personalities[Math.floor(Math.random() * personalities.length)],
+          personality: personalities[rng.nextInt(personalities.length)],
           occupation: Occupation.STUDENT,
           previousOccupation: Occupation.STUDENT,
           energy: 95,

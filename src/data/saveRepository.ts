@@ -15,15 +15,24 @@ import {
 } from '../model/worldModels';
 import { AiWorldArchitectEngine } from '../engine/aiWorldArchitectEngine';
 import { LifeSimulationKernel, toTotalGameMinutes } from '../engine/LifeSimulationKernel';
+import { LivingMythosOrchestrator } from '../engine/livingMythosOrchestrator';
 import { ObjectRepairEngine } from '../engine/objectRepairEngine';
+import { SeededRandom, hashString } from '../engine/prng';
 import { TechAndPoliticsEngine } from '../engine/techAndPoliticsEngine';
 import { TerrainEngine } from '../engine/terrainEngine';
+import { computeCanonicalWorldHash } from '../engine/centralWorldState';
 
 const WORLD_SAVE_KEY = 'everworld_world_save';
 const WORLD_SAVE_BAK_KEY = 'everworld_world_save_bak';
+const ROLLING_SNAPSHOT_KEYS = [
+  'everworld_world_snap_0',
+  'everworld_world_snap_1',
+  'everworld_world_snap_2',
+] as const;
+const ROLLING_SNAPSHOT_META_KEY = 'everworld_world_snap_meta';
 const ARCHITECT_LOG_KEY = 'everworld_world_architect';
 const ARCHITECT_LOG_BAK_KEY = 'everworld_world_architect_bak';
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 const MAX_OFFLINE_GAME_HOURS = 24;
 const REAL_SECONDS_PER_OFFLINE_GAME_HOUR = 30;
@@ -31,6 +40,8 @@ const REAL_SECONDS_PER_OFFLINE_GAME_HOUR = 30;
 export interface SaveEnvelope {
   schemaVersion: number;
   savedAtMs: number;
+  checksum?: string;
+  canonicalHash?: string;
   state: EverworldUiState;
 }
 
@@ -38,6 +49,7 @@ export interface SaveWriteResult {
   ok: boolean;
   error?: string;
   savedAtMs?: number;
+  canonicalHash?: string;
 }
 
 export type LoadWorldResult =
@@ -55,6 +67,11 @@ export type LoadWorldResult =
 
 function isPlainRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
+function computeEnvelopeChecksum(state: EverworldUiState, schemaVersion: number, savedAtMs: number): string {
+  const canonicalHash = computeCanonicalWorldHash(state);
+  return `${canonicalHash}_${hashString(`${schemaVersion}:${savedAtMs}:${canonicalHash}`).toString(16)}`;
 }
 
 function parseAndValidateSaveEnvelope(raw: string | null): SaveEnvelope | null {
@@ -93,6 +110,29 @@ function parseAndValidateSaveEnvelope(raw: string | null): SaveEnvelope | null {
     ) {
       return null;
     }
+
+    // Verify FNV-1a canonical hash integrity if present (v8+ saves)
+    if (typeof parsed.canonicalHash === 'string' && parsed.canonicalHash.length > 0) {
+      const actualHash = computeCanonicalWorldHash(state as unknown as EverworldUiState);
+      if (actualHash !== parsed.canonicalHash) {
+        return null;
+      }
+    }
+    if (
+      typeof parsed.checksum === 'string' &&
+      parsed.checksum.length > 0 &&
+      typeof parsed.savedAtMs === 'number'
+    ) {
+      const expectedChecksum = computeEnvelopeChecksum(
+        state as unknown as EverworldUiState,
+        schemaVersion,
+        parsed.savedAtMs
+      );
+      if (expectedChecksum !== parsed.checksum) {
+        return null;
+      }
+    }
+
     return parsed as unknown as SaveEnvelope;
   } catch {
     return null;
@@ -121,9 +161,14 @@ function advanceTimeAndWeather(
   const season = seasons[seasonIdx];
 
   let weather = state.weather;
-  if (dayRolled && Math.random() < 0.35) {
-    const weathers = Object.values(WeatherType);
-    weather = weathers[Math.floor(Math.random() * weathers.length)];
+  if (dayRolled) {
+    const weatherRng = new SeededRandom(
+      (year * 1000 + day) * 97 + Math.floor(m) + (state.livingMythos?.prngState ?? 17)
+    );
+    if (weatherRng.nextFloat() < 0.35) {
+      const weathers = Object.values(WeatherType);
+      weather = weathers[weatherRng.nextInt(weathers.length)];
+    }
   }
   const wind =
     weather === WeatherType.BADAI_PETIR
@@ -141,7 +186,11 @@ export const SaveRepository = {
       const primaryValid = parseAndValidateSaveEnvelope(localStorage.getItem(WORLD_SAVE_KEY));
       if (primaryValid) return true;
       const backupValid = parseAndValidateSaveEnvelope(localStorage.getItem(WORLD_SAVE_BAK_KEY));
-      return Boolean(backupValid);
+      if (backupValid) return true;
+      for (const snapKey of ROLLING_SNAPSHOT_KEYS) {
+        if (parseAndValidateSaveEnvelope(localStorage.getItem(snapKey))) return true;
+      }
+      return false;
     } catch {
       return false;
     }
@@ -150,6 +199,7 @@ export const SaveRepository = {
   saveWorld(state: EverworldUiState): SaveWriteResult {
     let serialized: string;
     const now = Date.now();
+    let canonicalHash = '';
     try {
       const snapshot: EverworldUiState = {
         ...state,
@@ -158,9 +208,13 @@ export const SaveRepository = {
         selectedTarget: null,
         activeInteriorBuildingId: null,
       };
+      canonicalHash = computeCanonicalWorldHash(snapshot);
+      const checksum = computeEnvelopeChecksum(snapshot, SCHEMA_VERSION, now);
       const envelope: SaveEnvelope = {
         schemaVersion: SCHEMA_VERSION,
         savedAtMs: now,
+        canonicalHash,
+        checksum,
         state: snapshot,
       };
       serialized = JSON.stringify(envelope);
@@ -170,11 +224,22 @@ export const SaveRepository = {
 
     try {
       const prev = localStorage.getItem(WORLD_SAVE_KEY);
+      const prevBak = localStorage.getItem(WORLD_SAVE_BAK_KEY);
       if (parseAndValidateSaveEnvelope(prev)) {
         try {
+          if (parseAndValidateSaveEnvelope(prevBak)) {
+            const metaRaw = localStorage.getItem(ROLLING_SNAPSHOT_META_KEY);
+            const prevSlot = metaRaw ? Number(JSON.parse(metaRaw)?.nextSlot ?? 0) : 0;
+            const slot = ((Number.isFinite(prevSlot) ? prevSlot : 0) % 3 + 3) % 3;
+            localStorage.setItem(ROLLING_SNAPSHOT_KEYS[slot], prevBak!);
+            localStorage.setItem(
+              ROLLING_SNAPSHOT_META_KEY,
+              JSON.stringify({ nextSlot: (slot + 1) % 3, lastSavedMs: now })
+            );
+          }
           localStorage.setItem(WORLD_SAVE_BAK_KEY, prev!);
         } catch {
-          // Do not abort primary save if backup write hits storage limit, and preserve existing backup if untouched
+          // Do not abort primary save if backup/rolling write hits storage limit, and preserve existing backup if untouched
         }
       }
       localStorage.setItem(WORLD_SAVE_KEY, serialized);
@@ -199,15 +264,19 @@ export const SaveRepository = {
       // Non-fatal architect log cache failure
     }
 
-    return { ok: true, savedAtMs: now };
+    return { ok: true, savedAtMs: now, canonicalHash };
   },
 
   loadWorldWithStatus(): LoadWorldResult {
     let primaryRaw: string | null = null;
     let backupRaw: string | null = null;
+    const rollingRaws: Array<string | null> = [];
     try {
       primaryRaw = localStorage.getItem(WORLD_SAVE_KEY);
       backupRaw = localStorage.getItem(WORLD_SAVE_BAK_KEY);
+      for (const snapKey of ROLLING_SNAPSHOT_KEYS) {
+        rollingRaws.push(localStorage.getItem(snapKey));
+      }
     } catch {
       return {
         ok: false,
@@ -216,7 +285,8 @@ export const SaveRepository = {
       };
     }
 
-    if (!primaryRaw && !backupRaw) {
+    const hasAnyData = Boolean(primaryRaw || backupRaw || rollingRaws.some(Boolean));
+    if (!hasAnyData) {
       return {
         ok: false,
         reason: 'NOT_FOUND',
@@ -230,6 +300,16 @@ export const SaveRepository = {
       parsed = parseAndValidateSaveEnvelope(backupRaw);
       if (parsed) {
         recoveredFromBackup = true;
+      } else {
+        // Try newest valid rolling snapshot by savedAtMs
+        const validRolling = rollingRaws
+          .map((raw) => parseAndValidateSaveEnvelope(raw))
+          .filter((env): env is SaveEnvelope => env !== null)
+          .sort((a, b) => b.savedAtMs - a.savedAtMs);
+        if (validRolling.length > 0) {
+          parsed = validRolling[0];
+          recoveredFromBackup = true;
+        }
       }
     }
 
@@ -350,7 +430,9 @@ export const SaveRepository = {
         inventory: raw.player.inventory || { [ResourceItem.WOOD]: 6 },
       },
     };
-    return LifeSimulationKernel.ensureLifeSimState(baseMigrated);
+    return LivingMythosOrchestrator.ensureLivingMythosState(
+      LifeSimulationKernel.ensureLifeSimState(baseMigrated)
+    );
   },
 
   runBoundedOfflineCatchup(
@@ -541,6 +623,10 @@ export const SaveRepository = {
       localStorage.removeItem(WORLD_SAVE_BAK_KEY);
       localStorage.removeItem(ARCHITECT_LOG_KEY);
       localStorage.removeItem(ARCHITECT_LOG_BAK_KEY);
+      for (const snapKey of ROLLING_SNAPSHOT_KEYS) {
+        localStorage.removeItem(snapKey);
+      }
+      localStorage.removeItem(ROLLING_SNAPSHOT_META_KEY);
     } catch {
       // Ignore
     }

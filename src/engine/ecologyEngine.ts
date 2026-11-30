@@ -214,7 +214,7 @@ export const EcologyEngine = {
         a.lifecycleStage !== AnimalLifecycleStage.DECOMPOSING
     );
 
-    return wildlife.map((w) => {
+    return wildlife.map((w, idx) => {
       if (
         w.health <= 0 ||
         w.lifecycleStage === AnimalLifecycleStage.DEAD ||
@@ -229,13 +229,17 @@ export const EcologyEngine = {
         };
       }
 
+      const wRng = new SeededRandom(
+        hashString(w.id) ^
+          (Math.round(w.x * 13) * 31 + Math.round(w.z * 17) * 53 + Math.round(w.stateTimer * 100) + idx)
+      );
       const distToPlayer = Math.hypot(w.x - playerX, w.z - playerZ);
 
       // 3-Tier Distance LOD:
       // 1. Far (> 64m): minimal statistical drift
       if (distToPlayer > 64) {
-        if (Math.random() < 0.04) {
-          const ang = Math.random() * Math.PI * 2;
+        if (wRng.nextFloat() < 0.04) {
+          const ang = wRng.nextFloat() * Math.PI * 2;
           const nx = Math.max(-84, Math.min(84, w.x + Math.cos(ang) * 1.6));
           const nz = Math.max(-84, Math.min(84, w.z + Math.sin(ang) * 1.6));
           const nh = TerrainEngine.getHeight(nx, nz);
@@ -287,7 +291,7 @@ export const EcologyEngine = {
             nextAnim = 'WALK';
           } else {
             nextState = nextTimer <= 0 ? 'IDLE' : w.behaviorState === 'REST' ? 'REST' : 'IDLE';
-            if (nextTimer <= 0) nextTimer = 2.5 + Math.random() * 3.0;
+            if (nextTimer <= 0) nextTimer = 2.5 + wRng.nextFloat() * 3.0;
             tx = w.x;
             tz = w.z;
             nextAnim = nextState === 'REST' ? 'REST' : 'IDLE';
@@ -295,8 +299,8 @@ export const EcologyEngine = {
         } else {
           // Village patrol / rest
           if (nextTimer <= 0) {
-            nextTimer = 3.0 + Math.random() * 5.0;
-            const roll = Math.random();
+            nextTimer = 3.0 + wRng.nextFloat() * 5.0;
+            const roll = wRng.nextFloat();
             if (roll < 0.35) {
               nextState = 'IDLE';
               tx = w.x;
@@ -307,7 +311,7 @@ export const EcologyEngine = {
               tz = w.z;
             } else {
               nextState = 'WANDER';
-              const ang = Math.random() * Math.PI * 2;
+              const ang = wRng.nextFloat() * Math.PI * 2;
               tx = Math.max(-75, Math.min(75, w.x + Math.cos(ang) * 9));
               tz = Math.max(-75, Math.min(75, w.z + Math.sin(ang) * 9));
             }
@@ -338,10 +342,10 @@ export const EcologyEngine = {
           nextAnim = 'IDLE';
         } else {
           if (nextTimer <= 0 || Math.hypot(tx - w.x, tz - w.z) < 1.2) {
-            nextTimer = 3.5 + Math.random() * 4.5;
-            nextState = Math.random() < 0.3 ? 'REST' : 'HUNT';
+            nextTimer = 3.5 + wRng.nextFloat() * 4.5;
+            nextState = wRng.nextFloat() < 0.3 ? 'REST' : 'HUNT';
             if (nextState === 'HUNT') {
-              const ang = Math.random() * Math.PI * 2;
+              const ang = wRng.nextFloat() * Math.PI * 2;
               tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 16));
               tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 16));
             } else {
@@ -366,11 +370,11 @@ export const EcologyEngine = {
           speedMult = 0.7;
           nextAnim = distToPlayer < 2.4 ? 'ATTACK' : 'WALK';
         } else if (nextTimer <= 0 || Math.hypot(tx - w.x, tz - w.z) < 1.0) {
-          nextTimer = 3.0 + Math.random() * 5.0;
-          const roll = Math.random();
+          nextTimer = 3.0 + wRng.nextFloat() * 5.0;
+          const roll = wRng.nextFloat();
           nextState = roll < 0.45 ? 'GRAZE' : roll < 0.75 ? 'WANDER' : 'IDLE';
           if (nextState === 'WANDER') {
-            const ang = Math.random() * Math.PI * 2;
+            const ang = wRng.nextFloat() * Math.PI * 2;
             tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 10));
             tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 10));
           } else {
@@ -380,8 +384,8 @@ export const EcologyEngine = {
         }
       } else if (w.kind === WildlifeKind.SPIRIT_WISP) {
         if (Math.hypot(tx - w.x, tz - w.z) < 1.2 || nextTimer <= 0) {
-          nextTimer = 3.0 + Math.random() * 4.0;
-          const ang = Math.random() * Math.PI * 2;
+          nextTimer = 3.0 + wRng.nextFloat() * 4.0;
+          const ang = wRng.nextFloat() * Math.PI * 2;
           tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 10));
           tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 10));
         }
@@ -406,8 +410,8 @@ export const EcologyEngine = {
           nextTimer = 2.0;
           nextStamina = Math.max(0, w.stamina - 8 * dt);
         } else if (nextTimer <= 0 || (nextState === 'WANDER' && Math.hypot(tx - w.x, tz - w.z) < 1.1)) {
-          nextTimer = 3.0 + Math.random() * 5.5;
-          const roll = Math.random();
+          nextTimer = 3.0 + wRng.nextFloat() * 5.5;
+          const roll = wRng.nextFloat();
           if (roll < 0.36) {
             nextState = 'GRAZE';
             tx = w.x;
@@ -422,11 +426,11 @@ export const EcologyEngine = {
             tz = w.z;
           } else {
             nextState = 'WANDER';
-            const ang = Math.random() * Math.PI * 2;
+            const ang = wRng.nextFloat() * Math.PI * 2;
             const radius =
               w.kind === WildlifeKind.HORSE || w.kind === WildlifeKind.WHITE_HORSE
-                ? 14 + Math.random() * 14
-                : 6 + Math.random() * 11;
+                ? 14 + wRng.nextFloat() * 14
+                : 6 + wRng.nextFloat() * 11;
             const candX = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * radius));
             const candZ = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * radius));
             if (TerrainEngine.getHeight(candX, candZ) > TerrainEngine.WATER_LEVEL + 0.35) {

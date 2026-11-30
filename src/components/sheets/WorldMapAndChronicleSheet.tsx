@@ -1,5 +1,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Eraser, FastForward, Flag, Info } from 'lucide-react';
+import {
+  computeAverageEcology,
+  computeGlobalResonance,
+} from '../../engine/livingMythosMath';
 import { TerrainBiome, TerrainEngine } from '../../engine/terrainEngine';
 import {
   CHRONICLE_CATEGORY_DISPLAY,
@@ -7,7 +11,14 @@ import {
   WORLD_EVOLUTION_ERA_META,
   WorldEvolutionEra,
 } from '../../model/blueprintModels';
+import {
+  COSMIC_FACTION_META,
+  PLAYER_SKILL_LABELS,
+  PlayerSkillId,
+  SETTLEMENT_TIER_DISPLAY,
+} from '../../model/livingMythosModels';
 import { EverworldUiState } from '../../model/worldModels';
+import { useEverworld } from '../../state/useEverworldStore';
 
 interface WorldMapAndChronicleProps {
   state: EverworldUiState;
@@ -247,6 +258,19 @@ export const WorldMapAndChronicleContent: React.FC<WorldMapAndChronicleProps> = 
   const [tab, setTab] = useState(0);
   const [showLegend, setShowLegend] = useState(false);
   const [selectedChronicleCat, setSelectedChronicleCat] = useState<ChronicleCategory | null>(null);
+  const {
+    triggerEmergencyWakeUp,
+    initiateConsciousnessTransfer,
+    performEarthNaturalSleep,
+    performNeutralZonePurification,
+    advanceTaraRecoveryStep,
+    setPlayerEndgameChoice,
+    startRitualTara,
+  } = useEverworld();
+
+  const mythos = state.livingMythos;
+  const globalRes = mythos ? computeGlobalResonance(mythos.regions) : 0;
+  const avgEco = mythos ? computeAverageEcology(mythos.regions) : 0;
 
   const filteredChronicle = useMemo(
     () =>
@@ -430,6 +454,161 @@ export const WorldMapAndChronicleContent: React.FC<WorldMapAndChronicleProps> = 
               </button>
             </div>
           </div>
+
+          {mythos && (
+            <div className="rounded-xl bg-[#141D24] border border-[#3B4D5C]/80 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-sm font-semibold text-[#D9AD5B]">
+                  Simulasi Living Mythos • Babak {mythos.narrative.act}/5
+                </div>
+                <div className="text-[11px] font-mono-tabular text-[#56C27D]">
+                  Resonansi {globalRes.toFixed(1)}% • Eko {avgEco.toFixed(0)}%
+                </div>
+              </div>
+
+              <div className="rounded-lg bg-[#1B2730] p-2 space-y-1.5">
+                <div className="flex items-center justify-between text-xs text-[#F2ECE0]">
+                  <span>Kesadaran: {mythos.clock.activeLocation}</span>
+                  <span className="font-mono-tabular text-[#D9AD5B]">
+                    AstralDrift {Math.round(mythos.clock.astralDrift)} ({mythos.clock.astralRiskTier})
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => initiateConsciousnessTransfer('EVERWORLD')}
+                    className="px-2 py-1 rounded bg-[#23323E] text-[11px] text-[#F2ECE0] border border-[#3B4D5C] cursor-pointer"
+                  >
+                    Ke Everworld
+                  </button>
+                  <button
+                    type="button"
+                    onClick={performEarthNaturalSleep}
+                    className="px-2 py-1 rounded bg-[#23323E] text-[11px] text-[#56C27D] border border-[#3B4D5C] cursor-pointer"
+                  >
+                    Tidur Bumi (-5 Drift)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={performNeutralZonePurification}
+                    className="px-2 py-1 rounded bg-[#23323E] text-[11px] text-[#5AC8FA] border border-[#3B4D5C] cursor-pointer"
+                  >
+                    Pemurnian Netral (-10)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={triggerEmergencyWakeUp}
+                    className="px-2 py-1 rounded bg-[#422017] text-[11px] text-[#DF5959] border border-[#DF5959]/60 cursor-pointer"
+                  >
+                    Emergency Wake-Up
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-[#F2ECE0]">Dominasi Faksi & Tier Wilayah</div>
+                {mythos.regions.map((reg) => (
+                  <div
+                    key={reg.regionId}
+                    className="rounded-lg bg-[#1B2730]/80 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]"
+                  >
+                    <div>
+                      <div className="font-semibold text-[#F2ECE0]">{reg.name}</div>
+                      <div className="text-[10px] text-[#AAB8C2]">
+                        {SETTLEMENT_TIER_DISPLAY[reg.settlementTier]} •{' '}
+                        {reg.isGreyBlight ? 'Tanah Abu-Abu!' : reg.biomePhase}
+                      </div>
+                    </div>
+                    <div className="text-right font-mono-tabular">
+                      <div className="text-[#D9AD5B]">
+                        {reg.sovereignFaction
+                          ? COSMIC_FACTION_META[reg.sovereignFaction].displayName
+                          : 'Belum Berdaulat'}
+                      </div>
+                      <div className="text-[10px] text-[#AAB8C2]">
+                        D:{reg.resonance.GODS.toFixed(0)} A:{reg.resonance.UNDERWORLD.toFixed(0)} L:
+                        {reg.resonance.CELESTIAL.toFixed(0)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-[#F2ECE0]">Matriks Companion & Ritual Tara</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['RAKA', 'NADIA', 'TARA'] as const).map((cid) => {
+                    const comp = mythos.companions[cid];
+                    return (
+                      <div key={cid} className="rounded-lg bg-[#1B2730] p-2 text-[10px] space-y-0.5">
+                        <div className="font-bold text-[#D9AD5B]">
+                          {comp.name} (HI {comp.harmonicIndex})
+                        </div>
+                        <div className="text-[#F2ECE0]">
+                          HP {Math.round(comp.hp)} • Trust {Math.round(comp.trust)}
+                        </div>
+                        <div className="text-[#AAB8C2]">Trauma {Math.round(comp.trauma)}</div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => advanceTaraRecoveryStep('SHARED_MEMORIES')}
+                    className="px-2 py-1 rounded bg-[#23323E] text-[10px] text-[#F2ECE0] border border-[#3B4D5C] cursor-pointer"
+                  >
+                    Resonansi Kenangan #1
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => advanceTaraRecoveryStep('PURIFY_ECHO')}
+                    className="px-2 py-1 rounded bg-[#23323E] text-[10px] text-[#F2ECE0] border border-[#3B4D5C] cursor-pointer"
+                  >
+                    Murnikan Gema #2
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => advanceTaraRecoveryStep('PROMISE_ANCHOR')}
+                    className="px-2 py-1 rounded bg-[#23323E] text-[10px] text-[#F2ECE0] border border-[#3B4D5C] cursor-pointer"
+                  >
+                    Janji Jangkar #3
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startRitualTara}
+                    className="px-2 py-1 rounded bg-[#3A2816] text-[10px] text-[#D9AD5B] border border-[#D9AD5B]/50 cursor-pointer"
+                  >
+                    Altar Titik Nol ({mythos.narrative.ritualProgress.toFixed(0)}%)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPlayerEndgameChoice('JANGKAR_PENYEIMBANG')}
+                    className="px-2 py-1 rounded bg-[#1B2730] text-[10px] text-[#56C27D] border border-[#3B4D5C] cursor-pointer"
+                  >
+                    Jangkar Penyeimbang
+                  </button>
+                </div>
+                {mythos.narrative.activeEnding && (
+                  <div className="rounded-lg bg-[#D9AD5B]/15 border border-[#D9AD5B] p-2 text-xs text-[#D9AD5B] font-semibold">
+                    Konklusi Terbuka: {mythos.narrative.activeEnding} (+
+                    {mythos.narrative.legacyShiftYearsApplied} Tahun Legacy Shift)
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-1 text-[10px] text-[#AAB8C2]">
+                {(Object.keys(mythos.playerSkills) as PlayerSkillId[]).map((sid) => (
+                  <div key={sid} className="flex justify-between bg-[#1B2730]/60 rounded px-2 py-0.5">
+                    <span>{PLAYER_SKILL_LABELS[sid]}</span>
+                    <span className="font-mono-tabular text-[#F2ECE0]">
+                      {Math.round(mythos.playerSkills[sid])}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2">
             <div className="text-sm font-semibold text-[#F2ECE0]">

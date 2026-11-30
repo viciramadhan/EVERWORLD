@@ -17,7 +17,7 @@ import { PlantLifeEngine } from '../src/engine/PlantLifeEngine';
 import { SeededRandom } from '../src/engine/prng';
 import { TerrainBiome, TerrainEngine } from '../src/engine/terrainEngine';
 import { WorldSimulationFactory } from '../src/engine/worldSimulationFactory';
-import { WildlifeCategory, WildlifeEntity, WildlifeKind } from '../src/model/blueprintModels';
+import { WILDLIFE_KIND_META, WildlifeEntity, WildlifeKind } from '../src/model/blueprintModels';
 import {
   AnimalLifecycleStage,
   DAYS_PER_HUMAN_YEAR,
@@ -79,7 +79,7 @@ function makeTestAnimal(
   return {
     id,
     kind,
-    category: kind === WildlifeKind.WOLF ? WildlifeCategory.PREDATOR : WildlifeCategory.HERBIVORE,
+    category: WILDLIFE_KIND_META[kind].category,
     x,
     z,
     y,

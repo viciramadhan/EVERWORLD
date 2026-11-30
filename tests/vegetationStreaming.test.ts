@@ -26,7 +26,11 @@ function makeBuilding(id: string, x: number, z: number): Building {
     condition: 1,
     needsRepair: false,
     isRepaired: true,
-    residentsCount: 1,
+    ownerNpcIds: [],
+    isPlayerBuilt: true,
+    builtByArchitect: false,
+    hasInterior: false,
+    furniture: [],
     regionId: 'everdale',
   };
 }
@@ -37,7 +41,7 @@ function makeRegion(id: string, centerX: number, centerZ: number): SettlementReg
     name: id,
     centerX,
     centerZ,
-    radius: 20,
+    specialty: 'Lembah',
     prosperity: 0.6,
   };
 }
@@ -120,8 +124,8 @@ test('computeVisibleChunkRange keeps unload buffer larger than load radius acros
   assert.ok(after.unloadChunkRadius > after.loadChunkRadius, 'expected unload buffer radius > load radius');
 
   // Every chunk that was inside before's load radius remains inside after's unload radius after stepping across border
-  for (let cz = before.pcz - before.loadChunkRadius; cz <= before.pcz + before.loadChunkRadius; cz++) {
-    for (let cx = before.pcx - before.loadChunkRadius; cx <= before.pcx + before.loadChunkRadius; cx++) {
+  for (let cz: number = before.pcz - before.loadChunkRadius; cz <= before.pcz + before.loadChunkRadius; cz++) {
+    for (let cx: number = before.pcx - before.loadChunkRadius; cx <= before.pcx + before.loadChunkRadius; cx++) {
       assert.ok(
         Math.abs(cx - after.pcx) <= after.unloadChunkRadius &&
           Math.abs(cz - after.pcz) <= after.unloadChunkRadius,

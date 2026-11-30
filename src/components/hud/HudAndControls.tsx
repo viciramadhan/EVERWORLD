@@ -305,6 +305,13 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
                 <div className="text-[10px] text-[#AAB8C2]">
                   {WEATHER_INFO[state.weather].displayName} • {SEASON_DISPLAY[state.time.season]}
                 </div>
+                {state.livingMythos && (
+                  <div className="text-[10px] font-mono-tabular text-[#D9AD5B]">
+                    {state.livingMythos.clock.activeLocation} • Drift{' '}
+                    {Math.round(state.livingMythos.clock.astralDrift)} (Babak{' '}
+                    {state.livingMythos.narrative.act})
+                  </div>
+                )}
               </div>
             </button>
 
@@ -317,6 +324,22 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
               <Pause className="w-5 h-5" />
             </button>
           </div>
+
+          {state.livingMythos && state.livingMythos.clock.freezePhase !== 'NONE' && (
+            <div className="pointer-events-auto rounded-xl bg-[#422017]/95 border border-[#DF5959] px-3 py-1.5 text-right shadow-lg">
+              <div className="text-[11px] font-bold text-[#F2ECE0]">
+                Jaga Kesehatan di Bumi! ({state.livingMythos.clock.freezePhase})
+              </div>
+              <div className="text-[10px] font-mono-tabular text-[#D9AD5B]">
+                Tactical Freeze:{' '}
+                {Math.max(
+                  0,
+                  Math.ceil(15 - state.livingMythos.clock.freezeRealTimerSec)
+                )}
+                d • Scale {state.livingMythos.clock.timeScale}x
+              </div>
+            </div>
+          )}
 
           {state.showMinimap && (
             <WorldMinimap
