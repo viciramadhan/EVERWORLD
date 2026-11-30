@@ -1,0 +1,39 @@
+{
+  "biomes": {
+    "FOREST": {
+      "trees": ["birch_trees", "maple_trees", "trees"],
+      "bushes": ["bushes", "flower_bushes"],
+      "groundCover": ["grass", "flowers"],
+      "rocks": ["rocks"],
+      "wildlife": ["DEER", "STAG", "FOX", "WOLF"]
+    },
+    "HIGHLAND": {
+      "trees": ["pine_trees", "dead_trees_a", "birch_trees"],
+      "bushes": ["bushes"],
+      "groundCover": ["grass"],
+      "rocks": ["rocks"],
+      "wildlife": ["STAG", "WOLF", "ALPACA"]
+    },
+    "MOUNTAIN": {
+      "trees": ["pine_trees", "dead_trees_a", "dead_trees_b"],
+      "bushes": [],
+      "groundCover": [],
+      "rocks": ["rocks"],
+      "wildlife": ["WOLF", "STAG"]
+    },
+    "BEACH": {
+      "trees": ["palm_trees", "trees"],
+      "bushes": ["bushes"],
+      "groundCover": ["grass"],
+      "rocks": ["rocks"],
+      "wildlife": ["DONKEY", "HORSE"]
+    },
+    "VALLEY": {
+      "trees": ["trees", "birch_trees", "maple_trees"],
+      "bushes": ["flower_bushes", "bushes"],
+      "groundCover": ["flowers", "grass"],
+      "rocks": ["rocks"],
+      "wildlife": ["COW", "BULL", "ALPACA", "HORSE", "WHITE_HORSE", "DONKEY", "HUSKY", "SHIBA_INU", "DEER"]
+    }
+  }
+}

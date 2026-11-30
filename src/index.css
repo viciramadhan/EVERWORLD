@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@font-face {
+  font-family: "Cinzel";
+  src: url("/fonts/cinzel.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Plus Jakarta Sans";
+  src: url("/fonts/plus_jakarta_sans.ttf") format("truetype");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("/fonts/jetbrains_mono.ttf") format("truetype");
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@theme {
+  --font-display: "Cinzel", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-obsidian: #0D1318;
+  --color-surface: #141D24;
+  --color-surface-elevated: #1B2730;
+  --color-card-slate: #21303B;
+  --color-gold: #D9AD5B;
+  --color-gold-container: #423217;
+  --color-emerald: #56C27D;
+  --color-emerald-container: #173D2B;
+  --color-river-teal: #3E96A8;
+  --color-terracotta: #D97254;
+  --color-crimson: #DF5959;
+  --color-parchment: #F2ECE0;
+  --color-parchment-muted: #AAB8C2;
+  --color-outline-forest: #3B4D5C;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: #0D1318;
+  color: #F2ECE0;
+  font-family: var(--font-sans);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom slim scrollbar for RPG sheets */
+.everworld-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.everworld-scroll::-webkit-scrollbar-track {
+  background: #0D1318;
+}
+
+.everworld-scroll::-webkit-scrollbar-thumb {
+  background: #3B4D5C;
+  border-radius: 9999px;
+}
+
+.everworld-scroll::-webkit-scrollbar-thumb:hover {
+  background: #D9AD5B;
+}

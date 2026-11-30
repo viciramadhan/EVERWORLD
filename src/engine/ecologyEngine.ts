@@ -1,0 +1,497 @@
+import {
+  MagicIntensity,
+  WILDLIFE_KIND_META,
+  WildlifeAnimState,
+  WildlifeBehaviorState,
+  WildlifeCategory,
+  WildlifeEntity,
+  WildlifeKind,
+  WorldConfig,
+  WorldType,
+} from '../model/blueprintModels';
+import { Building, WeatherType } from '../model/worldModels';
+import { SeededRandom, hashString } from './prng';
+import { TerrainBiome, TerrainEngine } from './terrainEngine';
+
+interface SpeciesSpawnPlan {
+  kind: WildlifeKind;
+  count: number;
+  anchorX: number;
+  anchorZ: number;
+  spreadRadius: number;
+  herdId: string | null;
+  ownerId?: string | null;
+  preferredBiomes?: TerrainBiome[];
+}
+
+function createEntity(
+  id: string,
+  kind: WildlifeKind,
+  x: number,
+  z: number,
+  rng: SeededRandom,
+  herdId: string | null,
+  ownerId: string | null = null
+): WildlifeEntity {
+  const meta = WILDLIFE_KIND_META[kind];
+  const h = TerrainEngine.getHeight(x, z);
+  return {
+    id,
+    kind,
+    category: meta.category,
+    x,
+    z,
+    y: h,
+    targetX: x + (rng.nextFloat() - 0.5) * 10,
+    targetZ: z + (rng.nextFloat() - 0.5) * 10,
+    facingDeg: rng.nextFloat() * 360,
+    health: meta.maxHealth,
+    maxHealth: meta.maxHealth,
+    stamina: 100,
+    habitat: meta.habitat,
+    herdId,
+    ownerId,
+    behaviorState: ownerId ? 'FOLLOW_OWNER' : meta.category === WildlifeCategory.DOMESTIC ? 'GRAZE' : 'WANDER',
+    animState: 'IDLE',
+    stateTimer: 1.5 + rng.nextFloat() * 4.0,
+    ageDays: 30 + Math.floor(rng.nextFloat() * 240),
+  };
+}
+
+function findValidSpot(
+  rng: SeededRandom,
+  anchorX: number,
+  anchorZ: number,
+  spreadRadius: number,
+  buildings: Building[],
+  preferredBiomes?: TerrainBiome[]
+): [number, number] | null {
+  for (let i = 0; i < 60; i++) {
+    const ang = rng.nextFloat() * Math.PI * 2;
+    const rad = Math.sqrt(rng.nextFloat()) * spreadRadius;
+    const x = Math.max(-85, Math.min(85, anchorX + Math.cos(ang) * rad));
+    const z = Math.max(-85, Math.min(85, anchorZ + Math.sin(ang) * rad));
+    const h = TerrainEngine.getHeight(x, z);
+    if (h < TerrainEngine.WATER_LEVEL + 0.45) continue;
+    if (buildings.some((b) => TerrainEngine.isPointInsideBuilding(x, z, b, 1.4))) continue;
+    if (preferredBiomes && preferredBiomes.length > 0 && i < 40) {
+      const b = TerrainEngine.getBiome(x, z);
+      if (!preferredBiomes.includes(b)) continue;
+    }
+    return [x, z];
+  }
+  return null;
+}
+
+export const EcologyEngine = {
+  spawnInitialWildlife(config: WorldConfig, buildings: Building[]): WildlifeEntity[] {
+    const rng = new SeededRandom(hashString(config.worldName) + 9012);
+    const list: WildlifeEntity[] = [];
+
+    const plans: SpeciesSpawnPlan[] = [
+      // Domestic pastures around Everdale farm/market & Oakhaven
+      { kind: WildlifeKind.COW, count: 3, anchorX: 8, anchorZ: 15, spreadRadius: 12, herdId: 'herd_cattle_everdale' },
+      { kind: WildlifeKind.BULL, count: 1, anchorX: 9, anchorZ: 16, spreadRadius: 8, herdId: 'herd_cattle_everdale' },
+      { kind: WildlifeKind.ALPACA, count: 3, anchorX: 28, anchorZ: 14, spreadRadius: 14, herdId: 'herd_alpaca_east' },
+      { kind: WildlifeKind.DONKEY, count: 2, anchorX: -18, anchorZ: 8, spreadRadius: 15, herdId: 'herd_caravan_west' },
+      { kind: WildlifeKind.HORSE, count: 2, anchorX: 16, anchorZ: -20, spreadRadius: 16, herdId: 'herd_horses_north' },
+      { kind: WildlifeKind.WHITE_HORSE, count: 1, anchorX: 14, anchorZ: -14, spreadRadius: 10, herdId: 'herd_horses_north' },
+
+      // Settlement Companions near spawn & Everdale well
+      { kind: WildlifeKind.HUSKY, count: 1, anchorX: 4, anchorZ: 3, spreadRadius: 6, herdId: null, ownerId: 'hero' },
+      { kind: WildlifeKind.SHIBA_INU, count: 2, anchorX: 19, anchorZ: 3, spreadRadius: 10, herdId: null, ownerId: null },
+
+      // Wild Forest & Highland ecosystems
+      {
+        kind: WildlifeKind.DEER,
+        count: 4,
+        anchorX: -24,
+        anchorZ: -26,
+        spreadRadius: 24,
+        herdId: 'herd_deer_forest',
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY],
+      },
+      {
+        kind: WildlifeKind.STAG,
+        count: 2,
+        anchorX: -26,
+        anchorZ: -32,
+        spreadRadius: 22,
+        herdId: 'herd_deer_forest',
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.HIGHLAND],
+      },
+      {
+        kind: WildlifeKind.FOX,
+        count: 3,
+        anchorX: -14,
+        anchorZ: 24,
+        spreadRadius: 28,
+        herdId: null,
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY],
+      },
+      {
+        kind: WildlifeKind.WOLF,
+        count: 3,
+        anchorX: 48,
+        anchorZ: -34,
+        spreadRadius: 26,
+        herdId: 'pack_wolf_highland',
+        preferredBiomes: [TerrainBiome.HIGHLAND, TerrainBiome.MOUNTAIN, TerrainBiome.FOREST],
+      },
+    ];
+
+    if (config.worldType !== WorldType.REALISTIC && config.magicRule !== MagicIntensity.LOW) {
+      const wispCount = config.worldType === WorldType.FANTASY ? 4 : 2;
+      plans.push({
+        kind: WildlifeKind.SPIRIT_WISP,
+        count: wispCount,
+        anchorX: 2,
+        anchorZ: -34,
+        spreadRadius: 26,
+        herdId: null,
+      });
+    }
+
+    let idSeq = 1;
+    for (const plan of plans) {
+      for (let c = 0; c < plan.count; c++) {
+        const spot = findValidSpot(
+          rng,
+          plan.anchorX,
+          plan.anchorZ,
+          plan.spreadRadius,
+          buildings,
+          plan.preferredBiomes
+        );
+        if (!spot) continue;
+        list.push(
+          createEntity(
+            `wild_${plan.kind.toLowerCase()}_${idSeq++}`,
+            plan.kind,
+            spot[0],
+            spot[1],
+            rng,
+            plan.herdId,
+            plan.ownerId ?? null
+          )
+        );
+      }
+    }
+
+    return list;
+  },
+
+  stepWildlife(
+    wildlife: WildlifeEntity[],
+    buildings: Building[],
+    playerX: number,
+    playerZ: number,
+    playerSprinting: boolean,
+    playerCrouching: boolean,
+    weather: WeatherType,
+    dtSeconds: number
+  ): WildlifeEntity[] {
+    const dt = Math.min(2.0, Math.max(0.05, dtSeconds));
+    const speedScale = weather === WeatherType.BADAI_PETIR ? 0.65 : 1.0;
+    const alertDist = playerCrouching ? 2.6 : playerSprinting ? 10.5 : 6.0;
+
+    // Pre-index wolves and herd centers cleanly without heavy allocation
+    const wolves = wildlife.filter((a) => a.kind === WildlifeKind.WOLF);
+    const prey = wildlife.filter(
+      (a) => a.kind === WildlifeKind.DEER || a.kind === WildlifeKind.FOX
+    );
+
+    return wildlife.map((w) => {
+      const distToPlayer = Math.hypot(w.x - playerX, w.z - playerZ);
+
+      // 3-Tier Distance LOD:
+      // 1. Far (> 64m): minimal statistical drift
+      if (distToPlayer > 64) {
+        if (Math.random() < 0.04) {
+          const ang = Math.random() * Math.PI * 2;
+          const nx = Math.max(-84, Math.min(84, w.x + Math.cos(ang) * 1.6));
+          const nz = Math.max(-84, Math.min(84, w.z + Math.sin(ang) * 1.6));
+          const nh = TerrainEngine.getHeight(nx, nz);
+          if (nh > TerrainEngine.WATER_LEVEL + 0.35) {
+            return {
+              ...w,
+              x: nx,
+              z: nz,
+              y: nh,
+              behaviorState: 'WANDER',
+              animState: 'WALK',
+            };
+          }
+        }
+        return w;
+      }
+
+      const meta = WILDLIFE_KIND_META[w.kind];
+      let nextState: WildlifeBehaviorState = w.behaviorState;
+      let nextTimer = Math.max(0, w.stateTimer - dt);
+      let nextStamina = Math.min(100, w.stamina + 4.5 * dt);
+      let tx = w.targetX;
+      let tz = w.targetZ;
+      let speedMult = speedScale;
+      let nextAnim: WildlifeAnimState = w.animState;
+
+      // Companion follow/patrol logic (Husky & Shiba Inu)
+      if (w.category === WildlifeCategory.COMPANION) {
+        const nearestWolf = wolves.find((wolf) => Math.hypot(wolf.x - w.x, wolf.z - w.z) < 12);
+        if (nearestWolf) {
+          nextState = 'DEFEND';
+          tx = nearestWolf.x;
+          tz = nearestWolf.z;
+          speedMult = 1.25;
+          nextAnim = Math.hypot(tx - w.x, tz - w.z) < 2.4 ? 'ATTACK' : 'RUN';
+        } else if (w.ownerId === 'hero') {
+          if (distToPlayer > 14) {
+            nextState = 'FOLLOW_OWNER';
+            tx = playerX + (Math.cos(w.facingDeg) * 2.2);
+            tz = playerZ + (Math.sin(w.facingDeg) * 2.2);
+            speedMult = 1.45;
+            nextAnim = 'RUN';
+          } else if (distToPlayer > 4.2) {
+            nextState = 'FOLLOW_OWNER';
+            tx = playerX - 1.8;
+            tz = playerZ + 1.8;
+            speedMult = 1.05;
+            nextAnim = 'WALK';
+          } else {
+            nextState = nextTimer <= 0 ? 'IDLE' : w.behaviorState === 'REST' ? 'REST' : 'IDLE';
+            if (nextTimer <= 0) nextTimer = 2.5 + Math.random() * 3.0;
+            tx = w.x;
+            tz = w.z;
+            nextAnim = nextState === 'REST' ? 'REST' : 'IDLE';
+          }
+        } else {
+          // Village patrol / rest
+          if (nextTimer <= 0) {
+            nextTimer = 3.0 + Math.random() * 5.0;
+            const roll = Math.random();
+            if (roll < 0.35) {
+              nextState = 'IDLE';
+              tx = w.x;
+              tz = w.z;
+            } else if (roll < 0.55) {
+              nextState = 'REST';
+              tx = w.x;
+              tz = w.z;
+            } else {
+              nextState = 'WANDER';
+              const ang = Math.random() * Math.PI * 2;
+              tx = Math.max(-75, Math.min(75, w.x + Math.cos(ang) * 9));
+              tz = Math.max(-75, Math.min(75, w.z + Math.sin(ang) * 9));
+            }
+          }
+        }
+      } else if (w.kind === WildlifeKind.WOLF) {
+        // Wolf predator AI: chase -> rest/retreat -> patrol hunt
+        const targetPrey = prey.find((p) => Math.hypot(p.x - w.x, p.z - w.z) < 16);
+        if (w.stamina < 22) {
+          nextState = 'RETREAT';
+          nextAnim = 'REST';
+          nextTimer = 4.0;
+          tx = w.x;
+          tz = w.z;
+        } else if (targetPrey && distToPlayer < 45) {
+          const pd = Math.hypot(targetPrey.x - w.x, targetPrey.z - w.z);
+          nextState = 'CHASE';
+          tx = targetPrey.x;
+          tz = targetPrey.z;
+          speedMult = 1.45;
+          nextStamina = Math.max(0, w.stamina - 9 * dt);
+          nextAnim = pd < 2.2 ? 'ATTACK' : 'RUN';
+        } else if (distToPlayer < 6.5 && !playerCrouching) {
+          // Alert stance if player stands right beside wolf
+          nextState = 'DEFEND';
+          tx = w.x;
+          tz = w.z;
+          nextAnim = 'IDLE';
+        } else {
+          if (nextTimer <= 0 || Math.hypot(tx - w.x, tz - w.z) < 1.2) {
+            nextTimer = 3.5 + Math.random() * 4.5;
+            nextState = Math.random() < 0.3 ? 'REST' : 'HUNT';
+            if (nextState === 'HUNT') {
+              const ang = Math.random() * Math.PI * 2;
+              tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 16));
+              tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 16));
+            } else {
+              tx = w.x;
+              tz = w.z;
+            }
+          }
+        }
+      } else if (w.kind === WildlifeKind.BULL || w.kind === WildlifeKind.STAG) {
+        // Territorial defender: stands ground or defends when player sprints super close
+        const closeWolf = wolves.find((wolf) => Math.hypot(wolf.x - w.x, wolf.z - w.z) < 11);
+        if (closeWolf) {
+          nextState = 'DEFEND';
+          tx = closeWolf.x;
+          tz = closeWolf.z;
+          speedMult = 1.25;
+          nextAnim = Math.hypot(tx - w.x, tz - w.z) < 2.4 ? 'ATTACK' : 'RUN';
+        } else if (distToPlayer < 4.5 && playerSprinting) {
+          nextState = 'DEFEND';
+          tx = playerX;
+          tz = playerZ;
+          speedMult = 0.7;
+          nextAnim = distToPlayer < 2.4 ? 'ATTACK' : 'WALK';
+        } else if (nextTimer <= 0 || Math.hypot(tx - w.x, tz - w.z) < 1.0) {
+          nextTimer = 3.0 + Math.random() * 5.0;
+          const roll = Math.random();
+          nextState = roll < 0.45 ? 'GRAZE' : roll < 0.75 ? 'WANDER' : 'IDLE';
+          if (nextState === 'WANDER') {
+            const ang = Math.random() * Math.PI * 2;
+            tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 10));
+            tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 10));
+          } else {
+            tx = w.x;
+            tz = w.z;
+          }
+        }
+      } else if (w.kind === WildlifeKind.SPIRIT_WISP) {
+        if (Math.hypot(tx - w.x, tz - w.z) < 1.2 || nextTimer <= 0) {
+          nextTimer = 3.0 + Math.random() * 4.0;
+          const ang = Math.random() * Math.PI * 2;
+          tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 10));
+          tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 10));
+        }
+        nextState = 'WANDER';
+        nextAnim = 'WALK';
+      } else {
+        // Herbivores & Foxes: flee predators / sprinting hero, otherwise graze, wander, rest
+        const closeWolf = wolves.find((wolf) => Math.hypot(wolf.x - w.x, wolf.z - w.z) < 12);
+        const scaredByHero =
+          w.category === WildlifeCategory.WILD &&
+          distToPlayer < alertDist;
+
+        if (closeWolf || scaredByHero) {
+          const threatX = closeWolf ? closeWolf.x : playerX;
+          const threatZ = closeWolf ? closeWolf.z : playerZ;
+          const awayAng = Math.atan2(w.z - threatZ, w.x - threatX);
+          tx = Math.max(-82, Math.min(82, w.x + Math.cos(awayAng) * 16));
+          tz = Math.max(-82, Math.min(82, w.z + Math.sin(awayAng) * 16));
+          speedMult = 1.65;
+          nextState = 'FLEE';
+          nextAnim = 'FLEE';
+          nextTimer = 2.0;
+          nextStamina = Math.max(0, w.stamina - 8 * dt);
+        } else if (nextTimer <= 0 || (nextState === 'WANDER' && Math.hypot(tx - w.x, tz - w.z) < 1.1)) {
+          nextTimer = 3.0 + Math.random() * 5.5;
+          const roll = Math.random();
+          if (roll < 0.36) {
+            nextState = 'GRAZE';
+            tx = w.x;
+            tz = w.z;
+          } else if (roll < 0.56) {
+            nextState = 'REST';
+            tx = w.x;
+            tz = w.z;
+          } else if (roll < 0.7) {
+            nextState = 'IDLE';
+            tx = w.x;
+            tz = w.z;
+          } else {
+            nextState = 'WANDER';
+            const ang = Math.random() * Math.PI * 2;
+            const radius =
+              w.kind === WildlifeKind.HORSE || w.kind === WildlifeKind.WHITE_HORSE
+                ? 14 + Math.random() * 14
+                : 6 + Math.random() * 11;
+            const candX = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * radius));
+            const candZ = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * radius));
+            if (TerrainEngine.getHeight(candX, candZ) > TerrainEngine.WATER_LEVEL + 0.35) {
+              tx = candX;
+              tz = candZ;
+            }
+          }
+        }
+      }
+
+      // Compute step motion
+      const dx = tx - w.x;
+      const dz = tz - w.z;
+      const d = Math.hypot(dx, dz);
+
+      if (
+        d < 0.35 ||
+        nextState === 'GRAZE' ||
+        nextState === 'REST' ||
+        nextState === 'IDLE' ||
+        nextState === 'RETREAT'
+      ) {
+        const idleAnim: WildlifeAnimState =
+          nextState === 'GRAZE'
+            ? 'EAT'
+            : nextState === 'REST' || nextState === 'RETREAT'
+              ? 'REST'
+              : nextAnim === 'ATTACK'
+                ? 'ATTACK'
+                : 'IDLE';
+        return {
+          ...w,
+          targetX: w.x,
+          targetZ: w.z,
+          behaviorState: nextState,
+          animState: idleAnim,
+          stateTimer: nextTimer,
+          stamina: nextStamina,
+        };
+      }
+
+      const isGallop =
+        nextState === 'FLEE' ||
+        nextState === 'CHASE' ||
+        (w.kind === WildlifeKind.HORSE && d > 10) ||
+        (w.kind === WildlifeKind.WHITE_HORSE && d > 10) ||
+        nextAnim === 'RUN';
+
+      if (isGallop && speedMult < 1.25) speedMult = 1.35;
+
+      const step = Math.min(d, meta.speed * speedMult * dt);
+      const nx = w.x + (dx / d) * step;
+      const nz = w.z + (dz / d) * step;
+      const nh = TerrainEngine.getHeight(nx, nz);
+      const blocked =
+        nh < TerrainEngine.WATER_LEVEL + 0.15 ||
+        buildings.some((b) => TerrainEngine.isPointInsideBuilding(nx, nz, b, 0.5));
+
+      if (blocked) {
+        return {
+          ...w,
+          targetX: w.x - dx * 0.4,
+          targetZ: w.z - dz * 0.4,
+          behaviorState: 'IDLE',
+          animState: 'IDLE',
+          stateTimer: 1.0,
+          stamina: nextStamina,
+        };
+      }
+
+      const facing = (Math.atan2(dx, dz) * 180) / Math.PI;
+      const moveAnim: WildlifeAnimState =
+        nextState === 'FLEE'
+          ? 'FLEE'
+          : nextAnim === 'ATTACK'
+            ? 'ATTACK'
+            : isGallop
+              ? 'RUN'
+              : 'WALK';
+
+      return {
+        ...w,
+        x: nx,
+        z: nz,
+        y: nh,
+        targetX: tx,
+        targetZ: tz,
+        facingDeg: facing,
+        behaviorState: nextState,
+        animState: moveAnim,
+        stateTimer: nextTimer,
+        stamina: nextStamina,
+      };
+    });
+  },
+};

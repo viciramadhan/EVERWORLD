@@ -1,0 +1,32 @@
+{
+  "profiles": {
+    "HERBIVORE_QUADRUPED": {
+      "species": ["ALPACA", "BULL", "COW", "DEER", "DONKEY", "HORSE", "STAG", "WHITE_HORSE"],
+      "stateMap": {
+        "IDLE": ["Idle", "Idle_2"],
+        "WALK": ["Walk"],
+        "RUN": ["Gallop"],
+        "EAT": ["Eating", "Idle_Headlow"],
+        "REST": ["Idle_Headlow", "Idle_2", "Idle"],
+        "ATTACK": ["Attack_Headbutt", "Attack_Kick"],
+        "HIT": ["Idle_HitReact_Left", "Idle_HitReact_Right"],
+        "DEATH": ["Death"],
+        "FLEE": ["Gallop", "Gallop_Jump"]
+      }
+    },
+    "CANINE_QUADRUPED": {
+      "species": ["FOX", "HUSKY", "SHIBA_INU", "WOLF"],
+      "stateMap": {
+        "IDLE": ["Idle", "Idle_2"],
+        "WALK": ["Walk"],
+        "RUN": ["Gallop"],
+        "EAT": ["Eating", "Idle_2_HeadLow"],
+        "REST": ["Idle_2_HeadLow", "Idle_2", "Idle"],
+        "ATTACK": ["Attack"],
+        "HIT": ["Idle_HitReact_Left", "Idle_HitReact_Right"],
+        "DEATH": ["Death"],
+        "FLEE": ["Gallop", "Gallop_Jump"]
+      }
+    }
+  }
+}

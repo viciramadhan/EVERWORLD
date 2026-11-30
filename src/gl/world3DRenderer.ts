@@ -1,0 +1,1818 @@
+import * as THREE from 'three';
+import { NatureAssetId, selectTreeAssetForBiome } from '../assets/assetManifests';
+import { TerrainBiome, TerrainEngine } from '../engine/terrainEngine';
+import {
+  GRAPHICS_QUALITY_META,
+  GameFlowStage,
+  GraphicsQualityPreset,
+  HeroAttireStyle,
+  HeroBodyBuild,
+  HeroFacePreset,
+  HeroGender,
+  HeroHairStyle,
+  WildlifeKind,
+  WorldEvolutionEra,
+} from '../model/blueprintModels';
+import {
+  BUILDING_TYPE_META,
+  Building,
+  BuildingType,
+  EverworldUiState,
+  NpcAccessory,
+  OCCUPATION_INFO,
+  Occupation,
+  PlayerAnimState,
+  WeatherType,
+  WorldSelection,
+  computeDaylightFactor,
+  getBuildingDepth,
+  getBuildingWidth,
+  isWorldNight,
+} from '../model/worldModels';
+import { AnimalAnimationController } from './animalAnimationController';
+import { NatureVariantPrototype, glbAssetManager } from './glbAssetManager';
+import { HumanoidRig, createHumanoidRig, updateHumanoidRig } from './humanoidBuilder';
+import { SafeRendererBundle, createSafeWebGLBundle } from './webglUtils';
+import {
+  buildBuildingGroup,
+  buildLandmarksGroup,
+  buildResourceNodeGroup,
+  buildRoadOrBridgeGroup,
+  buildTerrainGeometry,
+  buildWildlifeGroup,
+  canBuildNodeWithGlb,
+  updateConstructionGroup,
+} from './worldBuilders';
+
+export type MarkerKind = 'VILLAGE' | 'NPC' | 'BUILDING_ALERT' | 'CONSTRUCTION';
+
+export interface ProjectedMarker {
+  id: string;
+  label: string;
+  sx: number;
+  sy: number;
+  kind: MarkerKind;
+}
+
+export interface WorldFrameCallbacks {
+  onMarkers: (markers: ProjectedMarker[], viewportW: number, viewportH: number) => void;
+  onTelemetry: (fps: number, visibleBuildings: number) => void;
+  onContextLostChange?: (lost: boolean) => void;
+}
+
+const DEFAULT_CAMERA_YAW = 1.15;
+const DEFAULT_CAMERA_PITCH = 0.4;
+const DEFAULT_CAMERA_DIST = 13.5;
+const MAX_CULL_DISTANCE = 80;
+
+function lerp(a: number, b: number, t: number): number {
+  const c = Math.max(0, Math.min(1, t));
+  return a + (b - a) * c;
+}
+
+function lerpAngleRad(a: number, b: number, t: number): number {
+  const diff = ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  return a + diff * Math.max(0, Math.min(1, t));
+}
+
+function lerpAngleDeg(a: number, b: number, t: number): number {
+  const diff = ((b - a + 540) % 360) - 180;
+  return a + diff * Math.max(0, Math.min(1, t));
+}
+
+function computeSkyColor(
+  hour: number,
+  weather: WeatherType,
+  flashAlpha: number
+): [number, number, number] {
+  let r: number;
+  let g: number;
+  let b: number;
+
+  if (hour < 5.5 || hour >= 20.5) {
+    r = 0.04;
+    g = 0.08;
+    b = 0.16;
+  } else if (hour < 7.5) {
+    const t = (hour - 5.5) / 2;
+    r = 0.04 + t * 0.56;
+    g = 0.08 + t * 0.46;
+    b = 0.16 + t * 0.58;
+  } else if (hour < 17) {
+    r = 0.34;
+    g = 0.65;
+    b = 0.88;
+  } else {
+    const t = Math.max(0, Math.min(1, (hour - 17) / 3.5));
+    r = 0.34 + (1 - t) * 0.34 - t * 0.24;
+    g = 0.65 - t * 0.48;
+    b = 0.88 - t * 0.64;
+  }
+
+  if (weather === WeatherType.HUJAN || weather === WeatherType.BADAI_PETIR) {
+    r *= 0.68;
+    g *= 0.72;
+    b *= 0.78;
+  } else if (weather === WeatherType.KABUT) {
+    r = r * 0.5 + 0.38;
+    g = g * 0.5 + 0.41;
+    b = b * 0.5 + 0.43;
+  }
+
+  if (flashAlpha > 0.01) {
+    r = Math.min(1, r + flashAlpha);
+    g = Math.min(1, g + flashAlpha);
+    b = Math.min(1, b + flashAlpha);
+  }
+
+  return [r, g, b];
+}
+
+function resolveCameraCollision(
+  targetX: number,
+  targetY: number,
+  targetZ: number,
+  camX: number,
+  camY: number,
+  camZ: number,
+  buildings: Building[]
+): [number, number, number] {
+  const dx = camX - targetX;
+  const dy = camY - targetY;
+  const dz = camZ - targetZ;
+  const steps = 8;
+  let bestT = 1.0;
+
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    const px = targetX + dx * t;
+    const py = targetY + dy * t;
+    const pz = targetZ + dz * t;
+    const ground = TerrainEngine.getHeight(px, pz) + 0.72;
+    if (py < ground) {
+      bestT = Math.max(0.28, t - 0.08);
+      break;
+    }
+    const hitBuilding = buildings.some(
+      (b) =>
+        Math.abs(px - b.x) < getBuildingWidth(b) * 0.48 &&
+        Math.abs(pz - b.z) < getBuildingDepth(b) * 0.48 &&
+        py < b.y + 3.2
+    );
+    if (hitBuilding) {
+      bestT = Math.max(0.32, t - 0.1);
+      break;
+    }
+  }
+
+  const outX = targetX + dx * bestT;
+  const outZ = targetZ + dz * bestT;
+  const minY = TerrainEngine.getHeight(outX, outZ) + 0.78;
+  const outY = Math.max(minY, targetY + dy * bestT);
+  return [outX, outY, outZ];
+}
+
+export class World3DController {
+  private container: HTMLElement;
+  private bundle: SafeRendererBundle;
+  private scene: THREE.Scene;
+  private camera: THREE.PerspectiveCamera;
+  private callbacks: WorldFrameCallbacks;
+
+  private hemiLight: THREE.HemisphereLight;
+  private sunLight: THREE.DirectionalLight;
+  private lanternLight: THREE.PointLight;
+  private fog: THREE.FogExp2;
+  private skyColor = new THREE.Color(0x57a6e0);
+
+  // World static/dynamic groups
+  private terrainMesh: THREE.Mesh | null = null;
+  private terrainMat: THREE.MeshStandardMaterial;
+  private terrainCenterX = Number.NaN;
+  private terrainCenterZ = Number.NaN;
+  private terrainPreset: GraphicsQualityPreset | null = null;
+  private terrainRoadCount = -1;
+
+  private waterMesh: THREE.Mesh;
+  private sunMoonOrb: THREE.Mesh;
+  private cloudsGroup = new THREE.Group();
+  private cloudCountBuilt = -1;
+  private landmarksGroup: THREE.Group;
+  private plazaDisk: THREE.Mesh;
+
+  // Pooled caches
+  private roadCache = new Map<string, { key: string; group: THREE.Group }>();
+  private roadsContainer = new THREE.Group();
+
+  private buildingCache = new Map<string, { key: string; group: THREE.Group }>();
+  private buildingsContainer = new THREE.Group();
+
+  private nodeCache = new Map<string, { key: string; group: THREE.Group }>();
+  private nodesContainer = new THREE.Group();
+
+  private npcCache = new Map<
+    string,
+    {
+      rig: HumanoidRig;
+      renderX: number;
+      renderY: number;
+      renderZ: number;
+      renderFacingDeg: number;
+    }
+  >();
+  private npcsContainer = new THREE.Group();
+
+  private wildlifeCache = new Map<
+    string,
+    {
+      kind: WildlifeKind;
+      group: THREE.Group;
+      isGlb: boolean;
+      animController: AnimalAnimationController | null;
+      lodAccum: number;
+      renderX: number;
+      renderY: number;
+      renderZ: number;
+      renderYawRad: number;
+    }
+  >();
+  private wildlifeContainer = new THREE.Group();
+
+  private heroRig: HumanoidRig;
+  private heroRenderX = Number.NaN;
+  private heroRenderY = Number.NaN;
+  private heroRenderZ = Number.NaN;
+  private heroRenderFacingDeg = Number.NaN;
+  private constructionGroup = new THREE.Group();
+  private placementHolo: THREE.Mesh;
+  private waypointPillar: THREE.Mesh;
+
+  // Instanced grass, GLB biome vegetation & rain
+  private grassMesh: THREE.InstancedMesh | null = null;
+  private grassCountBuilt = -1;
+  private grassPositions: Array<{ x: number; z: number; s: number; phase: number }> = [];
+  private glbVegContainer = new THREE.Group();
+  private glbVegInstancedMeshes: THREE.InstancedMesh[] = [];
+  private glbVegSnapX = Number.NaN;
+  private glbVegSnapZ = Number.NaN;
+  private glbVegBuiltRevision = -1;
+  private glbVegBuiltPreset: GraphicsQualityPreset | null = null;
+  private glbVegBuiltRoadCount = -1;
+  private glbVegInstanceCount = 0;
+
+  // Animated Training Mannequins (desk-break-50-animations.glb)
+  private mannequinContainer = new THREE.Group();
+  private mannequinInstances: Array<{
+    id: string;
+    x: number;
+    z: number;
+    yawRad: number;
+    root: THREE.Group;
+    mixer: THREE.AnimationMixer;
+    clips: THREE.AnimationClip[];
+    activeAction: THREE.AnimationAction | null;
+    clipIdx: number;
+    switchTimer: number;
+    lodAccum: number;
+  }> = [];
+  private mannequinsBuilt = false;
+
+  private glbRevision = 0;
+  private unsubscribeAssets: (() => void) | null = null;
+
+  private rainMesh: THREE.InstancedMesh | null = null;
+  private rainCountBuilt = -1;
+
+  // Smoke puff pool
+  private smokePuffs: Array<{ mesh: THREE.Mesh; age: number }> = [];
+  private smokeTimer = 0;
+
+  // Camera state
+  public cameraYawRad = DEFAULT_CAMERA_YAW;
+  public cameraPitchRad = DEFAULT_CAMERA_PITCH;
+  public cameraDistance = DEFAULT_CAMERA_DIST;
+  private smoothCamX = Number.NaN;
+  private smoothCamY = Number.NaN;
+  private smoothCamZ = Number.NaN;
+  private smoothTargetX = Number.NaN;
+  private smoothTargetY = Number.NaN;
+  private smoothTargetZ = Number.NaN;
+
+  // Loop & telemetry
+  private latestState: EverworldUiState;
+  private rafId: number | null = null;
+  private timeoutId: number | null = null;
+  private disposed = false;
+  private contextLost = false;
+  private animTime = 0;
+  private lastFrameMs = performance.now();
+  private fpsAccum = 0;
+  private fpsFrames = 0;
+  private currentFps = 60;
+  private lastMarkerEmitMs = 0;
+  private lastTelemetryEmitMs = 0;
+
+  // Scratch objects to avoid per-frame allocations
+  private readonly _projVec = new THREE.Vector3();
+  private readonly _smokeVec = new THREE.Vector3();
+  private readonly _dummyObj = new THREE.Object3D();
+  private readonly _frustum = new THREE.Frustum();
+  private readonly _projScreenMatrix = new THREE.Matrix4();
+  private readonly _cullSphere = new THREE.Sphere();
+
+  private constructor(
+    container: HTMLElement,
+    bundle: SafeRendererBundle,
+    initialState: EverworldUiState,
+    callbacks: WorldFrameCallbacks
+  ) {
+    this.container = container;
+    this.bundle = bundle;
+    this.latestState = initialState;
+    this.callbacks = callbacks;
+
+    this.scene = new THREE.Scene();
+    this.scene.environment = bundle.envTexture;
+    this.scene.environmentIntensity = 0.45;
+    this.scene.background = this.skyColor;
+    this.fog = new THREE.FogExp2(0x57a6e0, 0.0078);
+    this.scene.fog = this.fog;
+
+    const w = Math.max(1, container.clientWidth);
+    const h = Math.max(1, container.clientHeight);
+    this.camera = new THREE.PerspectiveCamera(50, w / h, 0.35, 190);
+
+    this.hemiLight = new THREE.HemisphereLight(0xa3d4f7, 0x3b4d38, 0.85);
+    this.scene.add(this.hemiLight);
+
+    this.sunLight = new THREE.DirectionalLight(0xfff3d9, 1.45);
+    this.sunLight.position.set(28, 42, 16);
+    this.scene.add(this.sunLight);
+
+    this.lanternLight = new THREE.PointLight(0xffad47, 0, 26, 1.5);
+    this.scene.add(this.lanternLight);
+
+    this.terrainMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.9,
+      metalness: 0.02,
+    });
+
+    // Translucent river/lake plane
+    const waterGeo = new THREE.PlaneGeometry(180, 180, 1, 1);
+    waterGeo.rotateX(-Math.PI / 2);
+    const waterMat = new THREE.MeshStandardMaterial({
+      color: 0x226e8a,
+      emissive: 0x05141c,
+      emissiveIntensity: 0.4,
+      roughness: 0.14,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.78,
+    });
+    this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
+    this.waterMesh.position.y = TerrainEngine.WATER_LEVEL;
+    this.scene.add(this.waterMesh);
+
+    // Sun/Moon orb
+    this.sunMoonOrb = new THREE.Mesh(
+      new THREE.SphereGeometry(4.4, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfff5bd })
+    );
+    this.scene.add(this.sunMoonOrb);
+
+    this.scene.add(this.cloudsGroup);
+
+    // Natural landmarks (stone arch + waterfall)
+    this.landmarksGroup = buildLandmarksGroup();
+    this.scene.add(this.landmarksGroup);
+
+    // Village Plaza
+    const plazaGeo = new THREE.CylinderGeometry(1, 1, 0.1, 28);
+    this.plazaDisk = new THREE.Mesh(
+      plazaGeo,
+      new THREE.MeshStandardMaterial({ color: 0x9e998f, roughness: 0.9 })
+    );
+    this.plazaDisk.visible = false;
+    this.scene.add(this.plazaDisk);
+
+    this.scene.add(this.roadsContainer);
+    this.scene.add(this.buildingsContainer);
+    this.scene.add(this.nodesContainer);
+    this.scene.add(this.glbVegContainer);
+    this.scene.add(this.mannequinContainer);
+    this.scene.add(this.npcsContainer);
+    this.scene.add(this.wildlifeContainer);
+    this.scene.add(this.constructionGroup);
+
+    // Preload all 24 Nature & Animal GLBs asynchronously
+    this.unsubscribeAssets = glbAssetManager.subscribe(() => {
+      this.glbRevision++;
+    });
+    void glbAssetManager.preloadWorldEssentials();
+
+    // Hero
+    this.heroRig = createHumanoidRig();
+    this.scene.add(this.heroRig.root);
+
+    // Placement hologram
+    this.placementHolo = new THREE.Mesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      new THREE.MeshStandardMaterial({
+        color: 0x40e659,
+        emissive: 0x1a591a,
+        transparent: true,
+        opacity: 0.52,
+        depthWrite: false,
+      })
+    );
+    this.placementHolo.visible = false;
+    this.scene.add(this.placementHolo);
+
+    // Waypoint pillar
+    this.waypointPillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.55, 0.55, 18, 14),
+      new THREE.MeshBasicMaterial({
+        color: 0xf2cc47,
+        transparent: true,
+        opacity: 0.48,
+        depthWrite: false,
+      })
+    );
+    this.waypointPillar.visible = false;
+    this.scene.add(this.waypointPillar);
+
+    // Pooled smoke puffs
+    const puffGeo = new THREE.SphereGeometry(0.32, 8, 6);
+    for (let i = 0; i < 12; i++) {
+      const puffMat = new THREE.MeshBasicMaterial({
+        color: 0xd8dee4,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+      });
+      const puff = new THREE.Mesh(puffGeo, puffMat);
+      puff.visible = false;
+      this.scene.add(puff);
+      this.smokePuffs.push({ mesh: puff, age: 99 });
+    }
+
+    container.appendChild(bundle.renderer.domElement);
+
+    const canvas = bundle.renderer.domElement;
+    canvas.addEventListener('webglcontextlost', this.handleContextLost);
+    canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
+
+    this.resize();
+    this.scheduleNextFrame();
+  }
+
+  public static create(
+    container: HTMLElement,
+    initialState: EverworldUiState,
+    callbacks: WorldFrameCallbacks
+  ): World3DController | null {
+    const bundle = createSafeWebGLBundle(container);
+    if (!bundle) return null;
+    return new World3DController(container, bundle, initialState, callbacks);
+  }
+
+  private handleContextLost = (e: Event) => {
+    e.preventDefault();
+    this.contextLost = true;
+    this.callbacks.onContextLostChange?.(true);
+  };
+
+  private handleContextRestored = () => {
+    this.contextLost = false;
+    this.callbacks.onContextLostChange?.(false);
+    this.terrainCenterX = Number.NaN;
+  };
+
+  public updateState(state: EverworldUiState): void {
+    this.latestState = state;
+  }
+
+  public orbitCamera(deltaYaw: number, deltaPitch: number, zoomFactor = 1): void {
+    this.cameraYawRad += deltaYaw;
+    this.cameraPitchRad = Math.max(0.18, Math.min(1.15, this.cameraPitchRad + deltaPitch));
+    if (zoomFactor !== 1) {
+      this.cameraDistance = Math.max(6.5, Math.min(30, this.cameraDistance / zoomFactor));
+    }
+  }
+
+  public resetCamera(): void {
+    this.cameraPitchRad = DEFAULT_CAMERA_PITCH;
+    this.cameraDistance = DEFAULT_CAMERA_DIST;
+  }
+
+  public resize(): void {
+    if (this.disposed) return;
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.bundle.renderer.setSize(w, h, false);
+  }
+
+  public pickEntityAtScreenPoint(sx: number, sy: number): WorldSelection | null {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const state = this.latestState;
+
+    let bestSelection: WorldSelection | null = null;
+    let bestDist = 76;
+
+    for (const npc of state.npcs) {
+      const pt = this.projectPoint(npc.x, npc.y + 1.1, npc.z, w, h);
+      if (!pt) continue;
+      const d = Math.hypot(pt[0] - sx, pt[1] - sy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestSelection = { kind: 'npc', npcId: npc.id };
+      }
+    }
+
+    for (const wild of state.wildlife) {
+      const pt = this.projectPoint(wild.x, wild.y + 0.75, wild.z, w, h);
+      if (!pt) continue;
+      const d = Math.hypot(pt[0] - sx, pt[1] - sy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestSelection = { kind: 'wildlife', wildlifeId: wild.id };
+      }
+    }
+
+    for (const bld of state.buildings) {
+      const pt = this.projectPoint(bld.x, bld.y + 1.5, bld.z, w, h);
+      if (!pt) continue;
+      const d = Math.hypot(pt[0] - sx, pt[1] - sy);
+      if (d < bestDist + 24) {
+        bestDist = d;
+        bestSelection = { kind: 'building', buildingId: bld.id };
+      }
+    }
+
+    if (!bestSelection) {
+      for (const node of state.resourceNodes) {
+        if (node.remaining <= 0) continue;
+        const pt = this.projectPoint(node.x, node.y + 1.2, node.z, w, h);
+        if (!pt) continue;
+        const d = Math.hypot(pt[0] - sx, pt[1] - sy);
+        if (d < bestDist) {
+          bestDist = d;
+          bestSelection = { kind: 'node', nodeId: node.id };
+        }
+      }
+    }
+
+    return bestSelection;
+  }
+
+  private projectPoint(
+    wx: number,
+    wy: number,
+    wz: number,
+    viewportW: number,
+    viewportH: number
+  ): [number, number] | null {
+    this._projVec.set(wx, wy, wz).project(this.camera);
+    if (this._projVec.z < -1 || this._projVec.z > 1) return null;
+    const sx = (this._projVec.x * 0.5 + 0.5) * viewportW;
+    const sy = (-this._projVec.y * 0.5 + 0.5) * viewportH;
+    return [sx, sy];
+  }
+
+  private scheduleNextFrame(): void {
+    if (this.disposed) return;
+    if (this.bundle.isSoftwareGl) {
+      this.timeoutId = window.setTimeout(() => {
+        if (!this.disposed) {
+          this.rafId = requestAnimationFrame(this.tick);
+        }
+      }, 16);
+    } else {
+      this.rafId = requestAnimationFrame(this.tick);
+    }
+  }
+
+  private tick = (nowMs: number) => {
+    if (this.disposed) return;
+
+    const rawDt = Math.min(0.08, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
+    this.lastFrameMs = nowMs;
+    this.animTime += rawDt;
+
+    this.fpsAccum += rawDt;
+    this.fpsFrames++;
+    if (this.fpsAccum >= 0.5) {
+      this.currentFps = Math.max(1, Math.round(this.fpsFrames / this.fpsAccum));
+      this.fpsAccum = 0;
+      this.fpsFrames = 0;
+    }
+
+    if (!this.contextLost) {
+      this.renderFrame(rawDt, nowMs);
+    }
+
+    this.scheduleNextFrame();
+  };
+
+  private ensureClouds(targetCount: number): void {
+    if (this.cloudCountBuilt === targetCount) return;
+    this.cloudCountBuilt = targetCount;
+    this.cloudsGroup.clear();
+    const cloudGeo = new THREE.SphereGeometry(1, 10, 8);
+    const cloudMat = new THREE.MeshStandardMaterial({
+      color: 0xf7fafc,
+      roughness: 0.95,
+      transparent: true,
+      opacity: 0.86,
+    });
+    for (let i = 0; i < targetCount; i++) {
+      const puff = new THREE.Group();
+      const s = 3.2 + (i % 3) * 1.4;
+      const m1 = new THREE.Mesh(cloudGeo, cloudMat);
+      m1.scale.set(s * 1.4, s * 0.55, s);
+      const m2 = new THREE.Mesh(cloudGeo, cloudMat);
+      m2.position.set(s * 0.65, s * 0.14, 0.2);
+      m2.scale.set(s * 0.9, s * 0.48, s * 0.8);
+      puff.add(m1, m2);
+      puff.userData.seed = i;
+      this.cloudsGroup.add(puff);
+    }
+  }
+
+  private ensureGrass(count: number): void {
+    if (this.grassCountBuilt === count && this.grassMesh) return;
+    this.grassCountBuilt = count;
+    if (this.grassMesh) {
+      this.scene.remove(this.grassMesh);
+      this.grassMesh.geometry.dispose();
+      (this.grassMesh.material as THREE.Material).dispose();
+      this.grassMesh = null;
+    }
+    this.grassPositions = [];
+    if (count <= 0) return;
+
+    const bladeGeo = new THREE.ConeGeometry(0.16, 0.68, 4);
+    bladeGeo.translate(0, 0.34, 0);
+    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x529942, roughness: 0.9 });
+    const mesh = new THREE.InstancedMesh(bladeGeo, bladeMat, count * 3);
+    mesh.frustumCulled = false;
+    this.grassMesh = mesh;
+    this.scene.add(mesh);
+
+    for (let i = 0; i < count * 3; i++) {
+      const ang = i * 2.39996;
+      const dist = 4 + ((i * 7) % 42);
+      this.grassPositions.push({
+        x: Math.cos(ang) * dist,
+        z: Math.sin(ang) * dist,
+        s: 0.85 + (i % 4) * 0.18,
+        phase: i * 0.7,
+      });
+    }
+  }
+
+  private updateBiomeGlbVegetation(
+    playerX: number,
+    playerZ: number,
+    state: EverworldUiState
+  ): void {
+    const snapX = Math.floor(playerX / 8) * 8;
+    const snapZ = Math.floor(playerZ / 8) * 8;
+
+    const needsRebuild =
+      this.glbVegBuiltRevision !== this.glbRevision ||
+      this.glbVegBuiltPreset !== state.graphicsQuality ||
+      this.glbVegBuiltRoadCount !== state.roads.length ||
+      snapX !== this.glbVegSnapX ||
+      snapZ !== this.glbVegSnapZ;
+
+    if (!needsRebuild) return;
+
+    this.glbVegSnapX = snapX;
+    this.glbVegSnapZ = snapZ;
+    this.glbVegBuiltRevision = this.glbRevision;
+    this.glbVegBuiltPreset = state.graphicsQuality;
+    this.glbVegBuiltRoadCount = state.roads.length;
+
+    // Remove previous InstancedMeshes without disposing cached GLB geometries/materials
+    this.glbVegContainer.clear();
+    this.glbVegInstancedMeshes = [];
+    this.glbVegInstanceCount = 0;
+
+    const quality = GRAPHICS_QUALITY_META[state.graphicsQuality];
+    const clusterCap = Math.max(12, quality.grassClusters);
+
+    const grassProto = glbAssetManager.getNatureVariantPrototypeSync('grass', 0);
+    const flowerProtoA = glbAssetManager.getNatureVariantPrototypeSync('flowers', 0);
+    const flowerProtoB = glbAssetManager.getNatureVariantPrototypeSync('flowers', 2);
+    const bushProto = glbAssetManager.getNatureVariantPrototypeSync('bushes', 0);
+    const rockProto = glbAssetManager.getNatureVariantPrototypeSync('rocks', 1);
+
+    // Pre-collect decorative placements grouped by spatial quadrant + NatureVariantPrototype
+    const batches = new Map<string, { proto: NatureVariantPrototype; matrices: THREE.Matrix4[] }>();
+    const pushTransform = (
+      proto: NatureVariantPrototype | null,
+      x: number,
+      y: number,
+      z: number,
+      yaw: number,
+      scale: number
+    ) => {
+      if (!proto) return;
+      const quad = (x >= snapX ? 1 : 0) + (z >= snapZ ? 2 : 0);
+      const batchKey = `${quad}::${proto.assetId}::${proto.variantName}`;
+      let entry = batches.get(batchKey);
+      if (!entry) {
+        entry = { proto, matrices: [] };
+        batches.set(batchKey, entry);
+      }
+      this._dummyObj.position.set(x, y, z);
+      this._dummyObj.rotation.set(0, yaw, 0);
+      this._dummyObj.scale.setScalar(scale);
+      this._dummyObj.updateMatrix();
+      entry.matrices.push(this._dummyObj.matrix.clone());
+    };
+
+    const totalSlots = clusterCap * 5;
+    for (let i = 0; i < totalSlots; i++) {
+      const ang = i * 2.39996;
+      const dist = 5 + ((i * 11) % Math.min(48, quality.buildingRange - 6));
+      const gx = snapX + Math.cos(ang) * dist;
+      const gz = snapZ + Math.sin(ang) * dist;
+      const gy = TerrainEngine.getHeight(gx, gz);
+      if (gy < TerrainEngine.WATER_LEVEL + 0.5) continue;
+
+      if (
+        TerrainEngine.isOnRoad(gx, gz, state.roads, 0.9) ||
+        TerrainEngine.getRoadProximity(gx, gz, state.roads) < 1.35
+      ) {
+        continue;
+      }
+      if (
+        state.buildings.some(
+          (b) =>
+            Math.abs(gx - b.x) < getBuildingWidth(b) * 0.65 + 1.4 &&
+            Math.abs(gz - b.z) < getBuildingDepth(b) * 0.65 + 1.4
+        )
+      ) {
+        continue;
+      }
+
+      const biome = TerrainEngine.getBiome(gx, gz);
+      const yaw = ((i * 73) % 360) * (Math.PI / 180);
+
+      if (i % 9 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND)) {
+        pushTransform(rockProto, gx, gy - 0.04, gz, yaw, 0.7 + (i % 3) * 0.25);
+      } else if (i % 7 === 0 && biome !== TerrainBiome.MOUNTAIN) {
+        pushTransform(bushProto, gx, gy - 0.02, gz, yaw, 0.72 + (i % 3) * 0.16);
+      } else if (i % 5 === 0 && (biome === TerrainBiome.VALLEY || biome === TerrainBiome.FOREST)) {
+        pushTransform(i % 2 === 0 ? flowerProtoA : flowerProtoB, gx, gy, gz, yaw, 0.85 + (i % 3) * 0.15);
+      } else if (biome !== TerrainBiome.MOUNTAIN) {
+        pushTransform(grassProto, gx, gy - 0.02, gz, yaw, 0.85 + (i % 4) * 0.2);
+      }
+    }
+
+    // Add outer decorative biome trees beyond core village square
+    const treeSlots = Math.min(36, Math.floor(quality.grassClusters * 0.85));
+    for (let t = 0; t < treeSlots; t++) {
+      const ang = t * 2.39996 + 0.45;
+      const dist = 24 + ((t * 17) % Math.max(12, quality.buildingRange - 26));
+      const tx = snapX + Math.cos(ang) * dist;
+      const tz = snapZ + Math.sin(ang) * dist;
+      const ty = TerrainEngine.getHeight(tx, tz);
+      if (ty < TerrainEngine.WATER_LEVEL + 0.75) continue;
+      if (
+        TerrainEngine.isOnRoad(tx, tz, state.roads, 2.1) ||
+        TerrainEngine.getRoadProximity(tx, tz, state.roads) < 2.4
+      ) {
+        continue;
+      }
+      if (state.buildings.some((b) => Math.hypot(tx - b.x, tz - b.z) < 7.5)) continue;
+      if (state.regions.some((r) => Math.hypot(tx - r.centerX, tz - r.centerZ) < 12)) continue;
+
+      const biome = TerrainEngine.getBiome(tx, tz);
+      const pick = selectTreeAssetForBiome(biome, Math.round(tx * 13 + tz * 7 + t));
+      const treeProto = glbAssetManager.getNatureVariantPrototypeSync(
+        pick.assetId as NatureAssetId,
+        pick.variantIndex
+      );
+      pushTransform(treeProto, tx, ty - 0.06, tz, ((t * 97) % 360) * (Math.PI / 180), 0.85 + (t % 4) * 0.14);
+    }
+
+    for (const { proto, matrices } of batches.values()) {
+      if (matrices.length === 0) continue;
+      for (const part of proto.parts) {
+        const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
+        inst.userData.sharedGlbResource = true;
+        inst.frustumCulled = true;
+        for (let i = 0; i < matrices.length; i++) {
+          inst.setMatrixAt(i, matrices[i]);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.computeBoundingSphere();
+        this.glbVegContainer.add(inst);
+        this.glbVegInstancedMeshes.push(inst);
+      }
+      this.glbVegInstanceCount += matrices.length;
+    }
+  }
+
+  private isSphereInFrustum(x: number, y: number, z: number, radius: number): boolean {
+    this._cullSphere.center.set(x, y, z);
+    this._cullSphere.radius = radius;
+    return this._frustum.intersectsSphere(this._cullSphere);
+  }
+
+  private ensureRain(count: number): void {
+    if (this.rainCountBuilt === count && this.rainMesh) return;
+    this.rainCountBuilt = count;
+    if (this.rainMesh) {
+      this.scene.remove(this.rainMesh);
+      this.rainMesh.geometry.dispose();
+      (this.rainMesh.material as THREE.Material).dispose();
+      this.rainMesh = null;
+    }
+    if (count <= 0) return;
+
+    const dropGeo = new THREE.BoxGeometry(0.045, 0.85, 0.045);
+    const dropMat = new THREE.MeshBasicMaterial({
+      color: 0xc2e2fa,
+      transparent: true,
+      opacity: 0.55,
+      depthWrite: false,
+    });
+    const mesh = new THREE.InstancedMesh(dropGeo, dropMat, count);
+    mesh.frustumCulled = false;
+    this.rainMesh = mesh;
+    this.scene.add(mesh);
+  }
+
+  private renderFrame(dt: number, nowMs: number): void {
+    const state = this.latestState;
+    const quality = GRAPHICS_QUALITY_META[state.graphicsQuality];
+    const p = state.player;
+    const inGame = state.flowStage === GameFlowStage.IN_GAME;
+
+    // 1. Terrain mesh rebuild when moved >10m, roads added, or quality preset changed
+    const needsTerrain =
+      !this.terrainMesh ||
+      this.terrainPreset !== state.graphicsQuality ||
+      this.terrainRoadCount !== state.roads.length ||
+      Math.hypot(p.x - this.terrainCenterX, p.z - this.terrainCenterZ) > 10;
+
+    if (needsTerrain) {
+      this.terrainCenterX = p.x;
+      this.terrainCenterZ = p.z;
+      this.terrainPreset = state.graphicsQuality;
+      this.terrainRoadCount = state.roads.length;
+      const geo = buildTerrainGeometry(
+        p.x,
+        p.z,
+        state.roads,
+        quality.terrainRadius,
+        quality.terrainStep
+      );
+      if (this.terrainMesh) {
+        this.terrainMesh.geometry.dispose();
+        this.terrainMesh.geometry = geo;
+      } else {
+        this.terrainMesh = new THREE.Mesh(geo, this.terrainMat);
+        this.scene.add(this.terrainMesh);
+      }
+    }
+
+    // 2. Sky, Fog, Sun & Dynamic Lantern Lighting
+    const daylight = computeDaylightFactor(state.time);
+    const h = state.time.minuteOfDay / 60;
+    const sunAngle = ((h - 6) / 12) * Math.PI;
+    const sunX = Math.cos(sunAngle);
+    const sunY = Math.max(0.18, Math.sin(sunAngle));
+    const sunZ = 0.35;
+
+    const [skyR, skyG, skyB] = computeSkyColor(h, state.weather, state.lightningFlashAlpha);
+    this.skyColor.setRGB(skyR, skyG, skyB);
+    this.fog.color.copy(this.skyColor);
+    this.fog.density =
+      state.weather === WeatherType.KABUT
+        ? 0.021
+        : state.weather === WeatherType.BADAI_PETIR
+          ? 0.015
+          : state.weather === WeatherType.HUJAN
+            ? 0.012
+            : 0.0072;
+
+    const lightStrength = 0.35 + daylight * 1.15;
+    const warmSunset = (h >= 16.5 && h <= 19.5) || (h >= 5.5 && h <= 7.5) ? 0.25 : 0;
+    this.sunLight.position.set(p.x + sunX * 45, sunY * 50, p.z + sunZ * 45);
+    this.sunLight.color.setRGB(
+      Math.min(1.15, 0.9 + warmSunset),
+      0.92,
+      daylight < 0.35 ? 1.15 : 0.85
+    );
+    this.sunLight.intensity = lightStrength;
+    this.hemiLight.intensity = 0.45 + daylight * 0.55;
+
+    const isNight = isWorldNight(state.time);
+    const crystalLanterns = state.unlockedTechIds.includes('tech_crystal_lanterns');
+
+    if (quality.enableDynamicLights && (isNight || crystalLanterns)) {
+      let bestSource: Building | null = null;
+      let bestD = 28;
+      for (const b of state.buildings) {
+        if (
+          b.type === BuildingType.LANTERN_POST ||
+          b.type === BuildingType.CAMPFIRE ||
+          b.type === BuildingType.FORGE ||
+          b.type === BuildingType.AETHER_SPIRE
+        ) {
+          const d = Math.hypot(b.x - p.x, b.z - p.z);
+          if (d < bestD) {
+            bestD = d;
+            bestSource = b;
+          }
+        }
+      }
+      if (bestSource) {
+        this.lanternLight.position.set(bestSource.x, bestSource.y + 2.2, bestSource.z);
+        if (
+          crystalLanterns &&
+          (bestSource.type === BuildingType.LANTERN_POST ||
+            bestSource.type === BuildingType.AETHER_SPIRE)
+        ) {
+          this.lanternLight.color.setRGB(0.35, 0.82, 1.0);
+        } else {
+          this.lanternLight.color.setRGB(1.0, 0.68, 0.28);
+        }
+        this.lanternLight.intensity = 3.2;
+      } else {
+        this.lanternLight.intensity = 0;
+      }
+    } else {
+      this.lanternLight.intensity = 0;
+    }
+
+    // 3. Frame-rate-independent dt-based Camera Smooth Chase & Orbit
+    const desiredTargetX = inGame ? p.x : TerrainEngine.VILLAGE_CENTER_X;
+    const desiredTargetZ = inGame ? p.z : TerrainEngine.VILLAGE_CENTER_Z;
+    const desiredTargetY =
+      (inGame ? p.y : TerrainEngine.getHeight(desiredTargetX, desiredTargetZ)) + 1.38;
+
+    const targetAlpha = 1 - Math.exp(-14 * dt);
+    if (Number.isNaN(this.smoothTargetX)) {
+      this.smoothTargetX = desiredTargetX;
+      this.smoothTargetY = desiredTargetY;
+      this.smoothTargetZ = desiredTargetZ;
+    } else {
+      this.smoothTargetX = lerp(this.smoothTargetX, desiredTargetX, targetAlpha);
+      this.smoothTargetY = lerp(this.smoothTargetY, desiredTargetY, targetAlpha);
+      this.smoothTargetZ = lerp(this.smoothTargetZ, desiredTargetZ, targetAlpha);
+    }
+
+    const effectiveYaw = inGame ? this.cameraYawRad : this.cameraYawRad + this.animTime * 0.13;
+    const effectiveDist = inGame ? this.cameraDistance : 21.5;
+    const shoulder = inGame ? 0.52 : 0;
+
+    const horizDist = Math.cos(this.cameraPitchRad) * effectiveDist;
+    const rightX = Math.cos(effectiveYaw) * shoulder;
+    const rightZ = -Math.sin(effectiveYaw) * shoulder;
+    const rawCamX = this.smoothTargetX - Math.sin(effectiveYaw) * horizDist + rightX;
+    const rawCamY = this.smoothTargetY + Math.sin(this.cameraPitchRad) * effectiveDist;
+    const rawCamZ = this.smoothTargetZ - Math.cos(effectiveYaw) * horizDist + rightZ;
+
+    const [safeX, safeY, safeZ] = resolveCameraCollision(
+      this.smoothTargetX,
+      this.smoothTargetY,
+      this.smoothTargetZ,
+      rawCamX,
+      rawCamY,
+      rawCamZ,
+      state.buildings
+    );
+
+    const camAlpha = 1 - Math.exp(-16 * dt);
+    if (Number.isNaN(this.smoothCamX)) {
+      this.smoothCamX = safeX;
+      this.smoothCamY = safeY;
+      this.smoothCamZ = safeZ;
+    } else {
+      this.smoothCamX = lerp(this.smoothCamX, safeX, camAlpha);
+      this.smoothCamY = lerp(this.smoothCamY, safeY, camAlpha);
+      this.smoothCamZ = lerp(this.smoothCamZ, safeZ, camAlpha);
+    }
+
+    this.camera.position.set(this.smoothCamX, this.smoothCamY, this.smoothCamZ);
+    this.camera.lookAt(this.smoothTargetX, this.smoothTargetY, this.smoothTargetZ);
+    this.camera.updateMatrixWorld();
+    this._projScreenMatrix.multiplyMatrices(
+      this.camera.projectionMatrix,
+      this.camera.matrixWorldInverse
+    );
+    this._frustum.setFromProjectionMatrix(this._projScreenMatrix);
+
+    // 4. Sun/Moon Orb & Drifting Clouds
+    this.sunMoonOrb.position.set(p.x + sunX * 82, Math.max(12, Math.abs(sunY) * 76), p.z - 55);
+    (this.sunMoonOrb.material as THREE.MeshBasicMaterial).color.setHex(
+      daylight < 0.35 ? 0xd9e8ff : 0xfff5bd
+    );
+
+    this.ensureClouds(quality.cloudCount);
+    this.cloudsGroup.children.forEach((c) => {
+      const i = (c.userData.seed as number) ?? 0;
+      const cx = (((i * 29 + this.animTime * (0.9 + state.windStrength * 1.4)) % 140) + 140) % 140 - 70;
+      const cz = -45 + (i % 4) * 24;
+      c.position.set(p.x + cx, 26 + (i % 3) * 3.5, p.z + cz);
+    });
+
+    // 5. Water & Landmarks animation
+    this.waterMesh.position.set(
+      p.x,
+      TerrainEngine.WATER_LEVEL + Math.sin(this.animTime * 2.1) * 0.03,
+      p.z
+    );
+    const ribbon = this.landmarksGroup.getObjectByName('waterfall_ribbon') as THREE.Mesh | undefined;
+    if (ribbon) {
+      const m = ribbon.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = 0.55 + Math.sin(this.animTime * 6) * 0.22;
+    }
+    const foam = this.landmarksGroup.getObjectByName('waterfall_foam');
+    if (foam) {
+      const pulse = 1 + Math.sin(this.animTime * 5) * 0.14;
+      foam.scale.set(4.6 * pulse, 0.1, 4.2 * pulse);
+    }
+
+    // 6. Village Plaza
+    if (state.evolutionEra !== WorldEvolutionEra.SMALL_VILLAGE) {
+      const plazaR = state.evolutionEra === WorldEvolutionEra.THRIVING_CITY ? 13.5 : 9.0;
+      const wellY = TerrainEngine.getHeight(
+        TerrainEngine.VILLAGE_CENTER_X,
+        TerrainEngine.VILLAGE_CENTER_Z
+      );
+      this.plazaDisk.visible = true;
+      this.plazaDisk.position.set(
+        TerrainEngine.VILLAGE_CENTER_X,
+        wellY + 0.04,
+        TerrainEngine.VILLAGE_CENTER_Z
+      );
+      this.plazaDisk.scale.set(plazaR, 1, plazaR);
+    } else {
+      this.plazaDisk.visible = false;
+    }
+
+    // 7. Roads & Bridges (Terrain-conforming Catmull-Rom spline meshes, distance culled <= 80m)
+    const maxDrawRange = Math.min(MAX_CULL_DISTANCE, quality.buildingRange);
+    const activeRoadIds = new Set<string>();
+    for (const road of state.roads) {
+      const mx = (road.x1 + road.x2) * 0.5;
+      const mz = (road.z1 + road.z2) * 0.5;
+      if (Math.hypot(mx - p.x, mz - p.z) > maxDrawRange + 14) continue;
+      activeRoadIds.add(road.id);
+      const key = `${road.id}|${road.x1.toFixed(1)},${road.z1.toFixed(1)},${road.x2.toFixed(1)},${road.z2.toFixed(1)}|${road.width.toFixed(1)}|${road.isBridge ? 1 : 0}|${state.roads.length}|${isNight ? 1 : 0}|${crystalLanterns ? 1 : 0}|${state.worldConfig.environmentPreset}`;
+      const existing = this.roadCache.get(road.id);
+      if (!existing || existing.key !== key) {
+        if (existing) {
+          existing.group.traverse((child) => {
+            if (child.userData.ownedDisposable && (child as THREE.Mesh).isMesh) {
+              const m = child as THREE.Mesh;
+              m.geometry?.dispose();
+              if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+              else m.material?.dispose();
+            }
+          });
+          this.roadsContainer.remove(existing.group);
+        }
+        const grp = buildRoadOrBridgeGroup(road, isNight, crystalLanterns, state.roads);
+        this.roadsContainer.add(grp);
+        this.roadCache.set(road.id, { key, group: grp });
+      }
+    }
+    for (const [id, entry] of this.roadCache) {
+      if (!activeRoadIds.has(id)) {
+        entry.group.traverse((child) => {
+          if (child.userData.ownedDisposable && (child as THREE.Mesh).isMesh) {
+            const m = child as THREE.Mesh;
+            m.geometry?.dispose();
+            if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+            else m.material?.dispose();
+          }
+        });
+        this.roadsContainer.remove(entry.group);
+        this.roadCache.delete(id);
+      }
+    }
+
+    // 8. Buildings + Frustum Culling + Animated Smoke/Flame/Banners + GLB Weapon Racks
+    const weaponGlbsReady =
+      glbAssetManager.hasPropBundle('axe_battle') && glbAssetManager.hasPropBundle('hammer_war')
+        ? 1
+        : 0;
+    const activeBldIds = new Set<string>();
+    let visibleBldCount = 0;
+    const smokePositions: Array<[number, number, number]> = [];
+    for (const bld of state.buildings) {
+      if (Math.hypot(bld.x - p.x, bld.z - p.z) > maxDrawRange) continue;
+      activeBldIds.add(bld.id);
+      const key = `${bld.id}|${bld.level}|${bld.needsRepair ? 1 : 0}|${bld.isRepaired ? 1 : 0}|${isNight ? 1 : 0}|${crystalLanterns ? 1 : 0}|${quality.enableShadowDisks ? 1 : 0}|${bld.rotationDeg}|${weaponGlbsReady}`;
+      let entry = this.buildingCache.get(bld.id);
+      if (!entry || entry.key !== key) {
+        if (entry) this.buildingsContainer.remove(entry.group);
+        const grp = buildBuildingGroup(bld, isNight, crystalLanterns, quality.enableShadowDisks);
+        this.buildingsContainer.add(grp);
+        entry = { key, group: grp };
+        this.buildingCache.set(bld.id, entry);
+      }
+      const inFrustum = this.isSphereInFrustum(bld.x, bld.y + 2.4, bld.z, 7.2);
+      entry.group.visible = inFrustum;
+      if (!inFrustum) continue;
+      visibleBldCount++;
+
+      // Subtle animated parts only when visible inside frustum
+      const flame = entry.group.getObjectByName('campfire_flame');
+      if (flame) {
+        const flick = 0.9 + Math.sin(this.animTime * 11 + bld.x) * 0.2;
+        flame.scale.set(0.65 * flick, 1.15 * (1.1 + Math.cos(this.animTime * 13) * 0.2), 0.65 * flick);
+      }
+      const boat = entry.group.getObjectByName('dock_boat');
+      if (boat) {
+        boat.rotation.z = Math.sin(this.animTime * 2) * 0.06;
+      }
+      const orbit = entry.group.getObjectByName('aether_orbit');
+      if (orbit) {
+        orbit.rotation.y = this.animTime * 0.9;
+      }
+      const banner = entry.group.getObjectByName('wind_banner');
+      if (banner) {
+        banner.rotation.y = Math.sin(this.animTime * 4 + bld.z) * (0.14 + state.windStrength * 0.25);
+      }
+      const emitter = entry.group.getObjectByName('smoke_emitter');
+      if (emitter && smokePositions.length < 4) {
+        emitter.getWorldPosition(this._smokeVec);
+        smokePositions.push([this._smokeVec.x, this._smokeVec.y, this._smokeVec.z]);
+      }
+    }
+    for (const [id, entry] of this.buildingCache) {
+      if (!activeBldIds.has(id)) {
+        this.buildingsContainer.remove(entry.group);
+        this.buildingCache.delete(id);
+      }
+    }
+
+    // Smoke puffs update
+    this.smokeTimer += dt;
+    if (this.smokeTimer > 0.45 && smokePositions.length > 0) {
+      this.smokeTimer = 0;
+      const free = this.smokePuffs.find((sp) => sp.age >= 2.2);
+      if (free) {
+        const [sx, sy, sz] = smokePositions[Math.floor(this.animTime * 3) % smokePositions.length];
+        free.mesh.position.set(sx, sy, sz);
+        free.age = 0;
+        free.mesh.visible = true;
+      }
+    }
+    for (const sp of this.smokePuffs) {
+      if (sp.age < 2.2) {
+        sp.age += dt;
+        const t = sp.age / 2.2;
+        sp.mesh.position.y += dt * 1.15;
+        sp.mesh.position.x += dt * state.windStrength * 0.8;
+        const sc = 0.6 + t * 1.6;
+        sp.mesh.scale.setScalar(sc);
+        (sp.mesh.material as THREE.MeshBasicMaterial).opacity = (1 - t) * 0.42;
+      } else {
+        sp.mesh.visible = false;
+      }
+    }
+
+    // 9. Active AI Construction Scaffolding
+    updateConstructionGroup(this.constructionGroup, state.architect.activeProject);
+
+    // 10. Resource Nodes (Distance <= 80m & Frustum Culled, GLB auto-upgrade)
+    const activeNodeIds = new Set<string>();
+    for (const node of state.resourceNodes) {
+      if (node.remaining <= 0) continue;
+      if (Math.hypot(node.x - p.x, node.z - p.z) > maxDrawRange) continue;
+      activeNodeIds.add(node.id);
+      const glbReady = canBuildNodeWithGlb(node) ? 1 : 0;
+      const key = `${node.id}|${quality.enableShadowDisks ? 1 : 0}|${glbReady}`;
+      let entry = this.nodeCache.get(node.id);
+      if (!entry || entry.key !== key) {
+        if (entry) this.nodesContainer.remove(entry.group);
+        const grp = buildResourceNodeGroup(node, quality.enableShadowDisks);
+        this.nodesContainer.add(grp);
+        entry = { key, group: grp };
+        this.nodeCache.set(node.id, entry);
+      }
+      const inFrustum = this.isSphereInFrustum(node.x, node.y + 2.4, node.z, 4.6);
+      entry.group.visible = inFrustum;
+      if (!inFrustum) continue;
+
+      const sway = entry.group.getObjectByName('sway_pivot');
+      if (sway) {
+        const windAmp = (0.02 + state.windStrength * 0.045) * Math.sin(this.animTime * 2.1 + node.x * 0.4);
+        sway.rotation.z = windAmp;
+      }
+      const crystal = entry.group.getObjectByName('mana_crystal');
+      if (crystal) {
+        crystal.rotation.y = this.animTime * 1.1;
+        crystal.position.y = 1.05 * node.scale + Math.sin(this.animTime * 2.5 + node.x) * 0.1;
+      }
+    }
+    for (const [id, entry] of this.nodeCache) {
+      if (!activeNodeIds.has(id)) {
+        this.nodesContainer.remove(entry.group);
+        this.nodeCache.delete(id);
+      }
+    }
+
+    // 11. Biome-Aware Instanced GLB Vegetation (+ lightweight grass fallback while GLBs stream)
+    this.updateBiomeGlbVegetation(p.x, p.z, state);
+    const hasGlbGrass = glbAssetManager.getNatureVariantPrototypeSync('grass', 0) !== null;
+    this.ensureGrass(hasGlbGrass ? 0 : quality.grassClusters);
+    if (this.grassMesh) {
+      const snapX = Math.floor(p.x / 6) * 6;
+      const snapZ = Math.floor(p.z / 6) * 6;
+      let idx = 0;
+      for (const gp of this.grassPositions) {
+        const gx = snapX + gp.x;
+        const gz = snapZ + gp.z;
+        const gy = TerrainEngine.getHeight(gx, gz);
+        if (
+          gy < TerrainEngine.WATER_LEVEL + 0.65 ||
+          gy > 4.2 ||
+          TerrainEngine.isOnRoad(gx, gz, state.roads, 0.8) ||
+          TerrainEngine.getRoadProximity(gx, gz, state.roads) < 1.35
+        ) {
+          this._dummyObj.scale.set(0, 0, 0);
+        } else {
+          this._dummyObj.position.set(gx, gy, gz);
+          this._dummyObj.rotation.set(
+            0,
+            gp.phase,
+            Math.sin(this.animTime * 2.4 + gp.phase) * (0.08 + state.windStrength * 0.16)
+          );
+          this._dummyObj.scale.setScalar(gp.s);
+        }
+        this._dummyObj.updateMatrix();
+        this.grassMesh.setMatrixAt(idx++, this._dummyObj.matrix);
+      }
+      this.grassMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // 12. Rain Streaks
+    const isRaining =
+      state.weather === WeatherType.HUJAN || state.weather === WeatherType.BADAI_PETIR;
+    this.ensureRain(isRaining ? quality.rainDrops : 0);
+    if (this.rainMesh && isRaining) {
+      for (let i = 0; i < quality.rainDrops; i++) {
+        const rx = p.x + Math.sin(i * 19.3) * 18;
+        const rz = p.z + Math.cos(i * 11.7) * 18;
+        const ry =
+          p.y + 12 - ((((this.animTime * 22 + i * 1.37) % 18) + 18) % 18);
+        this._dummyObj.position.set(rx, ry, rz);
+        this._dummyObj.rotation.set(0, 0, -state.windStrength * 0.25);
+        this._dummyObj.scale.set(1, 1, 1);
+        this._dummyObj.updateMatrix();
+        this.rainMesh.setMatrixAt(i, this._dummyObj.matrix);
+      }
+      this.rainMesh.instanceMatrix.needsUpdate = true;
+    }
+
+    // 13. Player Placement Hologram & Waypoint Pillar
+    if (state.placementType) {
+      const meta = BUILDING_TYPE_META[state.placementType];
+      const hx = p.x + Math.cos(p.facingAngle) * 4.0;
+      const hz = p.z + Math.sin(p.facingAngle) * 4.0;
+      const hy = TerrainEngine.getHeight(hx, hz);
+      const valid = TerrainEngine.isValidBuildSite(
+        hx,
+        hz,
+        meta.width,
+        meta.depth,
+        state.buildings,
+        state.resourceNodes
+      );
+      this.placementHolo.visible = true;
+      this.placementHolo.position.set(hx, hy + 1.2, hz);
+      this.placementHolo.rotation.y = (state.placementRotationDeg * Math.PI) / 180;
+      this.placementHolo.scale.set(meta.width, 2.4, meta.depth);
+      const hm = this.placementHolo.material as THREE.MeshStandardMaterial;
+      hm.color.setHex(valid ? 0x40e659 : 0xe64059);
+      hm.emissive.setHex(valid ? 0x1a591a : 0x590d1a);
+    } else {
+      this.placementHolo.visible = false;
+    }
+
+    if (state.mapWaypoint) {
+      const [wx, wz] = state.mapWaypoint;
+      const wy = TerrainEngine.getHeight(wx, wz);
+      const pulse = 1 + Math.sin(this.animTime * 4) * 0.16;
+      this.waypointPillar.visible = true;
+      this.waypointPillar.position.set(wx, wy + 9, wz);
+      this.waypointPillar.scale.set(pulse, 1, pulse);
+    } else {
+      this.waypointPillar.visible = false;
+    }
+
+    // 14. Autonomous NPCs (dt-interpolated position & facing + frustum culling)
+    const maxActorRange = Math.min(MAX_CULL_DISTANCE, quality.npcRange);
+    const actorPosLerp = 1 - Math.exp(-9 * dt);
+    const actorRotLerp = 1 - Math.exp(-11 * dt);
+    const activeNpcIds = new Set<string>();
+    const selectedNpcId =
+      state.selectedTarget?.kind === 'npc' ? state.selectedTarget.npcId : null;
+    for (const npc of state.npcs) {
+      if (Math.hypot(npc.x - p.x, npc.z - p.z) > maxActorRange) continue;
+      activeNpcIds.add(npc.id);
+      let entry = this.npcCache.get(npc.id);
+      if (!entry) {
+        const rig = createHumanoidRig();
+        this.npcsContainer.add(rig.root);
+        entry = {
+          rig,
+          renderX: npc.x,
+          renderY: npc.y,
+          renderZ: npc.z,
+          renderFacingDeg: npc.facingDeg,
+        };
+        this.npcCache.set(npc.id, entry);
+      } else {
+        entry.renderX = lerp(entry.renderX, npc.x, actorPosLerp);
+        entry.renderY = lerp(entry.renderY, npc.y, actorPosLerp);
+        entry.renderZ = lerp(entry.renderZ, npc.z, actorPosLerp);
+        entry.renderFacingDeg = lerpAngleDeg(entry.renderFacingDeg, npc.facingDeg, actorRotLerp);
+      }
+
+      const inFrustum = this.isSphereInFrustum(entry.renderX, entry.renderY + 1.0, entry.renderZ, 2.2);
+      entry.rig.root.visible = inFrustum;
+      if (!inFrustum) continue;
+
+      const moving = Math.hypot(npc.targetX - npc.x, npc.targetZ - npc.z) > 0.25;
+      const anim = npc.currentAction.includes('Tidur')
+        ? PlayerAnimState.IDLE
+        : moving
+          ? PlayerAnimState.WALK
+          : PlayerAnimState.IDLE;
+      const groundY = TerrainEngine.getSurfaceHeight(entry.renderX, entry.renderZ, state.roads);
+      const occMeta = OCCUPATION_INFO[npc.occupation];
+      const npcWeapon: 'axe_battle' | 'hammer_war' | null =
+        npc.occupation === Occupation.GUARD || npc.occupation === Occupation.WOODCUTTER
+          ? 'axe_battle'
+          : npc.occupation === Occupation.BLACKSMITH || npc.occupation === Occupation.MINER
+            ? 'hammer_war'
+            : null;
+      updateHumanoidRig(
+        entry.rig,
+        {
+          skinHex: npc.appearance.skinColorHex,
+          tunicHex: npc.appearance.outfitPrimaryHex ?? occMeta.primaryColorHex,
+          accentHex: npc.appearance.outfitAccentHex ?? occMeta.accentColorHex,
+          hairHex: npc.appearance.hairColorHex,
+          eyeHex: 0x262626,
+          bodyBuild: HeroBodyBuild.BALANCED,
+          gender: HeroGender.NEUTRAL,
+          attireStyle: HeroAttireStyle.TRAVELER,
+          hairStyle: HeroHairStyle.SHORT_CROP,
+          facePreset: HeroFacePreset.RESOLUTE,
+          accessory: npc.appearance.accessory ?? NpcAccessory.NONE,
+          heldTool: null,
+          glbWeaponId: npcWeapon,
+          isHero: false,
+          isNight,
+          showSelectionRing: selectedNpcId === npc.id,
+          enableShadows: quality.enableShadowDisks,
+        },
+        anim,
+        this.animTime + npc.x * 0.13,
+        entry.renderX,
+        entry.renderY,
+        entry.renderZ,
+        groundY,
+        entry.renderFacingDeg
+      );
+    }
+    for (const [id, entry] of this.npcCache) {
+      if (!activeNpcIds.has(id)) {
+        this.npcsContainer.remove(entry.rig.root);
+        this.npcCache.delete(id);
+      }
+    }
+
+    // 15. Animated GLB Wildlife (O(1) cache reuse, dt-lerped position/rotation, LOD & Frustum Culling)
+    const activeWildIds = new Set<string>();
+    let activeSkeletonCount = 0;
+    let activeControllerCount = 0;
+
+    for (const w of state.wildlife) {
+      const dist = Math.hypot(w.x - p.x, w.z - p.z);
+      if (dist > maxActorRange) continue;
+      activeWildIds.add(w.id);
+
+      let entry = this.wildlifeCache.get(w.id);
+      const canUpgradeToGlb =
+        w.kind !== WildlifeKind.SPIRIT_WISP &&
+        glbAssetManager.hasAnimalBundle(w.kind) &&
+        (!entry || !entry.isGlb || entry.kind !== w.kind);
+
+      if (!entry || entry.kind !== w.kind || canUpgradeToGlb) {
+        const glbAnimal =
+          w.kind !== WildlifeKind.SPIRIT_WISP
+            ? glbAssetManager.instantiateAnimalGlbSync(w.kind)
+            : null;
+
+        if (entry) {
+          entry.animController?.dispose();
+          this.wildlifeContainer.remove(entry.group);
+        }
+
+        const initialYaw = (w.facingDeg * Math.PI) / 180;
+        if (glbAnimal) {
+          glbAnimal.root.traverse((child) => {
+            child.userData.sharedGlbResource = true;
+          });
+          const animController = new AnimalAnimationController(
+            glbAnimal.modelRoot,
+            glbAnimal.clips,
+            w.kind,
+            glbAnimal.entryId
+          );
+          this.wildlifeContainer.add(glbAnimal.root);
+          entry = {
+            kind: w.kind,
+            group: glbAnimal.root,
+            isGlb: true,
+            animController,
+            lodAccum: 0,
+            renderX: w.x,
+            renderY: w.y,
+            renderZ: w.z,
+            renderYawRad: initialYaw,
+          };
+        } else {
+          const grp = buildWildlifeGroup(w);
+          this.wildlifeContainer.add(grp);
+          entry = {
+            kind: w.kind,
+            group: grp,
+            isGlb: false,
+            animController: null,
+            lodAccum: 0,
+            renderX: w.x,
+            renderY: w.y,
+            renderZ: w.z,
+            renderYawRad: initialYaw,
+          };
+        }
+        this.wildlifeCache.set(w.id, entry);
+      } else {
+        entry.renderX = lerp(entry.renderX, w.x, actorPosLerp);
+        entry.renderY = lerp(entry.renderY, w.y, actorPosLerp);
+        entry.renderZ = lerp(entry.renderZ, w.z, actorPosLerp);
+        entry.renderYawRad = lerpAngleRad(
+          entry.renderYawRad,
+          (w.facingDeg * Math.PI) / 180,
+          actorRotLerp
+        );
+      }
+
+      if (entry.isGlb) activeSkeletonCount++;
+      const inFrustum = this.isSphereInFrustum(entry.renderX, entry.renderY + 1.0, entry.renderZ, 2.5);
+      entry.group.visible = inFrustum;
+      if (!inFrustum) continue;
+
+      if (entry.animController) {
+        activeControllerCount++;
+        entry.animController.setState(w.animState);
+        if (dist < 34) {
+          entry.animController.update(dt);
+          entry.lodAccum = 0;
+        } else {
+          entry.lodAccum += dt;
+          if (entry.lodAccum >= 0.1) {
+            entry.animController.update(entry.lodAccum);
+            entry.lodAccum = 0;
+          }
+        }
+      }
+
+      const bob =
+        w.kind === WildlifeKind.SPIRIT_WISP
+          ? Math.sin(this.animTime * 3.5 + w.x) * 0.25
+          : 0;
+      entry.group.position.set(entry.renderX, entry.renderY + bob, entry.renderZ);
+      entry.group.rotation.y = entry.renderYawRad;
+    }
+
+    for (const [id, entry] of this.wildlifeCache) {
+      if (!activeWildIds.has(id)) {
+        entry.animController?.dispose();
+        this.wildlifeContainer.remove(entry.group);
+        this.wildlifeCache.delete(id);
+      }
+    }
+
+    // 15b. Animated Wooden Training Mannequins (desk-break-50-animations.glb) at Settlement Training Yards
+    if (!this.mannequinsBuilt && glbAssetManager.hasPropBundle('training_mannequin')) {
+      this.mannequinsBuilt = true;
+      const placements: Array<{
+        id: string;
+        x: number;
+        z: number;
+        yawRad: number;
+        preferredClips: string[];
+      }> = [
+        {
+          id: 'trainer_everdale_market',
+          x: 22.8,
+          z: -9.8,
+          yawRad: -0.65,
+          preferredClips: ['boxer-shuffle', 'alternating-reach-forward', 'arms-back-chest-stretch', 'arm-pendulum'],
+        },
+        {
+          id: 'trainer_everdale_plaza',
+          x: 13.8,
+          z: 3.4,
+          yawRad: 0.9,
+          preferredClips: ['balance-slow-march', 'calf-raise-arm-swing', 'arm-circles-small', 'biceps-curl'],
+        },
+        {
+          id: 'trainer_oakhaven_pier',
+          x: -40.8,
+          z: 12.8,
+          yawRad: 1.2,
+          preferredClips: ['arms-back-chest-stretch', 'ankle-pumps-standing', 'arm-pendulum'],
+        },
+        {
+          id: 'trainer_ironcrest_forge',
+          x: 55.2,
+          z: -16.8,
+          yawRad: -1.1,
+          preferredClips: ['biceps-curl', 'balance-weight-shift-side', 'calf-raise'],
+        },
+      ];
+      for (const spot of placements) {
+        if (TerrainEngine.isOnRoad(spot.x, spot.z, state.roads, 0.5)) continue;
+        const inst = glbAssetManager.instantiateMannequinGlbSync(1.72);
+        if (!inst) continue;
+        const yGround = TerrainEngine.getSurfaceHeight(spot.x, spot.z, state.roads);
+        inst.root.position.set(spot.x, yGround, spot.z);
+        inst.root.rotation.y = spot.yawRad;
+        this.mannequinContainer.add(inst.root);
+
+        const mixer = new THREE.AnimationMixer(inst.modelRoot);
+        const startName = spot.preferredClips[0];
+        const firstClip =
+          inst.clips.find((c) => c.name === startName) ?? inst.clips[0] ?? null;
+        let activeAction: THREE.AnimationAction | null = null;
+        if (firstClip) {
+          activeAction = mixer.clipAction(firstClip);
+          activeAction.play();
+        }
+        this.mannequinInstances.push({
+          id: spot.id,
+          x: spot.x,
+          z: spot.z,
+          yawRad: spot.yawRad,
+          root: inst.root,
+          mixer,
+          clips: inst.clips,
+          activeAction,
+          clipIdx: 0,
+          switchTimer: 3.5 + this.mannequinInstances.length * 1.4,
+          lodAccum: 0,
+        });
+      }
+      if (this.mannequinInstances.length > 0) {
+        glbAssetManager.setStage('training_mannequin', 'ANIMATED');
+      }
+    }
+
+    for (const mq of this.mannequinInstances) {
+      const dist = Math.hypot(mq.x - p.x, mq.z - p.z);
+      if (dist > 56) {
+        mq.root.visible = false;
+        continue;
+      }
+      const inFrustum = this.isSphereInFrustum(mq.x, mq.root.position.y + 0.9, mq.z, 1.8);
+      mq.root.visible = inFrustum;
+      if (!inFrustum) continue;
+
+      activeSkeletonCount++;
+      activeControllerCount++;
+
+      // Cycle cleanly through the 50 skeletal animation clips every ~6 seconds
+      if (mq.clips.length > 1) {
+        mq.switchTimer += dt;
+        if (mq.switchTimer >= 6.0) {
+          mq.switchTimer = 0;
+          mq.clipIdx = (mq.clipIdx + 1) % mq.clips.length;
+          const nextClip = mq.clips[mq.clipIdx];
+          const nextAction = mq.mixer.clipAction(nextClip);
+          nextAction.reset().fadeIn(0.45).play();
+          if (mq.activeAction && mq.activeAction !== nextAction) {
+            mq.activeAction.crossFadeTo(nextAction, 0.45, true);
+          }
+          mq.activeAction = nextAction;
+        }
+      }
+
+      if (dist < 30) {
+        mq.mixer.update(dt);
+        mq.lodAccum = 0;
+      } else {
+        mq.lodAccum += dt;
+        if (mq.lodAccum >= 0.1) {
+          mq.mixer.update(mq.lodAccum);
+          mq.lodAccum = 0;
+        }
+      }
+    }
+
+    // 16. Hero Rig (dt-interpolated rotation & smooth sub-frame follow)
+    this.heroRig.root.visible = inGame;
+    if (inGame) {
+      const targetFacingDeg = 90 - (p.facingAngle * 180) / Math.PI;
+      if (Number.isNaN(this.heroRenderX)) {
+        this.heroRenderX = p.x;
+        this.heroRenderY = p.y;
+        this.heroRenderZ = p.z;
+        this.heroRenderFacingDeg = targetFacingDeg;
+      } else {
+        const heroPosLerp = 1 - Math.exp(-26 * dt);
+        const heroRotLerp = 1 - Math.exp(-18 * dt);
+        this.heroRenderX = lerp(this.heroRenderX, p.x, heroPosLerp);
+        this.heroRenderY = lerp(this.heroRenderY, p.y, heroPosLerp);
+        this.heroRenderZ = lerp(this.heroRenderZ, p.z, heroPosLerp);
+        this.heroRenderFacingDeg = lerpAngleDeg(
+          this.heroRenderFacingDeg,
+          targetFacingDeg,
+          heroRotLerp
+        );
+      }
+
+      const groundY = TerrainEngine.getSurfaceHeight(
+        this.heroRenderX,
+        this.heroRenderZ,
+        state.roads
+      );
+      updateHumanoidRig(
+        this.heroRig,
+        {
+          skinHex: p.profile.skinToneHex,
+          tunicHex: p.profile.cloakColorHex,
+          accentHex: 0xd9ad5b,
+          hairHex: p.profile.hairColorHex,
+          eyeHex: p.profile.eyeColorHex,
+          bodyBuild: p.profile.bodyBuild,
+          gender: p.profile.gender,
+          attireStyle: p.profile.attireStyle,
+          hairStyle: p.profile.hairStyle,
+          facePreset: p.profile.facePreset,
+          accessory: NpcAccessory.NONE,
+          heldTool: p.equippedTool,
+          isHero: true,
+          isNight,
+          showSelectionRing: true,
+          enableShadows: quality.enableShadowDisks,
+        },
+        p.animState,
+        this.animTime,
+        this.heroRenderX,
+        this.heroRenderY,
+        this.heroRenderZ,
+        groundY,
+        this.heroRenderFacingDeg
+      );
+    }
+
+    // Render scene
+    this.bundle.renderer.render(this.scene, this.camera);
+
+    // 17. Projected 3D Markers (throttled ~30Hz)
+    if (nowMs - this.lastMarkerEmitMs >= 32) {
+      this.lastMarkerEmitMs = nowMs;
+      const vw = Math.max(1, this.container.clientWidth);
+      const vh = Math.max(1, this.container.clientHeight);
+      const markers: ProjectedMarker[] = [];
+
+      for (const reg of state.regions) {
+        if (Math.hypot(reg.centerX - p.x, reg.centerZ - p.z) < 62) {
+          const ry = TerrainEngine.getHeight(reg.centerX, reg.centerZ) + 6.5;
+          const pop = state.npcs.filter((n) => n.homeRegionId === reg.id).length;
+          const pt = this.projectPoint(reg.centerX, ry, reg.centerZ, vw, vh);
+          if (pt) {
+            markers.push({
+              id: reg.id,
+              label: `${reg.name.toUpperCase()} • ${pop} Warga`,
+              sx: pt[0],
+              sy: pt[1],
+              kind: 'VILLAGE',
+            });
+          }
+        }
+      }
+
+      for (const npc of state.npcs) {
+        if (Math.hypot(npc.x - p.x, npc.z - p.z) < 28) {
+          const pt = this.projectPoint(npc.x, npc.y + 2.35, npc.z, vw, vh);
+          if (pt) {
+            markers.push({
+              id: npc.id,
+              label: `${npc.name} (${OCCUPATION_INFO[npc.occupation].displayName})`,
+              sx: pt[0],
+              sy: pt[1],
+              kind: 'NPC',
+            });
+          }
+        }
+      }
+
+      for (const bld of state.buildings) {
+        if (bld.needsRepair && Math.hypot(bld.x - p.x, bld.z - p.z) < 35) {
+          const pt = this.projectPoint(bld.x, bld.y + 4.4, bld.z, vw, vh);
+          if (pt) {
+            markers.push({
+              id: bld.id,
+              label: `${bld.name} • Butuh Perbaikan`,
+              sx: pt[0],
+              sy: pt[1],
+              kind: 'BUILDING_ALERT',
+            });
+          }
+        }
+      }
+
+      if (state.architect.activeProject) {
+        const proj = state.architect.activeProject;
+        const pct = Math.round(proj.progress * 100);
+        const pt = this.projectPoint(proj.x, proj.y + 4.2, proj.z, vw, vh);
+        if (pt) {
+          markers.push({
+            id: proj.id,
+            label: `${proj.targetName} (${pct}%)`,
+            sx: pt[0],
+            sy: pt[1],
+            kind: 'CONSTRUCTION',
+          });
+        }
+      }
+
+      this.callbacks.onMarkers(markers, vw, vh);
+    }
+
+    if (nowMs - this.lastTelemetryEmitMs >= 1000) {
+      this.lastTelemetryEmitMs = nowMs;
+      glbAssetManager.updateRuntimeCounters(
+        activeSkeletonCount,
+        activeControllerCount,
+        this.glbVegInstanceCount
+      );
+      this.callbacks.onTelemetry(this.currentFps, visibleBldCount);
+    }
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    if (this.timeoutId !== null) window.clearTimeout(this.timeoutId);
+    this.unsubscribeAssets?.();
+    this.unsubscribeAssets = null;
+
+    for (const entry of this.wildlifeCache.values()) {
+      entry.animController?.dispose();
+    }
+    this.wildlifeCache.clear();
+
+    for (const mq of this.mannequinInstances) {
+      mq.mixer.stopAllAction();
+      mq.mixer.uncacheRoot(mq.root);
+    }
+    this.mannequinInstances = [];
+    this.mannequinContainer.clear();
+
+    const canvas = this.bundle.renderer.domElement;
+    canvas.removeEventListener('webglcontextlost', this.handleContextLost);
+    canvas.removeEventListener('webglcontextrestored', this.handleContextRestored);
+
+    this.scene.traverse((obj) => {
+      if (obj.userData.sharedGlbResource) return;
+      if ((obj as THREE.Mesh).isMesh) {
+        const mesh = obj as THREE.Mesh;
+        mesh.geometry?.dispose();
+        if (Array.isArray(mesh.material)) {
+          mesh.material.forEach((m) => m.dispose());
+        } else {
+          mesh.material?.dispose();
+        }
+      }
+    });
+
+    this.bundle.dispose();
+    if (canvas.parentElement === this.container) {
+      this.container.removeChild(canvas);
+    }
+  }
+}

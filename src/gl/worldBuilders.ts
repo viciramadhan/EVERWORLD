@@ -1,0 +1,1307 @@
+import * as THREE from 'three';
+import { selectTreeAssetForBiome } from '../assets/assetManifests';
+import { hashString } from '../engine/prng';
+import { TerrainBiome, TerrainEngine } from '../engine/terrainEngine';
+import { WildlifeEntity, WildlifeKind } from '../model/blueprintModels';
+import {
+  BUILDING_TYPE_META,
+  Building,
+  BuildingType,
+  ConstructionProject,
+  ResourceNode,
+  ResourceNodeType,
+  RoadSegment,
+} from '../model/worldModels';
+import { glbAssetManager } from './glbAssetManager';
+
+// Shared geometries for pooled builders
+const GEO_BOX = new THREE.BoxGeometry(1, 1, 1);
+const GEO_CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
+const GEO_OCT = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
+const GEO_CONE = new THREE.ConeGeometry(0.5, 1, 8);
+const GEO_SPHERE = new THREE.SphereGeometry(0.5, 10, 8);
+
+function createGableRoofGeometry(): THREE.BufferGeometry {
+  const geo = new THREE.BufferGeometry();
+  const hw = 0.54;
+  const hd = 0.56;
+  const h = 1.0;
+  // Triangles for front/back gables + left/right roof slopes
+  const positions = new Float32Array([
+    // Left slope
+    -hw, 0, -hd,  -hw, 0, hd,  0, h, hd,
+    -hw, 0, -hd,  0, h, hd,    0, h, -hd,
+    // Right slope
+    hw, 0, hd,   hw, 0, -hd,  0, h, -hd,
+    hw, 0, hd,   0, h, -hd,   0, h, hd,
+    // Front gable
+    -hw, 0, hd,  hw, 0, hd,   0, h, hd,
+    // Back gable
+    hw, 0, -hd,  -hw, 0, -hd, 0, h, -hd,
+  ]);
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const GEO_ROOF = createGableRoofGeometry();
+
+function stdMat(
+  color: number,
+  roughness = 0.78,
+  metalness = 0.05,
+  emissive = 0x000000,
+  emissiveIntensity = 0
+): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    color,
+    roughness,
+    metalness,
+    emissive,
+    emissiveIntensity,
+  });
+}
+
+function addPart(
+  parent: THREE.Object3D,
+  geo: THREE.BufferGeometry,
+  mat: THREE.Material,
+  x: number,
+  y: number,
+  z: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  rx = 0,
+  ry = 0,
+  rz = 0
+): THREE.Mesh {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.scale.set(sx, sy, sz);
+  if (rx || ry || rz) {
+    m.rotation.set((rx * Math.PI) / 180, (ry * Math.PI) / 180, (rz * Math.PI) / 180);
+  }
+  parent.add(m);
+  return m;
+}
+
+export function buildTerrainGeometry(
+  centerX: number,
+  centerZ: number,
+  roads: RoadSegment[],
+  radiusMeters: number,
+  step: number
+): THREE.BufferGeometry {
+  const snapX = Math.floor(centerX / 8) * 8;
+  const snapZ = Math.floor(centerZ / 8) * 8;
+  const cols = Math.max(8, Math.floor((radiusMeters * 2) / step));
+  const vertsPerCell = 6;
+  const totalVerts = cols * cols * vertsPerCell;
+
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+
+  const gridCount = cols + 1;
+  const heights = new Float32Array(gridCount * gridCount);
+  const startX = snapX - radiusMeters;
+  const startZ = snapZ - radiusMeters;
+
+  for (let rz = 0; rz < gridCount; rz++) {
+    const wz = startZ + rz * step;
+    for (let cx = 0; cx < gridCount; cx++) {
+      const wx = startX + cx * step;
+      heights[rz * gridCount + cx] = TerrainEngine.getRoadConformedHeight(wx, wz, roads);
+    }
+  }
+
+  let ptr = 0;
+  const d = 0.8;
+
+  const emitVertex = (wx: number, wz: number, preH?: number) => {
+    const h = preH !== undefined ? preH : TerrainEngine.getRoadConformedHeight(wx, wz, roads);
+    const hL = TerrainEngine.getRoadConformedHeight(wx - d, wz, roads);
+    const hR = TerrainEngine.getRoadConformedHeight(wx + d, wz, roads);
+    const hD = TerrainEngine.getRoadConformedHeight(wx, wz - d, roads);
+    const hU = TerrainEngine.getRoadConformedHeight(wx, wz + d, roads);
+    const nx = hL - hR;
+    const ny = 2 * d;
+    const nz = hD - hU;
+    const len = Math.max(0.001, Math.hypot(nx, ny, nz));
+    const nyn = ny / len;
+
+    const tintNoise = Math.sin(wx * 0.17 + wz * 0.13) * 0.045;
+    const roadProx = TerrainEngine.getRoadProximity(wx, wz, roads);
+
+    let r = 0.31 + tintNoise;
+    let g = 0.57 + tintNoise;
+    let b = 0.27;
+
+    if (roadProx < 1.25 && h >= TerrainEngine.WATER_LEVEL + 0.1) {
+      const blend = Math.max(0, Math.min(1, (1.25 - roadProx) / 0.72));
+      const rRoad = 0.55 + tintNoise * 0.6;
+      const gRoad = 0.48 + tintNoise * 0.5;
+      const bRoad = 0.38 + tintNoise * 0.4;
+      const baseR = 0.31 + tintNoise;
+      const baseG = 0.56 + tintNoise;
+      const baseB = 0.27;
+      r = baseR + (rRoad - baseR) * blend;
+      g = baseG + (gRoad - baseG) * blend;
+      b = baseB + (bRoad - baseB) * blend;
+    } else if (nyn < 0.78 && h > TerrainEngine.WATER_LEVEL + 0.3) {
+      r = 0.41 + tintNoise;
+      g = 0.43 + tintNoise;
+      b = 0.44;
+    } else if (h < TerrainEngine.WATER_LEVEL - 0.5) {
+      r = 0.2;
+      g = 0.28;
+      b = 0.28;
+    } else if (h < TerrainEngine.WATER_LEVEL + 0.85) {
+      r = 0.83 + tintNoise;
+      g = 0.73 + tintNoise;
+      b = 0.52;
+    } else if (h > 7.0) {
+      r = 0.88;
+      g = 0.9;
+      b = 0.94;
+    } else if (h > 4.2) {
+      r = 0.44 + tintNoise;
+      g = 0.46 + tintNoise;
+      b = 0.48;
+    } else if (h > 2.3) {
+      r = 0.26 + tintNoise;
+      g = 0.47 + tintNoise;
+      b = 0.24;
+    } else if (TerrainEngine.getBiome(wx, wz) === TerrainBiome.FOREST) {
+      r = 0.2 + tintNoise;
+      g = 0.45 + tintNoise;
+      b = 0.22;
+    }
+
+    const i3 = ptr * 3;
+    positions[i3] = wx;
+    positions[i3 + 1] = h;
+    positions[i3 + 2] = wz;
+    normals[i3] = nx / len;
+    normals[i3 + 1] = nyn;
+    normals[i3 + 2] = nz / len;
+    colors[i3] = Math.max(0, Math.min(1, r));
+    colors[i3 + 1] = Math.max(0, Math.min(1, g));
+    colors[i3 + 2] = Math.max(0, Math.min(1, b));
+    ptr++;
+  };
+
+  for (let rz = 0; rz < cols; rz++) {
+    const z0 = startZ + rz * step;
+    const z1 = z0 + step;
+    for (let cx = 0; cx < cols; cx++) {
+      const x0 = startX + cx * step;
+      const x1 = x0 + step;
+      const h00 = heights[rz * gridCount + cx];
+      const h01 = heights[(rz + 1) * gridCount + cx];
+      const h11 = heights[(rz + 1) * gridCount + cx + 1];
+      const h10 = heights[rz * gridCount + cx + 1];
+
+      emitVertex(x0, z0, h00);
+      emitVertex(x0, z1, h01);
+      emitVertex(x1, z1, h11);
+      emitVertex(x0, z0, h00);
+      emitVertex(x1, z1, h11);
+      emitVertex(x1, z0, h10);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+export function buildRoadOrBridgeGroup(
+  road: RoadSegment,
+  isNight: boolean,
+  crystalLanterns: boolean,
+  allRoads: RoadSegment[] = [road]
+): THREE.Group {
+  const g = new THREE.Group();
+  const dx = road.x2 - road.x1;
+  const dz = road.z2 - road.z1;
+  const len = Math.hypot(dx, dz);
+  if (len <= 0.2) return g;
+
+  if (road.isBridge) {
+    const samples = TerrainEngine.getRoadSplineSamples(road, 0.75);
+    const cols = 3;
+    const widthFracs = [-0.5, 0, 0.5];
+    const vertCount = samples.length * cols;
+    const pos = new Float32Array(vertCount * 3);
+    const norm = new Float32Array(vertCount * 3);
+    const colors = new Float32Array(vertCount * 3);
+
+    for (let i = 0; i < samples.length; i++) {
+      const s = samples[i];
+      const rx = s.tz;
+      const rz = -s.tx;
+      const yDeck = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
+      const yPrev = TerrainEngine.getBridgeDeckHeight(
+        s.x - s.tx * 0.5,
+        s.z - s.tz * 0.5,
+        road,
+        Math.max(0, s.t - 0.03)
+      );
+      const yNext = TerrainEngine.getBridgeDeckHeight(
+        s.x + s.tx * 0.5,
+        s.z + s.tz * 0.5,
+        road,
+        Math.min(1, s.t + 0.03)
+      );
+      const slopeTan = yNext - yPrev;
+      const nx = -s.tx * slopeTan;
+      const ny = 1.0;
+      const nz = -s.tz * slopeTan;
+      const nLen = Math.hypot(nx, ny, nz);
+
+      for (let c = 0; c < cols; c++) {
+        const wOff = widthFracs[c] * road.width;
+        const idx = (i * cols + c) * 3;
+        pos[idx] = s.x + rx * wOff;
+        pos[idx + 1] = yDeck + (c === 1 ? 0.17 : 0.14);
+        pos[idx + 2] = s.z + rz * wOff;
+        norm[idx] = nx / nLen;
+        norm[idx + 1] = ny / nLen;
+        norm[idx + 2] = nz / nLen;
+        const plankShade = (i % 2 === 0 ? 0.03 : -0.02) + (c === 1 ? 0.03 : -0.04);
+        colors[idx] = 0.54 + plankShade;
+        colors[idx + 1] = 0.46 + plankShade;
+        colors[idx + 2] = 0.37 + plankShade;
+      }
+    }
+
+    const indices: number[] = [];
+    for (let i = 0; i < samples.length - 1; i++) {
+      for (let c = 0; c < cols - 1; c++) {
+        const a = i * cols + c;
+        const b = (i + 1) * cols + c;
+        const d = (i + 1) * cols + (c + 1);
+        const e = i * cols + (c + 1);
+        indices.push(a, b, d, a, d, e);
+      }
+    }
+
+    const deckGeo = new THREE.BufferGeometry();
+    deckGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    deckGeo.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    deckGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    deckGeo.setIndex(indices);
+    deckGeo.computeBoundingSphere();
+
+    const deckMat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.85,
+      metalness: 0.04,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+      side: THREE.DoubleSide,
+    });
+    const deckMesh = new THREE.Mesh(deckGeo, deckMat);
+    deckMesh.userData.ownedDisposable = true;
+    g.add(deckMesh);
+
+    const stoneMat = stdMat(0x787a80, 0.88, 0.04);
+    const woodMat = stdMat(0x523824, 0.82, 0.04);
+    const emOn = isNight || crystalLanterns;
+    const orbMat = stdMat(
+      crystalLanterns ? 0x73e0ff : 0xffe06b,
+      0.25,
+      0.1,
+      crystalLanterns ? 0x33b8ff : 0xffaa2e,
+      emOn ? 1.15 : 0.2
+    );
+
+    for (let i = 0; i < samples.length - 1; i += 2) {
+      const a = samples[i];
+      const b = samples[Math.min(samples.length - 1, i + 2)];
+      const segDx = b.x - a.x;
+      const segDz = b.z - a.z;
+      const segLen = Math.hypot(segDx, segDz);
+      const yA = TerrainEngine.getBridgeDeckHeight(a.x, a.z, road, a.t);
+      const yB = TerrainEngine.getBridgeDeckHeight(b.x, b.z, road, b.t);
+      const midX = (a.x + b.x) * 0.5;
+      const midZ = (a.z + b.z) * 0.5;
+      const midY = (yA + yB) * 0.5;
+      const yawDeg = (Math.atan2(segDx, segDz) * 180) / Math.PI;
+      const rx = a.tz;
+      const rz = -a.tx;
+      for (const side of [-1, 1]) {
+        addPart(
+          g,
+          GEO_BOX,
+          stoneMat,
+          midX + rx * side * road.width * 0.48,
+          midY + 0.34,
+          midZ + rz * side * road.width * 0.48,
+          0.26,
+          0.54,
+          segLen * 1.02,
+          0,
+          yawDeg,
+          0
+        );
+      }
+    }
+
+    for (const u of [0.22, 0.5, 0.78]) {
+      const idx = Math.min(samples.length - 1, Math.floor(u * (samples.length - 1)));
+      const s = samples[idx];
+      const deckY = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
+      addPart(g, GEO_CYL, stoneMat, s.x, deckY - 1.2, s.z, 0.58, 2.6, 0.58);
+    }
+
+    for (const u of [0.12, 0.88]) {
+      const idx = Math.min(samples.length - 1, Math.floor(u * (samples.length - 1)));
+      const s = samples[idx];
+      const deckY = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
+      const rx = s.tz;
+      const rz = -s.tx;
+      const lx = s.x + rx * road.width * 0.48;
+      const lz = s.z + rz * road.width * 0.48;
+      addPart(g, GEO_CYL, woodMat, lx, deckY + 0.9, lz, 0.18, 1.15, 0.18);
+      addPart(g, GEO_SPHERE, orbMat, lx, deckY + 1.54, lz, 0.36, 0.36, 0.36);
+    }
+    return g;
+  }
+
+  // Terrain-conforming subdivided Catmull-Rom road mesh (~0.65m longitudinal step, 5 cross columns)
+  const samples = TerrainEngine.getRoadSplineSamples(road, 0.65);
+  const crossFracs = [-0.62, -0.38, 0, 0.38, 0.62];
+  const crossLift = [-0.025, 0.042, 0.058, 0.042, -0.025];
+  const cols = crossFracs.length;
+  const rows = samples.length;
+  const vertCount = rows * cols;
+
+  const positions = new Float32Array(vertCount * 3);
+  const normals = new Float32Array(vertCount * 3);
+  const colors = new Float32Array(vertCount * 3);
+  const indices: number[] = [];
+
+  const nStep = 0.55;
+  for (let i = 0; i < rows; i++) {
+    const s = samples[i];
+    // Right perpendicular matching CCW +Y triangle winding with forward tangent (s.tx, s.tz)
+    const rx = s.tz;
+    const rz = -s.tx;
+    // Slightly tuck very first/last end-row inner heights into ground to avoid terminal seam lip
+    const endTaper = i === 0 || i === rows - 1 ? 0.02 : 0;
+
+    for (let c = 0; c < cols; c++) {
+      const lateral = crossFracs[c] * road.width;
+      const wx = s.x + rx * lateral;
+      const wz = s.z + rz * lateral;
+
+      const groundH = TerrainEngine.getRoadConformedHeight(wx, wz, allRoads);
+      const lift = crossLift[c] - (crossLift[c] > 0 ? endTaper : 0);
+      const wy = groundH + lift;
+
+      // Finite-difference slope-aligned terrain normal
+      const hL = TerrainEngine.getRoadConformedHeight(wx - nStep, wz, allRoads);
+      const hR = TerrainEngine.getRoadConformedHeight(wx + nStep, wz, allRoads);
+      const hD = TerrainEngine.getRoadConformedHeight(wx, wz - nStep, allRoads);
+      const hU = TerrainEngine.getRoadConformedHeight(wx, wz + nStep, allRoads);
+      const nx = hL - hR;
+      const ny = 2 * nStep;
+      const nz = hD - hU;
+      const nLen = Math.max(0.001, Math.hypot(nx, ny, nz));
+
+      const vIdx = (i * cols + c) * 3;
+      positions[vIdx] = wx;
+      positions[vIdx + 1] = wy;
+      positions[vIdx + 2] = wz;
+      normals[vIdx] = nx / nLen;
+      normals[vIdx + 1] = ny / nLen;
+      normals[vIdx + 2] = nz / nLen;
+
+      const cobbleNoise = Math.sin(wx * 1.35 + wz * 1.15) * 0.032 + Math.cos(wx * 0.45 - wz * 0.55) * 0.02;
+      if (c === 2) {
+        // Center packed gravel/sandstone crown
+        colors[vIdx] = 0.62 + cobbleNoise;
+        colors[vIdx + 1] = 0.56 + cobbleNoise;
+        colors[vIdx + 2] = 0.45 + cobbleNoise * 0.8;
+      } else if (c === 1 || c === 3) {
+        // Walkways / wagon tracks
+        colors[vIdx] = 0.55 + cobbleNoise;
+        colors[vIdx + 1] = 0.48 + cobbleNoise;
+        colors[vIdx + 2] = 0.38 + cobbleNoise * 0.8;
+      } else {
+        // Tapered earth shoulder blending smoothly into surrounding terrain
+        colors[vIdx] = 0.43 + cobbleNoise * 0.7;
+        colors[vIdx + 1] = 0.39 + cobbleNoise * 0.7;
+        colors[vIdx + 2] = 0.3 + cobbleNoise * 0.5;
+      }
+    }
+  }
+
+  for (let i = 0; i < rows - 1; i++) {
+    for (let c = 0; c < cols - 1; c++) {
+      const a = i * cols + c;
+      const b = (i + 1) * cols + c;
+      const d = (i + 1) * cols + (c + 1);
+      const e = i * cols + (c + 1);
+      indices.push(a, b, d, a, d, e);
+    }
+  }
+
+  const roadGeo = new THREE.BufferGeometry();
+  roadGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  roadGeo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  roadGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  roadGeo.setIndex(indices);
+  roadGeo.computeBoundingSphere();
+
+  const roadMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.93,
+    metalness: 0.02,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    side: THREE.FrontSide,
+  });
+
+  const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+  roadMesh.userData.ownedDisposable = true;
+  g.add(roadMesh);
+  return g;
+}
+
+export function buildBuildingGroup(
+  bld: Building,
+  isNight: boolean,
+  crystalLanterns: boolean,
+  enableShadows: boolean
+): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(bld.x, bld.y, bld.z);
+  g.rotation.y = (bld.rotationDeg * Math.PI) / 180;
+  g.userData.buildingId = bld.id;
+
+  const meta = BUILDING_TYPE_META[bld.type];
+  const w = meta.width;
+  const d = meta.depth;
+  const shadowMat = new THREE.MeshBasicMaterial({
+    color: 0x0b120c,
+    transparent: true,
+    opacity: 0.36,
+    depthWrite: false,
+  });
+
+  switch (bld.type) {
+    case BuildingType.FARM: {
+      addPart(g, GEO_BOX, stdMat(0x61452b, 0.92), 0, 0.1, 0, w, 0.2, d);
+      const wheatMat = stdMat(0xdbb542, 0.85);
+      for (let row = -2; row <= 2; row++) {
+        addPart(g, GEO_BOX, wheatMat, 0, 0.48, row * 0.92, w * 0.86, 0.68, 0.34);
+      }
+      const postMat = stdMat(0x6b4729, 0.85);
+      for (const fx of [-w * 0.48, w * 0.48]) {
+        for (const fz of [-d * 0.46, 0, d * 0.46]) {
+          addPart(g, GEO_CYL, postMat, fx, 0.55, fz, 0.14, 1.1, 0.14);
+        }
+      }
+      break;
+    }
+
+    case BuildingType.DOCK: {
+      const deckY = Math.max(bld.y, TerrainEngine.WATER_LEVEL + 0.75);
+      g.position.y = deckY;
+      const wood = stdMat(0x8c5e36, 0.8);
+      const darkWood = stdMat(0x614024, 0.85);
+      addPart(g, GEO_BOX, wood, 0, 0, 0, w, 0.3, d);
+      for (const [ox, oz] of [
+        [-w * 0.44, -d * 0.42],
+        [w * 0.44, -d * 0.42],
+        [-w * 0.44, d * 0.42],
+        [w * 0.44, d * 0.42],
+      ]) {
+        addPart(g, GEO_CYL, darkWood, ox, -0.6, oz, 0.32, 2.4, 0.32);
+      }
+      addPart(g, GEO_BOX, wood, -1.4, 0.42, -0.7, 0.75, 0.6, 0.75);
+      const boat = addPart(
+        g,
+        GEO_BOX,
+        stdMat(0x7a4d29, 0.78),
+        3.8,
+        TerrainEngine.WATER_LEVEL - deckY + 0.25,
+        0,
+        2.4,
+        0.55,
+        1.2
+      );
+      boat.name = 'dock_boat';
+      break;
+    }
+
+    case BuildingType.FORGE: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.2, 0.02, 0.2, w + 0.8, 0.04, d + 0.8);
+      addPart(g, GEO_BOX, stdMat(0x70757a, 0.85), 0, 1.35, 0, w, 2.7, d);
+      addPart(g, GEO_ROOF, stdMat(0x523d36, 0.85), 0, 2.7, 0, w, 1.55, d);
+      addPart(g, GEO_BOX, stdMat(0x63666b, 0.88), 1.7, 3.5, -1.1, 1.15, 2.9, 1.15);
+      addPart(
+        g,
+        GEO_SPHERE,
+        stdMat(0xff7a1f, 0.3, 0, 0xf2660f, 1.1),
+        0,
+        1.05,
+        d * 0.51,
+        0.95,
+        0.75,
+        0.28
+      );
+      addPart(g, GEO_BOX, stdMat(0x3d424a, 0.35, 0.75), -1.5, 0.5, d * 0.5 + 0.8, 0.68, 0.65, 0.42);
+      // Display War Hammer resting atop/beside anvil + Battle Axe on forge rack
+      const forgeHammer = glbAssetManager.instantiateWeaponGlbSync('hammer_war', 0.82);
+      if (forgeHammer) {
+        forgeHammer.position.set(-1.35, 0.82, d * 0.5 + 0.8);
+        forgeHammer.rotation.set(0.4, 0.2, -1.28);
+        g.add(forgeHammer);
+      }
+      const forgeAxe = glbAssetManager.instantiateWeaponGlbSync('axe_battle', 1.0);
+      if (forgeAxe) {
+        forgeAxe.position.set(w * 0.48, 0.1, d * 0.46);
+        forgeAxe.rotation.set(0.18, 0.6, -0.25);
+        g.add(forgeAxe);
+      }
+      const smoke = new THREE.Group();
+      smoke.name = 'smoke_emitter';
+      smoke.position.set(1.4, 5.1, -1.0);
+      g.add(smoke);
+      break;
+    }
+
+    case BuildingType.LANTERN_POST: {
+      addPart(g, GEO_CYL, stdMat(0x523d29, 0.85), 0, 1.6, 0, 0.22, 3.2, 0.22);
+      addPart(g, GEO_BOX, stdMat(0x473324, 0.85), 0.22, 3.1, 0, 0.55, 0.12, 0.12);
+      const emColor = crystalLanterns ? 0x38c7fa : 0xf2b833;
+      const emInt = isNight || crystalLanterns ? 1.2 : 0.3;
+      addPart(
+        g,
+        GEO_SPHERE,
+        stdMat(crystalLanterns ? 0x73e6ff : 0xffe66b, 0.2, 0, emColor, emInt),
+        0.42,
+        2.95,
+        0,
+        0.46,
+        0.54,
+        0.46
+      );
+      if (isNight || crystalLanterns) {
+        const pool = new THREE.Mesh(
+          GEO_CYL,
+          new THREE.MeshBasicMaterial({
+            color: emColor,
+            transparent: true,
+            opacity: 0.22,
+            depthWrite: false,
+          })
+        );
+        pool.scale.set(5.5, 0.04, 5.5);
+        pool.position.y = 0.05;
+        g.add(pool);
+      }
+      break;
+    }
+
+    case BuildingType.AETHER_SPIRE: {
+      addPart(g, GEO_OCT, stdMat(0x525c70, 0.65, 0.25), 0, 0.5, 0, 5.2, 1.0, 5.2);
+      addPart(g, GEO_OCT, stdMat(0x42597a, 0.45, 0.45), 0, 4.2, 0, 2.6, 6.8, 2.6);
+      addPart(
+        g,
+        GEO_CONE,
+        stdMat(0x52d9fa, 0.15, 0.4, 0x2985d9, 1.0),
+        0,
+        9.2,
+        0,
+        3.1,
+        3.6,
+        3.1
+      );
+      const orbit = new THREE.Group();
+      orbit.name = 'aether_orbit';
+      const crystalMat = stdMat(0x8cebff, 0.15, 0.2, 0x40a6f2, 0.9);
+      for (let i = 0; i < 3; i++) {
+        const ang = i * 2.09;
+        addPart(orbit, GEO_CONE, crystalMat, Math.cos(ang) * 2.4, 6.5, Math.sin(ang) * 2.4, 0.45, 1.05, 0.45);
+      }
+      g.add(orbit);
+      const banner = addPart(
+        g,
+        GEO_BOX,
+        stdMat(0x42b8eb, 0.6, 0.1, 0x1a5985, 0.5),
+        1.35,
+        5.4,
+        0,
+        0.95,
+        1.6,
+        0.08
+      );
+      banner.name = 'wind_banner';
+      break;
+    }
+
+    case BuildingType.CAMPFIRE: {
+      addPart(g, GEO_OCT, stdMat(0x70757a, 0.9), 0, 0.16, 0, 1.5, 0.36, 1.5);
+      const logMat = stdMat(0x5c381f, 0.85);
+      addPart(g, GEO_CYL, logMat, 0, 0.24, 0, 0.16, 1.1, 0.16, 0, 35, 78);
+      addPart(g, GEO_CYL, logMat, 0, 0.24, 0, 0.16, 1.1, 0.16, 0, -45, 78);
+      const flame = addPart(
+        g,
+        GEO_CONE,
+        stdMat(0xff8c1f, 0.2, 0, 0xf27a14, 1.4),
+        0,
+        0.68,
+        0,
+        0.65,
+        1.15,
+        0.65
+      );
+      flame.name = 'campfire_flame';
+      break;
+    }
+
+    case BuildingType.WELL: {
+      addPart(g, GEO_OCT, stdMat(0x8a9199, 0.85), 0, 0.55, 0, 2.0, 1.1, 2.0);
+      addPart(g, GEO_CYL, stdMat(0x2e7a99, 0.15, 0.2), 0, 1.1, 0, 1.45, 0.1, 1.45);
+      const post = stdMat(0x613d21, 0.85);
+      addPart(g, GEO_CYL, post, -0.82, 1.55, 0, 0.14, 1.2, 0.14);
+      addPart(g, GEO_CYL, post, 0.82, 1.55, 0, 0.14, 1.2, 0.14);
+      addPart(g, GEO_ROOF, stdMat(0x8a4a2e, 0.85), 0, 2.05, 0, 2.15, 0.92, 2.15);
+      break;
+    }
+
+    case BuildingType.GRANARY: {
+      addPart(g, GEO_OCT, stdMat(0xc7a36b, 0.82), 0, 1.8, 0, 3.8, 3.6, 3.8);
+      addPart(g, GEO_CONE, stdMat(0x8f4730, 0.82), 0, 4.4, 0, 4.4, 2.0, 4.4);
+      break;
+    }
+
+    case BuildingType.GUARDHOUSE: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.8, 0.04, d + 0.8);
+      addPart(g, GEO_BOX, stdMat(0x858c94, 0.85), 0, 1.45, 0, w, 2.9, d);
+      addPart(g, GEO_BOX, stdMat(0x78828c, 0.85), 1.1, 3.9, -0.8, 2.3, 3.4, 2.3);
+      addPart(g, GEO_CONE, stdMat(0x385475, 0.78), 1.1, 6.3, -0.8, 2.9, 1.75, 2.9);
+      addPart(g, GEO_BOX, stdMat(0x4d301c, 0.82), 0, 1.0, d * 0.5 + 0.05, 1.1, 1.8, 0.16);
+      addPart(g, GEO_CYL, stdMat(0xa3adb8, 0.35, 0.7), 1.1, 7.45, -0.8, 0.1, 1.45, 0.1);
+      // Weapon rack outside guardhouse with real GLB Battle Axe & War Hammer
+      const rackMat = stdMat(0x5c381f, 0.85);
+      addPart(g, GEO_BOX, rackMat, -w * 0.46, 0.55, d * 0.5 + 0.22, 1.15, 0.12, 0.26);
+      addPart(g, GEO_CYL, rackMat, -w * 0.46 - 0.5, 0.45, d * 0.5 + 0.22, 0.1, 0.9, 0.1);
+      addPart(g, GEO_CYL, rackMat, -w * 0.46 + 0.5, 0.45, d * 0.5 + 0.22, 0.1, 0.9, 0.1);
+      const guardAxe = glbAssetManager.instantiateWeaponGlbSync('axe_battle', 1.02);
+      if (guardAxe) {
+        guardAxe.position.set(-w * 0.46 - 0.24, 0.08, d * 0.5 + 0.28);
+        guardAxe.rotation.set(-0.22, 0.15, 0.06);
+        g.add(guardAxe);
+      }
+      const guardHammer = glbAssetManager.instantiateWeaponGlbSync('hammer_war', 0.9);
+      if (guardHammer) {
+        guardHammer.position.set(-w * 0.46 + 0.24, 0.08, d * 0.5 + 0.28);
+        guardHammer.rotation.set(-0.2, -0.15, -0.06);
+        g.add(guardHammer);
+      }
+      const banner = addPart(
+        g,
+        GEO_BOX,
+        stdMat(0x2e5cad, 0.7),
+        1.65,
+        7.75,
+        -0.8,
+        1.05,
+        0.52,
+        0.06
+      );
+      banner.name = 'wind_banner';
+      break;
+    }
+
+    case BuildingType.QUARRY: {
+      addPart(g, GEO_BOX, stdMat(0x7a8087, 0.88), 0, 0.35, 0, w, 0.7, d);
+      addPart(g, GEO_BOX, stdMat(0xa68052, 0.82), -1.5, 1.2, 0, 1.4, 1.6, 1.4);
+      const quarryHammer = glbAssetManager.instantiateWeaponGlbSync('hammer_war', 0.88);
+      if (quarryHammer) {
+        quarryHammer.position.set(-0.6, 0.72, 0.5);
+        quarryHammer.rotation.set(0.28, 0.45, -0.2);
+        g.add(quarryHammer);
+      }
+      break;
+    }
+
+    default: {
+      // Half-timbered house, market, workshop, inn, cabin, storage shed
+      const wallH = 2.25 + (bld.level - 1) * 1.1;
+      const hasOverhang =
+        bld.type === BuildingType.INN || bld.type === BuildingType.MARKET || bld.level >= 2;
+      const upperW = hasOverhang ? w + 0.42 : w;
+      const upperD = hasOverhang ? d + 0.42 : d;
+
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.3, 0.02, 0.3, w + 1.0, 0.04, d + 1.0);
+
+      const plinthMat = stdMat(0x737880, 0.88);
+      addPart(g, GEO_BOX, plinthMat, 0, 0.32, 0, w + 0.35, 0.64, d + 0.35);
+      addPart(g, GEO_BOX, plinthMat, 0, 0.16, d * 0.5 + 0.35, 1.35, 0.32, 0.55);
+
+      const wallColor =
+        bld.type === BuildingType.WORKSHOP || bld.type === BuildingType.STORAGE_SHED
+          ? 0xad8259
+          : bld.type === BuildingType.MARKET
+            ? 0xdbccad
+            : bld.type === BuildingType.INN
+              ? 0xd6c4a6
+              : 0xe0d4ba;
+      addPart(g, GEO_BOX, stdMat(wallColor, 0.85), 0, 0.64 + wallH * 0.5, 0, upperW, wallH, upperD);
+
+      const beamMat = stdMat(0x4d331f, 0.85);
+      const hx = upperW * 0.49;
+      const hz = upperD * 0.49;
+      for (const [ox, oz] of [
+        [-hx, hz],
+        [hx, hz],
+        [-hx, -hz],
+        [hx, -hz],
+      ]) {
+        addPart(g, GEO_BOX, beamMat, ox, 0.64 + wallH * 0.5, oz, 0.22, wallH + 0.06, 0.22);
+      }
+      addPart(g, GEO_BOX, beamMat, 0, 0.64 + wallH * 0.52, 0, upperW + 0.1, 0.18, upperD + 0.1);
+      addPart(
+        g,
+        GEO_BOX,
+        beamMat,
+        -upperW * 0.3,
+        0.64 + wallH * 0.76,
+        upperD * 0.5 + 0.02,
+        0.14,
+        wallH * 0.52,
+        0.12,
+        0,
+        0,
+        38
+      );
+      addPart(
+        g,
+        GEO_BOX,
+        beamMat,
+        upperW * 0.3,
+        0.64 + wallH * 0.76,
+        upperD * 0.5 + 0.02,
+        0.14,
+        wallH * 0.52,
+        0.12,
+        0,
+        0,
+        -38
+      );
+
+      const roofColor = bld.needsRepair
+        ? 0x664f45
+        : bld.isRepaired
+          ? 0xa34a33
+          : bld.type === BuildingType.MARKET
+            ? 0xad3847
+            : bld.type === BuildingType.INN
+              ? 0x47576b
+              : 0x524a45;
+      addPart(g, GEO_ROOF, stdMat(roofColor, 0.82), 0, 0.64 + wallH, 0, upperW, 1.75, upperD);
+      addPart(g, GEO_BOX, beamMat, 0, 0.64 + wallH + 1.73, 0, 0.22, 0.18, upperD * 1.18);
+
+      if (
+        bld.type === BuildingType.STARTER_HOUSE ||
+        bld.type === BuildingType.WORKSHOP ||
+        bld.type === BuildingType.PLAYER_CABIN ||
+        bld.type === BuildingType.INN
+      ) {
+        addPart(
+          g,
+          GEO_BOX,
+          plinthMat,
+          upperW * 0.26,
+          0.64 + wallH + 1.15,
+          -upperD * 0.22,
+          0.68,
+          1.9,
+          0.68
+        );
+        const smoke = new THREE.Group();
+        smoke.name = 'smoke_emitter';
+        smoke.position.set(upperW * 0.26, 0.64 + wallH + 2.25, -upperD * 0.22);
+        g.add(smoke);
+      }
+
+      addPart(g, GEO_BOX, stdMat(0x4d2e17, 0.82), 0, 1.25, upperD * 0.5 + 0.04, 0.96, 1.62, 0.14);
+      addPart(g, GEO_BOX, plinthMat, 0, 2.12, upperD * 0.5 + 0.08, 1.24, 0.2, 0.22);
+
+      const winMat = isNight
+        ? stdMat(0xffd670, 0.25, 0, 0xe0a642, 0.95)
+        : stdMat(0x4d758f, 0.25, 0.2);
+      const planterMat = stdMat(0x388c38, 0.85);
+      for (const wx of [-upperW * 0.28, upperW * 0.28]) {
+        addPart(g, GEO_BOX, winMat, wx, 1.65, upperD * 0.5 + 0.04, 0.76, 0.76, 0.12);
+        addPart(g, GEO_BOX, beamMat, wx, 1.2, upperD * 0.5 + 0.1, 0.88, 0.16, 0.2);
+        addPart(g, GEO_SPHERE, planterMat, wx, 1.32, upperD * 0.5 + 0.12, 0.48, 0.22, 0.22);
+      }
+
+      if (bld.type === BuildingType.MARKET || bld.type === BuildingType.INN) {
+        addPart(
+          g,
+          GEO_BOX,
+          stdMat(bld.type === BuildingType.MARKET ? 0xc2423d : 0x52753d, 0.82),
+          0,
+          2.08,
+          upperD * 0.5 + 0.55,
+          upperW * 0.72,
+          0.1,
+          1.15,
+          22,
+          0,
+          0
+        );
+        addPart(
+          g,
+          GEO_CYL,
+          stdMat(0x754a29, 0.8),
+          upperW * 0.38,
+          0.42,
+          upperD * 0.5 + 0.38,
+          0.46,
+          0.68,
+          0.46
+        );
+        const banner = addPart(
+          g,
+          GEO_BOX,
+          stdMat(bld.type === BuildingType.MARKET ? 0xd9a33d : 0xc7943d, 0.75),
+          -upperW * 0.4,
+          2.45,
+          upperD * 0.5 + 0.22,
+          0.46,
+          0.92,
+          0.06
+        );
+        banner.name = 'wind_banner';
+      }
+      break;
+    }
+  }
+
+  return g;
+}
+
+function markSharedGlb(obj: THREE.Object3D): void {
+  obj.traverse((child) => {
+    child.userData.sharedGlbResource = true;
+  });
+}
+
+export function canBuildNodeWithGlb(node: ResourceNode): boolean {
+  const seed = hashString(node.id);
+  const biome = TerrainEngine.getBiome(node.x, node.z);
+  switch (node.type) {
+    case ResourceNodeType.TREE: {
+      const pick = selectTreeAssetForBiome(biome, seed);
+      return glbAssetManager.getNatureVariantPrototypeSync(pick.assetId, pick.variantIndex) !== null;
+    }
+    case ResourceNodeType.SHRUB:
+      return glbAssetManager.getNatureVariantPrototypeSync('bushes', Math.abs(seed) % 3) !== null;
+    case ResourceNodeType.HERB_PATCH:
+      return (
+        glbAssetManager.getNatureVariantPrototypeSync(
+          Math.abs(seed) % 2 === 0 ? 'flower_bushes' : 'flowers',
+          Math.abs(seed) % 3
+        ) !== null
+      );
+    case ResourceNodeType.STONE_ROCK:
+    case ResourceNodeType.ORE_VEIN:
+      return glbAssetManager.getNatureVariantPrototypeSync('rocks', Math.abs(seed) % 5) !== null;
+    default:
+      return true;
+  }
+}
+
+export function buildResourceNodeGroup(node: ResourceNode, enableShadows: boolean): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(node.x, node.y, node.z);
+  g.userData.nodeId = node.id;
+  g.userData.isGlb = false;
+  const s = node.scale;
+  const seed = Math.abs(hashString(node.id));
+  const biome = TerrainEngine.getBiome(node.x, node.z);
+
+  switch (node.type) {
+    case ResourceNodeType.TREE: {
+      const pick = selectTreeAssetForBiome(biome, seed);
+      const glbTree = glbAssetManager.instantiateNatureVariant(
+        pick.assetId,
+        pick.variantIndex,
+        s
+      );
+
+      if (enableShadows) {
+        const sh = new THREE.Mesh(
+          GEO_CYL,
+          new THREE.MeshBasicMaterial({
+            color: 0x0d1a0d,
+            transparent: true,
+            opacity: 0.36,
+            depthWrite: false,
+          })
+        );
+        sh.position.set(0.35, 0.03, 0.25);
+        sh.scale.set(2.5 * s, 0.04, 2.5 * s);
+        g.add(sh);
+      }
+
+      if (glbTree) {
+        markSharedGlb(glbTree);
+        const canopyPivot = new THREE.Group();
+        canopyPivot.name = 'sway_pivot';
+        glbTree.rotation.y = ((seed % 360) * Math.PI) / 180;
+        canopyPivot.add(glbTree);
+        g.add(canopyPivot);
+        g.userData.isGlb = true;
+        break;
+      }
+
+      const isConifer =
+        biome === TerrainBiome.HIGHLAND ||
+        node.z < -12 ||
+        ((Math.trunc(node.x) + Math.trunc(node.z)) & 1) === 0;
+      addPart(g, GEO_CONE, stdMat(0x57361f, 0.9), 0, 0.45 * s, 0, 1.05 * s, 0.9 * s, 1.05 * s);
+      const canopyPivot = new THREE.Group();
+      canopyPivot.name = 'sway_pivot';
+      addPart(canopyPivot, GEO_CYL, stdMat(0x664024, 0.9), 0, 1.65 * s, 0, 0.5 * s, 3.3 * s, 0.5 * s);
+      if (isConifer) {
+        addPart(canopyPivot, GEO_CONE, stdMat(0x24592b, 0.86), 0, 2.6 * s, 0, 2.9 * s, 2.0 * s, 2.9 * s);
+        addPart(canopyPivot, GEO_CONE, stdMat(0x2b6933, 0.86), 0, 3.6 * s, 0, 2.3 * s, 1.9 * s, 2.3 * s);
+        addPart(canopyPivot, GEO_CONE, stdMat(0x367a3b, 0.86), 0, 4.5 * s, 0, 1.55 * s, 1.7 * s, 1.55 * s);
+      } else {
+        addPart(canopyPivot, GEO_SPHERE, stdMat(0x2e7030, 0.85), 0, 3.25 * s, 0, 2.9 * s, 2.1 * s, 2.9 * s);
+        addPart(canopyPivot, GEO_SPHERE, stdMat(0x3d873b, 0.85), 0.65 * s, 3.85 * s, -0.35 * s, 2.15 * s, 1.85 * s, 2.15 * s);
+        addPart(canopyPivot, GEO_SPHERE, stdMat(0x459442, 0.85), -0.55 * s, 4.35 * s, 0.4 * s, 1.75 * s, 1.6 * s, 1.75 * s);
+      }
+      g.add(canopyPivot);
+      break;
+    }
+
+    case ResourceNodeType.SHRUB:
+    case ResourceNodeType.HERB_PATCH: {
+      const isHerb = node.type === ResourceNodeType.HERB_PATCH;
+      const sway = new THREE.Group();
+      sway.name = 'sway_pivot';
+
+      const glbBush = isHerb
+        ? glbAssetManager.instantiateNatureVariant(
+            seed % 2 === 0 ? 'flower_bushes' : 'flowers',
+            seed % 3,
+            s * 1.15
+          )
+        : glbAssetManager.instantiateNatureVariant('bushes', seed % 3, s * 1.15);
+
+      if (glbBush) {
+        markSharedGlb(glbBush);
+        glbBush.rotation.y = ((seed % 360) * Math.PI) / 180;
+        sway.add(glbBush);
+        g.add(sway);
+        g.userData.isGlb = true;
+        break;
+      }
+
+      addPart(
+        sway,
+        GEO_SPHERE,
+        stdMat(isHerb ? 0x2e946b : 0x307a33, 0.85),
+        0,
+        0.38 * s,
+        0,
+        1.05 * s,
+        0.75 * s,
+        1.05 * s
+      );
+      addPart(
+        sway,
+        GEO_SPHERE,
+        stdMat(isHerb ? 0x73f2b8 : 0xe63857, 0.5),
+        0.25 * s,
+        0.65 * s,
+        0.15 * s,
+        0.24 * s,
+        0.24 * s,
+        0.24 * s
+      );
+      g.add(sway);
+      break;
+    }
+
+    case ResourceNodeType.STONE_ROCK:
+    case ResourceNodeType.ORE_VEIN: {
+      const glbRock = glbAssetManager.instantiateNatureVariant('rocks', seed % 5, s * 1.2);
+      if (glbRock) {
+        markSharedGlb(glbRock);
+        glbRock.rotation.y = ((seed % 360) * Math.PI) / 180;
+        g.add(glbRock);
+        g.userData.isGlb = true;
+      } else {
+        addPart(
+          g,
+          GEO_SPHERE,
+          stdMat(0x788085, 0.88, 0.08),
+          0,
+          0.52 * s,
+          0,
+          1.75 * s,
+          1.15 * s,
+          1.55 * s,
+          0,
+          (node.x * 37) % 360,
+          0
+        );
+      }
+      if (node.type === ResourceNodeType.ORE_VEIN) {
+        addPart(
+          g,
+          GEO_CONE,
+          stdMat(0xf0bd42, 0.3, 0.7, 0x3d2605, 0.45),
+          0.32 * s,
+          0.88 * s,
+          0.12 * s,
+          0.46 * s,
+          0.62 * s,
+          0.46 * s,
+          12,
+          35,
+          22
+        );
+      }
+      break;
+    }
+
+    case ResourceNodeType.CAVE_ENTRANCE: {
+      addPart(g, GEO_SPHERE, stdMat(0x5c6169, 0.9), 0, 1.35 * s, 0, 4.6 * s, 3.2 * s, 4.2 * s);
+      addPart(g, GEO_BOX, stdMat(0x080a0f, 1.0), 0, 0.95 * s, 1.55 * s, 1.9 * s, 2.0 * s, 1.2 * s);
+      addPart(g, GEO_CYL, stdMat(0x5c381f, 0.85), 1.4 * s, 0.75, 1.6 * s, 0.14, 1.5, 0.14);
+      addPart(
+        g,
+        GEO_CONE,
+        stdMat(0xff9e29, 0.2, 0, 0xf28514, 1.2),
+        1.4 * s,
+        1.65,
+        1.6 * s,
+        0.32,
+        0.48,
+        0.32
+      );
+      g.userData.isGlb = true;
+      break;
+    }
+
+    case ResourceNodeType.MANA_SHARD: {
+      addPart(g, GEO_OCT, stdMat(0x576173, 0.85), 0, 0.18, 0, 1.45 * s, 0.45, 1.45 * s);
+      const mainCrystal = addPart(
+        g,
+        GEO_CONE,
+        stdMat(0x47d6fa, 0.15, 0.3, 0x2499e0, 1.0),
+        0,
+        1.05 * s,
+        0,
+        0.72 * s,
+        1.85 * s,
+        0.72 * s
+      );
+      mainCrystal.name = 'mana_crystal';
+      addPart(
+        g,
+        GEO_CONE,
+        stdMat(0x73adfa, 0.2, 0.3, 0x2657c2, 0.8),
+        0.36 * s,
+        0.72 * s,
+        0.2 * s,
+        0.42 * s,
+        1.05 * s,
+        0.42 * s,
+        0,
+        0,
+        -22
+      );
+      g.userData.isGlb = true;
+      break;
+    }
+  }
+
+  return g;
+}
+
+export function buildWildlifeGroup(w: WildlifeEntity): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(w.x, w.y, w.z);
+  g.rotation.y = (w.facingDeg * Math.PI) / 180;
+
+  if (w.kind === WildlifeKind.SPIRIT_WISP) {
+    const orb = addPart(
+      g,
+      GEO_SPHERE,
+      stdMat(0x7af2ff, 0.15, 0, 0x59d9fa, 1.3),
+      0,
+      1.3,
+      0,
+      0.4,
+      0.4,
+      0.4
+    );
+    orb.name = 'wisp_orb';
+    const spark = addPart(
+      g,
+      GEO_SPHERE,
+      stdMat(0xccffff, 0.1, 0, 0x99e6ff, 1.4),
+      0.45,
+      1.45,
+      0,
+      0.15,
+      0.15,
+      0.15
+    );
+    spark.name = 'wisp_spark';
+    return g;
+  }
+
+  // Procedural fallback silhouette while GLB loads asynchronously
+  const colorByKind: Record<WildlifeKind, number> = {
+    [WildlifeKind.ALPACA]: 0xe8dfd1,
+    [WildlifeKind.BULL]: 0x453226,
+    [WildlifeKind.COW]: 0xd9d2c5,
+    [WildlifeKind.DONKEY]: 0x7d7670,
+    [WildlifeKind.HORSE]: 0x75492c,
+    [WildlifeKind.WHITE_HORSE]: 0xf2f0eb,
+    [WildlifeKind.HUSKY]: 0x8a99a8,
+    [WildlifeKind.SHIBA_INU]: 0xd4843d,
+    [WildlifeKind.DEER]: 0x9e6e42,
+    [WildlifeKind.STAG]: 0x7a4f2d,
+    [WildlifeKind.FOX]: 0xd66329,
+    [WildlifeKind.WOLF]: 0x626973,
+    [WildlifeKind.BOAR]: 0x523d33,
+    [WildlifeKind.SPIRIT_WISP]: 0x7af2ff,
+  };
+  const scaleFactor =
+    w.kind === WildlifeKind.FOX || w.kind === WildlifeKind.SHIBA_INU
+      ? 0.65
+      : w.kind === WildlifeKind.HUSKY || w.kind === WildlifeKind.WOLF
+        ? 0.85
+        : w.kind === WildlifeKind.HORSE ||
+            w.kind === WildlifeKind.WHITE_HORSE ||
+            w.kind === WildlifeKind.STAG
+          ? 1.18
+          : 1.0;
+
+  const coat = stdMat(colorByKind[w.kind] ?? 0x9e6e42, 0.84);
+  addPart(g, GEO_BOX, coat, 0, 0.72 * scaleFactor, 0, 0.45 * scaleFactor, 0.44 * scaleFactor, 1.0 * scaleFactor);
+  for (const lx of [-0.14 * scaleFactor, 0.14 * scaleFactor]) {
+    for (const lz of [-0.34 * scaleFactor, 0.34 * scaleFactor]) {
+      addPart(g, GEO_CYL, coat, lx, 0.34 * scaleFactor, lz, 0.1 * scaleFactor, 0.68 * scaleFactor, 0.1 * scaleFactor);
+    }
+  }
+  addPart(g, GEO_SPHERE, coat, 0, 1.15 * scaleFactor, 0.48 * scaleFactor, 0.28 * scaleFactor, 0.26 * scaleFactor, 0.34 * scaleFactor);
+  return g;
+}
+
+export function buildLandmarksGroup(): THREE.Group {
+  const g = new THREE.Group();
+
+  // 1. Natural Stone Arch
+  const ax = TerrainEngine.ARCH_X;
+  const az = TerrainEngine.ARCH_Z;
+  const archBaseY = TerrainEngine.getHeight(ax, az);
+  const rockMat = stdMat(0x707370, 0.88);
+  addPart(g, GEO_SPHERE, rockMat, ax - 4.4, archBaseY + 3.2, az, 3.4, 7.4, 3.2);
+  addPart(g, GEO_SPHERE, rockMat, ax + 4.4, archBaseY + 3.2, az, 3.4, 7.4, 3.2);
+  addPart(g, GEO_BOX, rockMat, ax, archBaseY + 6.7, az, 10.6, 2.1, 3.2);
+  const pineMat = stdMat(0x295c30, 0.86);
+  addPart(g, GEO_CONE, pineMat, ax - 2.6, archBaseY + 8.5, az, 2.0, 2.8, 2.0);
+  addPart(g, GEO_CONE, pineMat, ax + 2.4, archBaseY + 8.3, az + 0.4, 1.8, 2.5, 1.8);
+  const vineMat = stdMat(0x2e6b2e, 0.85);
+  for (const vx of [-1.6, 0.2, 1.8]) {
+    const vine = addPart(g, GEO_CYL, vineMat, ax + vx, archBaseY + 5.4, az + 0.9, 0.12, 2.2, 0.12);
+    vine.name = `vine_${vx}`;
+  }
+
+  // 2. Cascading Waterfall
+  const wx = TerrainEngine.WATERFALL_X;
+  const wz = TerrainEngine.WATERFALL_Z;
+  const baseY = TerrainEngine.WATER_LEVEL;
+  const topY = 9.5;
+  const fallH = topY - baseY;
+  addPart(g, GEO_SPHERE, stdMat(0x6b7073, 0.88), wx - 1.2, baseY + fallH * 0.45, wz - 2.2, 8.5, fallH * 1.15, 5.0);
+  const fallMat = new THREE.MeshStandardMaterial({
+    color: 0xb8e8fa,
+    emissive: 0x1a3847,
+    emissiveIntensity: 0.7,
+    transparent: true,
+    opacity: 0.78,
+    roughness: 0.15,
+  });
+  const waterRibbon = addPart(g, GEO_BOX, fallMat, wx, baseY + fallH * 0.5, wz - 0.1, 2.6, fallH, 0.55);
+  waterRibbon.name = 'waterfall_ribbon';
+
+  const foam = new THREE.Mesh(
+    GEO_CYL,
+    new THREE.MeshBasicMaterial({ color: 0xe0f5ff, transparent: true, opacity: 0.62, depthWrite: false })
+  );
+  foam.name = 'waterfall_foam';
+  foam.position.set(wx, TerrainEngine.WATER_LEVEL + 0.07, wz + 0.6);
+  foam.scale.set(4.6, 0.1, 4.2);
+  g.add(foam);
+
+  return g;
+}
+
+export function updateConstructionGroup(
+  group: THREE.Group,
+  proj: ConstructionProject | null
+): void {
+  if (!proj) {
+    group.visible = false;
+    return;
+  }
+  group.visible = true;
+  if (group.userData.projKey !== `${proj.id}|${Math.floor(proj.progress * 20)}`) {
+    group.userData.projKey = `${proj.id}|${Math.floor(proj.progress * 20)}`;
+    group.clear();
+    const meta = BUILDING_TYPE_META[proj.buildingType];
+    const w = meta.width;
+    const d = meta.depth;
+    addPart(group, GEO_BOX, stdMat(0x858c94, 0.9), 0, 0.22, 0, w, 0.44, d);
+    const h = 2.9 * Math.max(0.22, proj.progress);
+    const poleMat = stdMat(0x996933, 0.85);
+    for (const [ox, oz] of [
+      [-w * 0.45, d * 0.45],
+      [w * 0.45, d * 0.45],
+      [-w * 0.45, -d * 0.45],
+      [w * 0.45, -d * 0.45],
+    ]) {
+      addPart(group, GEO_BOX, poleMat, ox, h * 0.5, oz, 0.25, h, 0.25);
+    }
+    if (proj.progress >= 0.25) {
+      const wallRatio = Math.max(0.1, Math.min(1, (proj.progress - 0.25) / 0.75));
+      addPart(
+        group,
+        GEO_BOX,
+        stdMat(0xc2a375, 0.85),
+        0,
+        0.44 + wallRatio * 1.1,
+        0,
+        w * 0.92,
+        wallRatio * 2.2,
+        d * 0.92
+      );
+    }
+  }
+  group.position.set(proj.x, proj.y, proj.z);
+}

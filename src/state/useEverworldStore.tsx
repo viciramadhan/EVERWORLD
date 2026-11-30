@@ -1,0 +1,2011 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { SaveRepository } from '../data/saveRepository';
+import { AiWorldArchitectEngine } from '../engine/aiWorldArchitectEngine';
+import { audioEngine } from '../engine/audioEngine';
+import { EcologyEngine } from '../engine/ecologyEngine';
+import { NpcLifeSimulator } from '../engine/npcLifeSimulator';
+import { ObjectRepairEngine } from '../engine/objectRepairEngine';
+import { TechAndPoliticsEngine } from '../engine/techAndPoliticsEngine';
+import { TerrainEngine, TERRAIN_BIOME_DISPLAY } from '../engine/terrainEngine';
+import { WorldSimulationFactory } from '../engine/worldSimulationFactory';
+import {
+  ChronicleCategory,
+  GameFlowStage,
+  GraphicsQualityPreset,
+  GRAPHICS_QUALITY_META,
+  HeroProfile,
+  HeroTrait,
+  TechNode,
+  VillagePolicy,
+  WeatherIntensity,
+  WILDLIFE_KIND_META,
+  WildlifeCategory,
+  WildlifeKind,
+  WorldConfig,
+  WORLD_EVOLUTION_ERA_META,
+} from '../model/blueprintModels';
+import {
+  BUILDING_TYPE_META,
+  Building,
+  BuildingType,
+  CraftingRecipe,
+  EverworldUiState,
+  NpcLodTier,
+  Occupation,
+  PlayerAnimState,
+  PlayerState,
+  Quest,
+  RESOURCE_ITEM_META,
+  RESOURCE_NODE_META,
+  ResourceItem,
+  ResourceNode,
+  ResourceNodeType,
+  Season,
+  WeatherType,
+  WorldSelection,
+  WorldSheet,
+} from '../model/worldModels';
+
+interface EverworldContextValue {
+  state: EverworldUiState;
+  stateRef: React.MutableRefObject<EverworldUiState>;
+  goToWorldCreation: () => void;
+  updateWorldConfig: (config: WorldConfig) => void;
+  goToCharacterCreation: () => void;
+  updateHeroProfile: (profile: HeroProfile) => void;
+  returnToTitleMenu: () => void;
+  launchConfiguredWorld: () => void;
+  startNewWorld: () => void;
+  continueSavedWorld: () => void;
+  togglePauseMenu: (paused?: boolean) => void;
+  setGraphicsQuality: (preset: GraphicsQualityPreset) => void;
+  setCameraSensitivity: (sensitivity: number) => void;
+  enterBuildingInterior: (buildingId: string) => void;
+  exitBuildingInterior: () => void;
+  restAtBuilding: (buildingId: string) => void;
+  setSimulationSpeed: (speed: number) => void;
+  researchTechnology: (tech: TechNode) => void;
+  enactPolicy: (policy: VillagePolicy) => void;
+  setMapWaypoint: (x: number, z: number) => void;
+  clearMapWaypoint: () => void;
+  simulateTimeSkip: (gameHours: number) => void;
+  dismissOfflineSummary: () => void;
+  setMoveInput: (x: number, z: number) => void;
+  triggerJump: () => void;
+  toggleSprint: () => void;
+  toggleCrouch: () => void;
+  toggleMinimap: () => void;
+  toggleAudioMute: () => void;
+  updateRenderTelemetry: (fps: number, visibleBuildings: number) => void;
+  openSheet: (sheet: WorldSheet) => void;
+  closeSheet: () => void;
+  selectWorldTarget: (selection: WorldSelection) => void;
+  enterPlacementMode: (type: BuildingType) => void;
+  rotatePlacement: () => void;
+  cancelPlacementMode: () => void;
+  confirmPlaceBuilding: () => void;
+  removePlayerBuilding: (buildingId: string) => void;
+  repairBuildingByPlayer: (buildingId: string) => void;
+  talkToNpc: (npcId: string) => void;
+  interactWithWildlife: (wildlifeId: string, action: 'PET_OR_FEED' | 'TOGGLE_FOLLOW') => void;
+  gatherSelectedNode: (nodeId: string) => void;
+  performContextInteract: () => void;
+  craftItem: (recipe: CraftingRecipe) => void;
+  consumeItem: (item: ResourceItem) => void;
+  equipTool: (item: ResourceItem) => void;
+  buyFromMarket: (item: ResourceItem) => void;
+  sellToMarket: (item: ResourceItem) => void;
+  donateResourcesToVillage: () => void;
+  forceArchitectEvaluation: () => void;
+  manualSaveGame: () => void;
+  resetAndCreateNewWorld: () => void;
+}
+
+const EverworldContext = createContext<EverworldContextValue | null>(null);
+
+function applyPlayerXp(player: PlayerState, addedXp: number): [PlayerState, string | null] {
+  if (addedXp <= 0) return [player, null];
+  const newXp = player.xp + addedXp;
+  const newLevel = 1 + Math.floor(newXp / 100);
+  if (newLevel <= player.level) {
+    return [{ ...player, xp: newXp }, null];
+  }
+  const levelsGained = newLevel - player.level;
+  const newMaxHp = player.maxHealth + levelsGained * 5;
+  const newMaxMana = player.maxMana + levelsGained * 5;
+  const healedHp = Math.min(newMaxHp, player.health + 12 * levelsGained);
+  audioEngine.playSuccess();
+  return [
+    {
+      ...player,
+      xp: newXp,
+      level: newLevel,
+      maxHealth: newMaxHp,
+      maxMana: newMaxMana,
+      health: healedHp,
+    },
+    `Naik Level ${newLevel}! (+${levelsGained * 5} Max HP & Mana)`,
+  ];
+}
+
+interface QuestAdvanceResult {
+  quests: Quest[];
+  rewardCoins: number;
+  rewardXp: number;
+  completedTitle: string | null;
+}
+
+function advanceQuestWithRewards(
+  quests: Quest[],
+  questId: string,
+  delta: number,
+  onToast: () => void
+): QuestAdvanceResult {
+  let rewardCoins = 0;
+  let rewardXp = 0;
+  let completedTitle: string | null = null;
+  const updated = quests.map((q) => {
+    if (q.id === questId && !q.isCompleted) {
+      const nextCount = Math.min(q.targetCount, q.currentCount + delta);
+      const done = nextCount >= q.targetCount;
+      if (done) {
+        onToast();
+        rewardCoins = q.rewardCoins;
+        rewardXp = q.rewardXp;
+        completedTitle = q.title;
+      }
+      return { ...q, currentCount: nextCount, isCompleted: done };
+    }
+    return q;
+  });
+  return { quests: updated, rewardCoins, rewardXp, completedTitle };
+}
+
+export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [state, setState] = useState<EverworldUiState>(() => {
+    const initial = WorldSimulationFactory.createNewWorld();
+    return {
+      ...initial,
+      hasExistingSave: SaveRepository.hasSavedWorld(),
+    };
+  });
+
+  const stateRef = useRef<EverworldUiState>(state);
+  stateRef.current = state;
+
+  const moveInputRef = useRef<{ x: number; z: number }>({ x: 0, z: 0 });
+  const npcAccumulatorRef = useRef(0);
+  const weatherTimerRef = useRef(38);
+  const autosaveTimerRef = useRef(25);
+  const toastTimerRef = useRef(0);
+  const aiBusyRef = useRef(false);
+  const aiPendingDayRollRef = useRef(false);
+  const aiTaskTimeoutRef = useRef<number | null>(null);
+  const worldMutationEpochRef = useRef(0);
+
+  const setToastDuration = useCallback((sec: number) => {
+    toastTimerRef.current = sec;
+  }, []);
+
+  const updateState = useCallback((updater: (prev: EverworldUiState) => EverworldUiState) => {
+    setState((prev) => {
+      const next = updater(prev);
+      stateRef.current = next;
+      return next;
+    });
+  }, []);
+
+  const goToWorldCreation = useCallback(() => {
+    updateState((it) => ({ ...it, flowStage: GameFlowStage.WORLD_CREATION, showTitleGate: true }));
+  }, [updateState]);
+
+  const updateWorldConfig = useCallback(
+    (config: WorldConfig) => {
+      TerrainEngine.configure(config);
+      updateState((it) => ({ ...it, worldConfig: config }));
+    },
+    [updateState]
+  );
+
+  const goToCharacterCreation = useCallback(() => {
+    updateState((it) => ({
+      ...it,
+      flowStage: GameFlowStage.CHARACTER_CREATION,
+      showTitleGate: true,
+    }));
+  }, [updateState]);
+
+  const updateHeroProfile = useCallback(
+    (profile: HeroProfile) => {
+      updateState((it) => ({ ...it, player: { ...it.player, profile } }));
+    },
+    [updateState]
+  );
+
+  const returnToTitleMenu = useCallback(() => {
+    updateState((it) => ({
+      ...it,
+      flowStage: GameFlowStage.TITLE_MENU,
+      showTitleGate: true,
+      isPaused: false,
+      activeInteriorBuildingId: null,
+      activeSheet: WorldSheet.NONE,
+    }));
+  }, [updateState]);
+
+  const launchConfiguredWorld = useCallback(() => {
+    updateState((cur) => {
+      const fresh: EverworldUiState = {
+        ...WorldSimulationFactory.createNewWorld(cur.worldConfig, cur.player.profile),
+        flowStage: GameFlowStage.IN_GAME,
+        showTitleGate: false,
+        isPaused: false,
+        graphicsQuality: cur.graphicsQuality,
+        cameraSensitivity: cur.cameraSensitivity,
+        audioMuted: cur.audioMuted,
+        hasExistingSave: SaveRepository.hasSavedWorld(),
+      };
+      SaveRepository.saveWorld(fresh);
+      return { ...fresh, hasExistingSave: true, lastSavedTimestamp: Date.now() };
+    });
+  }, [updateState]);
+
+  const startNewWorld = useCallback(() => {
+    updateState((cur) => {
+      const fresh: EverworldUiState = {
+        ...WorldSimulationFactory.createNewWorld(),
+        flowStage: GameFlowStage.IN_GAME,
+        showTitleGate: false,
+        isPaused: false,
+        graphicsQuality: cur.graphicsQuality,
+        cameraSensitivity: cur.cameraSensitivity,
+        audioMuted: cur.audioMuted,
+        hasExistingSave: SaveRepository.hasSavedWorld(),
+      };
+      SaveRepository.saveWorld(fresh);
+      return { ...fresh, hasExistingSave: true, lastSavedTimestamp: Date.now() };
+    });
+  }, [updateState]);
+
+  const continueSavedWorld = useCallback(() => {
+    const loaded = SaveRepository.loadWorld();
+    if (loaded) {
+      updateState(() => ({
+        ...loaded.state,
+        flowStage: GameFlowStage.IN_GAME,
+        showTitleGate: false,
+        isPaused: false,
+        hasExistingSave: true,
+      }));
+    } else {
+      startNewWorld();
+    }
+  }, [startNewWorld, updateState]);
+
+  const togglePauseMenu = useCallback(
+    (paused?: boolean) => {
+      audioEngine.playClick();
+      updateState((it) => ({ ...it, isPaused: paused !== undefined ? paused : !it.isPaused }));
+    },
+    [updateState]
+  );
+
+  const setGraphicsQuality = useCallback(
+    (preset: GraphicsQualityPreset) => {
+      audioEngine.playClick();
+      setToastDuration(2.5);
+      updateState((it) => ({
+        ...it,
+        graphicsQuality: preset,
+        statusToast: `Profil Grafis: ${GRAPHICS_QUALITY_META[preset].displayName}`,
+      }));
+    },
+    [setToastDuration, updateState]
+  );
+
+  const setCameraSensitivity = useCallback(
+    (sensitivity: number) => {
+      updateState((it) => ({
+        ...it,
+        cameraSensitivity: Math.max(0.4, Math.min(2.2, sensitivity)),
+      }));
+    },
+    [updateState]
+  );
+
+  const enterBuildingInterior = useCallback(
+    (buildingId: string) => {
+      audioEngine.playClick();
+      updateState((it) => ({
+        ...it,
+        activeInteriorBuildingId: buildingId,
+        activeSheet: WorldSheet.NONE,
+        selectedTarget: null,
+      }));
+    },
+    [updateState]
+  );
+
+  const exitBuildingInterior = useCallback(() => {
+    audioEngine.playClick();
+    updateState((it) => ({ ...it, activeInteriorBuildingId: null }));
+  }, [updateState]);
+
+  const restAtBuilding = useCallback(
+    (buildingId: string) => {
+      const bld = stateRef.current.buildings.find((b) => b.id === buildingId);
+      if (!bld) return;
+      audioEngine.playSuccess();
+      updateState((prev) => {
+        const { state: stepped } = SaveRepository.runBoundedOfflineCatchup(prev, 6);
+        const [leveledPlayer, levelUpMsg] = applyPlayerXp(stepped.player, 12);
+        const restedPlayer: PlayerState = {
+          ...leveledPlayer,
+          health: leveledPlayer.maxHealth,
+          stamina: leveledPlayer.maxStamina,
+          mana: leveledPlayer.maxMana,
+          hunger: Math.max(35, leveledPlayer.hunger - 8),
+        };
+        setToastDuration(3);
+        return {
+          ...stepped,
+          offlineSummary: prev.offlineSummary,
+          player: restedPlayer,
+          activeInteriorBuildingId: null,
+          statusToast:
+            levelUpMsg ??
+            `Beristirahat nyenyak di ${bld.name} (HP & Stamina pulih penuh).`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const setSimulationSpeed = useCallback(
+    (speed: number) => {
+      updateState((it) => ({
+        ...it,
+        worldConfig: {
+          ...it.worldConfig,
+          simulationSpeed: Math.max(1, Math.min(3, speed)),
+        },
+      }));
+    },
+    [updateState]
+  );
+
+  const researchTechnology = useCallback(
+    (tech: TechNode) => {
+      updateState((prev) => {
+        const next = TechAndPoliticsEngine.researchTechnology(prev, tech);
+        if (next.unlockedTechIds.length > prev.unlockedTechIds.length) {
+          audioEngine.playSuccess();
+        }
+        setToastDuration(3.5);
+        return next;
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const enactPolicy = useCallback(
+    (policy: VillagePolicy) => {
+      audioEngine.playSuccess();
+      setToastDuration(3);
+      updateState((prev) => TechAndPoliticsEngine.enactPolicy(prev, policy));
+    },
+    [setToastDuration, updateState]
+  );
+
+  const setMapWaypoint = useCallback(
+    (x: number, z: number) => {
+      setToastDuration(2.5);
+      updateState((it) => ({
+        ...it,
+        mapWaypoint: [x, z],
+        statusToast: `Penanda kompas dipasang di (${Math.trunc(x)}, ${Math.trunc(z)}).`,
+      }));
+    },
+    [setToastDuration, updateState]
+  );
+
+  const clearMapWaypoint = useCallback(() => {
+    updateState((it) => ({ ...it, mapWaypoint: null }));
+  }, [updateState]);
+
+  const simulateTimeSkip = useCallback(
+    (gameHours: number) => {
+      updateState((prev) => {
+        const { state: stepped } = SaveRepository.runBoundedOfflineCatchup(prev, gameHours);
+        const updatedEra = TechAndPoliticsEngine.computeEvolutionEra(
+          stepped.buildings,
+          stepped.npcs.length,
+          stepped.economy.prosperity,
+          stepped.time.year,
+          stepped.unlockedTechIds.length
+        );
+        const nextChronicle =
+          updatedEra !== prev.evolutionEra
+            ? TechAndPoliticsEngine.appendChronicle(
+                stepped.chronicle,
+                stepped.time.year,
+                stepped.time.day,
+                ChronicleCategory.SOCIETY,
+                `Evolusi: ${WORLD_EVOLUTION_ERA_META[updatedEra].title}`,
+                `Peradaban ${stepped.worldConfig.worldName} berevolusi menjadi ${WORLD_EVOLUTION_ERA_META[updatedEra].title}!`
+              )
+            : stepped.chronicle;
+        setToastDuration(3.5);
+        return {
+          ...stepped,
+          offlineSummary: prev.offlineSummary,
+          evolutionEra: updatedEra,
+          chronicle: nextChronicle,
+          statusToast: `Simulasi cepat +${gameHours} jam selesai.`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const dismissOfflineSummary = useCallback(() => {
+    updateState((it) => ({ ...it, offlineSummary: null }));
+  }, [updateState]);
+
+  const setMoveInput = useCallback((x: number, z: number) => {
+    moveInputRef.current.x = Math.max(-1, Math.min(1, x));
+    moveInputRef.current.z = Math.max(-1, Math.min(1, z));
+  }, []);
+
+  const triggerJump = useCallback(() => {
+    audioEngine.playJump();
+    updateState((prev) => ({
+      ...prev,
+      player: { ...prev.player, jumpBufferTimer: 0.2 },
+    }));
+  }, [updateState]);
+
+  const toggleSprint = useCallback(() => {
+    updateState((prev) => {
+      const nextRun = !prev.player.isRunning;
+      return {
+        ...prev,
+        player: {
+          ...prev.player,
+          isRunning: nextRun,
+          isCrouching: nextRun ? false : prev.player.isCrouching,
+        },
+      };
+    });
+  }, [updateState]);
+
+  const toggleCrouch = useCallback(() => {
+    audioEngine.playClick();
+    updateState((prev) => {
+      const nextCrouch = !prev.player.isCrouching;
+      return {
+        ...prev,
+        player: {
+          ...prev.player,
+          isCrouching: nextCrouch,
+          isRunning: nextCrouch ? false : prev.player.isRunning,
+        },
+      };
+    });
+  }, [updateState]);
+
+  const toggleMinimap = useCallback(() => {
+    updateState((it) => ({ ...it, showMinimap: !it.showMinimap }));
+  }, [updateState]);
+
+  const toggleAudioMute = useCallback(() => {
+    updateState((it) => {
+      const nextMuted = !it.audioMuted;
+      audioEngine.setMuted(nextMuted);
+      return { ...it, audioMuted: nextMuted };
+    });
+  }, [updateState]);
+
+  const updateRenderTelemetry = useCallback(
+    (fps: number, visibleBuildings: number) => {
+      updateState((prev) => {
+        const fullCount = prev.npcs.filter((n) => n.lodTier === NpcLodTier.FULL).length;
+        const bgCount = prev.npcs.length - fullCount;
+        if (
+          prev.performance.fps === fps &&
+          prev.performance.visibleBuildings === visibleBuildings &&
+          prev.performance.fullAiNpcs === fullCount &&
+          prev.performance.backgroundAiNpcs === bgCount
+        ) {
+          return prev;
+        }
+        return {
+          ...prev,
+          performance: {
+            fps,
+            activeChunks: 9,
+            visibleBuildings,
+            fullAiNpcs: fullCount,
+            backgroundAiNpcs: bgCount,
+          },
+        };
+      });
+    },
+    [updateState]
+  );
+
+  const openSheet = useCallback(
+    (sheet: WorldSheet) => {
+      audioEngine.playClick();
+      updateState((it) => ({ ...it, activeSheet: sheet, placementType: null }));
+    },
+    [updateState]
+  );
+
+  const closeSheet = useCallback(() => {
+    updateState((it) => ({ ...it, activeSheet: WorldSheet.NONE, selectedTarget: null }));
+  }, [updateState]);
+
+  const selectWorldTarget = useCallback(
+    (selection: WorldSelection) => {
+      audioEngine.playClick();
+      updateState((it) => ({
+        ...it,
+        selectedTarget: selection,
+        activeSheet: WorldSheet.ENTITY_INSPECTOR,
+      }));
+    },
+    [updateState]
+  );
+
+  const enterPlacementMode = useCallback(
+    (type: BuildingType) => {
+      setToastDuration(4);
+      updateState((it) => ({
+        ...it,
+        activeSheet: WorldSheet.NONE,
+        placementType: type,
+        placementRotationDeg: 0,
+        statusToast: `Mode Bangun: ${BUILDING_TYPE_META[type].displayName}. Gerak untuk pilih posisi, lalu ketuk Pasang.`,
+      }));
+    },
+    [setToastDuration, updateState]
+  );
+
+  const rotatePlacement = useCallback(() => {
+    updateState((it) => ({
+      ...it,
+      placementRotationDeg: (it.placementRotationDeg + 90) % 360,
+    }));
+  }, [updateState]);
+
+  const cancelPlacementMode = useCallback(() => {
+    updateState((it) => ({ ...it, placementType: null }));
+  }, [updateState]);
+
+  const confirmPlaceBuilding = useCallback(() => {
+    updateState((prev) => {
+      const type = prev.placementType;
+      if (!type) return prev;
+      const meta = BUILDING_TYPE_META[type];
+      const p = prev.player;
+      const placeX = p.x + Math.cos(p.facingAngle) * 4.0;
+      const placeZ = p.z + Math.sin(p.facingAngle) * 4.0;
+
+      const invWood = p.inventory[ResourceItem.WOOD] ?? 0;
+      const invStone = p.inventory[ResourceItem.STONE] ?? 0;
+      if (invWood < meta.woodCost || invStone < meta.stoneCost) {
+        setToastDuration(3);
+        return {
+          ...prev,
+          statusToast: `Bahan kurang! Butuh ${meta.woodCost} Kayu & ${meta.stoneCost} Batu.`,
+        };
+      }
+
+      if (
+        !TerrainEngine.isValidBuildSite(
+          placeX,
+          placeZ,
+          meta.width,
+          meta.depth,
+          prev.buildings,
+          prev.resourceNodes
+        )
+      ) {
+        setToastDuration(3);
+        return {
+          ...prev,
+          statusToast:
+            'Lokasi tidak valid (terlalu curam, dekat air, atau bertabrakan).',
+        };
+      }
+
+      const newInv = {
+        ...p.inventory,
+        [ResourceItem.WOOD]: invWood - meta.woodCost,
+        [ResourceItem.STONE]: invStone - meta.stoneCost,
+      };
+      const count = prev.buildings.filter((b) => b.type === type).length + 1;
+      const inferredRegionId =
+        placeX < -28 ? 'reg_oakhaven' : placeX > 46 ? 'reg_ironcrest' : 'reg_everdale';
+
+      const built: Building = {
+        id: `bld_player_${Date.now()}`,
+        type,
+        name: `${meta.displayName} #${count}`,
+        x: placeX,
+        z: placeZ,
+        y: TerrainEngine.getHeight(placeX, placeZ),
+        regionId: inferredRegionId,
+        rotationDeg: prev.placementRotationDeg,
+        condition: 100,
+        needsRepair: false,
+        isRepaired: false,
+        level: 1,
+        ownerNpcIds: [],
+        isPlayerBuilt: true,
+        builtByArchitect: false,
+        hasInterior: true,
+        furniture:
+          type === BuildingType.PLAYER_CABIN
+            ? ['Tempat Tidur', 'Peti Simpan']
+            : ['Lentera'],
+      };
+
+      audioEngine.playSuccess();
+      const qRes = advanceQuestWithRewards(prev.quests, 'q_build_structure', 1, () =>
+        setToastDuration(3.5)
+      );
+      const [leveledPlayer, levelMsg] = applyPlayerXp(
+        { ...p, inventory: newInv, coins: p.coins + qRes.rewardCoins },
+        25 + qRes.rewardXp
+      );
+      worldMutationEpochRef.current += 1;
+      setToastDuration(3.5);
+      return {
+        ...prev,
+        player: leveledPlayer,
+        buildings: [...prev.buildings, built],
+        placementType: null,
+        quests: qRes.quests,
+        statusToast: qRes.completedTitle
+          ? `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin, +${qRes.rewardXp} XP)`
+          : levelMsg ?? `${built.name} berhasil dibangun & disimpan!`,
+      };
+    });
+  }, [setToastDuration, updateState]);
+
+  const removePlayerBuilding = useCallback(
+    (buildingId: string) => {
+      updateState((prev) => {
+        const target = prev.buildings.find((b) => b.id === buildingId && b.isPlayerBuilt);
+        if (!target) return prev;
+        const meta = BUILDING_TYPE_META[target.type];
+        const refundWood = Math.floor(meta.woodCost / 2);
+        const refundStone = Math.floor(meta.stoneCost / 2);
+        const inv = {
+          ...prev.player.inventory,
+          [ResourceItem.WOOD]: (prev.player.inventory[ResourceItem.WOOD] ?? 0) + refundWood,
+          [ResourceItem.STONE]: (prev.player.inventory[ResourceItem.STONE] ?? 0) + refundStone,
+        };
+        worldMutationEpochRef.current += 1;
+        setToastDuration(3);
+        return {
+          ...prev,
+          buildings: prev.buildings.filter((b) => b.id !== buildingId),
+          player: { ...prev.player, inventory: inv },
+          activeSheet: WorldSheet.NONE,
+          selectedTarget: null,
+          statusToast: `${target.name} dibongkar (+${refundWood} Kayu, +${refundStone} Batu).`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const repairBuildingByPlayer = useCallback(
+    (buildingId: string) => {
+      updateState((prev) => {
+        const idx = prev.buildings.findIndex((b) => b.id === buildingId);
+        if (idx < 0) return prev;
+        const b = prev.buildings[idx];
+        const inv = { ...prev.player.inventory };
+        const wood = inv[ResourceItem.WOOD] ?? 0;
+        const stone = inv[ResourceItem.STONE] ?? 0;
+        if (wood < 2 || stone < 1) {
+          setToastDuration(3);
+          return {
+            ...prev,
+            statusToast: `Butuh 2 Kayu & 1 Batu untuk memperbaiki ${b.name}.`,
+          };
+        }
+        inv[ResourceItem.WOOD] = wood - 2;
+        inv[ResourceItem.STONE] = stone - 1;
+        const nextBld = [...prev.buildings];
+        nextBld[idx] = ObjectRepairEngine.validateAndCompleteRepair(b);
+        const [leveledPlayer, levelUpMsg] = applyPlayerXp(prev.player, 20);
+        worldMutationEpochRef.current += 1;
+        audioEngine.playSuccess();
+        setToastDuration(3);
+        return {
+          ...prev,
+          buildings: nextBld,
+          player: { ...leveledPlayer, inventory: inv },
+          statusToast: levelUpMsg ?? `${b.name} telah diperbaiki olehmu!`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const talkToNpc = useCallback(
+    (npcId: string) => {
+      updateState((prev) => {
+        const idx = prev.npcs.findIndex((n) => n.id === npcId);
+        if (idx < 0) return prev;
+        const npc = prev.npcs[idx];
+        const p = prev.player;
+        const dist = Math.hypot(npc.x - p.x, npc.z - p.z);
+        if (dist > 8.5) {
+          setToastDuration(2.5);
+          return {
+            ...prev,
+            statusToast: `Dekati ${npc.name} (${Math.trunc(dist)}m lagi) untuk berbincang.`,
+          };
+        }
+        const charismaBonus = p.profile.traits.includes(HeroTrait.KARISMATIK) ? 4 : 0;
+        const curRel = npc.relationships['player'] ?? 10;
+        const nextRel = Math.min(100, curRel + 8 + charismaBonus);
+        const nextRels = { ...npc.relationships, player: nextRel };
+        let greeting = `Semoga perjalananmu lancar, ${p.profile.name}.`;
+        if (npc.occupation === Occupation.MERCHANT) {
+          greeting = 'Pasar Everdale selalu terbuka untuk dagangan bagus!';
+        } else if (npc.occupation === Occupation.GUARD) {
+          greeting = 'Situasi gerbang aman, pengembara.';
+        } else if (npc.occupation === Occupation.BUILDER) {
+          greeting = 'Konstruksi desa terus berjalan sesuai rencana.';
+        } else if (npc.happiness >= 75) {
+          greeting = `Hari yang cerah di ${prev.worldConfig.worldName}! Senang bertemu denganmu, ${p.profile.name}.`;
+        }
+        const updatedNpcs = [...prev.npcs];
+        updatedNpcs[idx] = {
+          ...npc,
+          relationships: nextRels,
+          social: Math.min(100, npc.social + 15),
+          memoryLog: [...npc.memoryLog, `Berbincang hangat dengan ${p.profile.name}.`].slice(-8),
+        };
+        worldMutationEpochRef.current += 1;
+        const [leveledPlayer] = applyPlayerXp(p, 5);
+        audioEngine.playClick();
+        setToastDuration(3.2);
+        return {
+          ...prev,
+          npcs: updatedNpcs,
+          player: leveledPlayer,
+          statusToast: `${npc.name}: "${greeting}" (Relasi ${nextRel}/100)`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const interactWithWildlife = useCallback(
+    (wildlifeId: string, action: 'PET_OR_FEED' | 'TOGGLE_FOLLOW') => {
+      updateState((prev) => {
+        const idx = prev.wildlife.findIndex((w) => w.id === wildlifeId);
+        if (idx < 0) return prev;
+        const w = prev.wildlife[idx];
+        const meta = WILDLIFE_KIND_META[w.kind];
+        const dist = Math.hypot(w.x - prev.player.x, w.z - prev.player.z);
+        if (dist > 8.5) {
+          setToastDuration(2.5);
+          return {
+            ...prev,
+            statusToast: `Dekati ${meta.displayName} (${Math.trunc(dist)}m lagi) untuk berinteraksi.`,
+          };
+        }
+
+        const nextDiscovered = prev.discoveredWildlifeKinds.includes(w.kind)
+          ? prev.discoveredWildlifeKinds
+          : [...prev.discoveredWildlifeKinds, w.kind];
+
+        const nextWildlife = [...prev.wildlife];
+        let toastMsg = '';
+        let xpGain = 8;
+
+        if (action === 'TOGGLE_FOLLOW') {
+          if (w.category !== WildlifeCategory.COMPANION) {
+            setToastDuration(2.5);
+            return {
+              ...prev,
+              statusToast: `${meta.displayName} bukan hewan pendamping yang bisa diajak mengikut.`,
+            };
+          }
+          const following = w.ownerId === 'hero';
+          nextWildlife[idx] = {
+            ...w,
+            ownerId: following ? null : 'hero',
+            behaviorState: following ? 'IDLE' : 'FOLLOW_OWNER',
+            animState: following ? 'IDLE' : 'WALK',
+          };
+          toastMsg = following
+            ? `${meta.displayName} sekarang berjaga santai di desa.`
+            : `${meta.displayName} sekarang mengikuti langkahmu!`;
+        } else {
+          nextWildlife[idx] = {
+            ...w,
+            health: Math.min(w.maxHealth, w.health + 15),
+            stamina: 100,
+            behaviorState: w.category === WildlifeCategory.WILD ? 'IDLE' : 'SOCIALIZE',
+            animState: 'EAT',
+            stateTimer: 3.0,
+          };
+          toastMsg = `Memberi makan & menyapa ${meta.displayName} (+${xpGain} XP).`;
+        }
+
+        worldMutationEpochRef.current += 1;
+        const [leveledPlayer] = applyPlayerXp(prev.player, xpGain);
+        audioEngine.playSuccess();
+        setToastDuration(3.0);
+        return {
+          ...prev,
+          wildlife: nextWildlife,
+          discoveredWildlifeKinds: nextDiscovered,
+          player: leveledPlayer,
+          statusToast: toastMsg,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const gatherNodeState = useCallback(
+    (prev: EverworldUiState, node: ResourceNode): EverworldUiState => {
+      const p = prev.player;
+      const meta = RESOURCE_NODE_META[node.type];
+      let baseToolBonus = 1;
+      if (p.equippedTool === ResourceItem.IRON_TOOLS) baseToolBonus = 2;
+      else if (p.equippedTool === ResourceItem.WOOD_AXE && meta.yieldItem === ResourceItem.WOOD)
+        baseToolBonus = 2;
+      else if (
+        p.equippedTool === ResourceItem.STONE_PICK &&
+        (meta.yieldItem === ResourceItem.STONE || meta.yieldItem === ResourceItem.ORE)
+      )
+        baseToolBonus = 2;
+
+      const traitBonus = p.profile.traits.includes(HeroTrait.RAJIN) && Math.random() < 0.45 ? 1 : 0;
+      const techBonus =
+        node.type === ResourceNodeType.MANA_SHARD &&
+        (prev.unlockedTechIds.includes('tech_arcane_alchemy') ||
+          p.profile.traits.includes(HeroTrait.PEKA_MANA))
+          ? 1
+          : (node.type === ResourceNodeType.ORE_VEIN || node.type === ResourceNodeType.STONE_ROCK) &&
+              prev.unlockedTechIds.includes('tech_steel_forging')
+            ? 1
+            : 0;
+
+      const gained = Math.min(node.remaining, baseToolBonus + traitBonus + techBonus);
+      const updatedNodes = prev.resourceNodes.map((n) => {
+        if (n.id === node.id) {
+          const left = Math.max(0, n.remaining - gained);
+          return {
+            ...n,
+            remaining: left,
+            respawnTimer: left === 0 ? 45 : n.respawnTimer,
+          };
+        }
+        return n;
+      });
+      const inv = {
+        ...p.inventory,
+        [meta.yieldItem]: (p.inventory[meta.yieldItem] ?? 0) + gained,
+      };
+      audioEngine.playGather();
+      const qRes = advanceQuestWithRewards(prev.quests, 'q_gather_resources', 1, () =>
+        setToastDuration(3.5)
+      );
+      if (qRes.completedTitle) audioEngine.playSuccess();
+      const [leveledPlayer, levelUpMsg] = applyPlayerXp(
+        {
+          ...p,
+          inventory: inv,
+          coins: p.coins + qRes.rewardCoins,
+          stamina: Math.max(0, p.stamina - 6),
+          gatherAnimTimer: 0.42,
+          animState: PlayerAnimState.GATHER,
+        },
+        gained * 6 + qRes.rewardXp
+      );
+      setToastDuration(2.8);
+      const itemDisplay = RESOURCE_ITEM_META[meta.yieldItem].displayName;
+      return {
+        ...prev,
+        player: leveledPlayer,
+        resourceNodes: updatedNodes,
+        quests: qRes.quests,
+        statusToast: qRes.completedTitle
+          ? `+${gained} ${itemDisplay} • Misi ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)`
+          : levelUpMsg ?? `+${gained} ${itemDisplay}`,
+      };
+    },
+    [setToastDuration]
+  );
+
+  const gatherSelectedNode = useCallback(
+    (nodeId: string) => {
+      updateState((prev) => {
+        const node = prev.resourceNodes.find((n) => n.id === nodeId && n.remaining > 0);
+        if (!node) {
+          return {
+            ...prev,
+            statusToast: 'Sumber daya sudah habis atau sedang tumbuh kembali.',
+          };
+        }
+        const dist = Math.hypot(node.x - prev.player.x, node.z - prev.player.z);
+        if (dist > 5.5) {
+          setToastDuration(2.5);
+          return {
+            ...prev,
+            statusToast: `Dekati ${RESOURCE_NODE_META[node.type].displayName} (${Math.trunc(dist)}m lagi) untuk mengumpulkan.`,
+          };
+        }
+        return gatherNodeState(prev, node);
+      });
+    },
+    [gatherNodeState, setToastDuration, updateState]
+  );
+
+  const performContextInteract = useCallback(() => {
+    updateState((prev) => {
+      const p = prev.player;
+      let nearestNode: ResourceNode | null = null;
+      let nodeDist = 999;
+      for (const n of prev.resourceNodes) {
+        if (n.remaining <= 0) continue;
+        const d = Math.hypot(n.x - p.x, n.z - p.z);
+        if (d < nodeDist) {
+          nodeDist = d;
+          nearestNode = n;
+        }
+      }
+
+      let nearestNpc = prev.npcs[0] ?? null;
+      let npcDist = 999;
+      for (const n of prev.npcs) {
+        const d = Math.hypot(n.x - p.x, n.z - p.z);
+        if (d < npcDist) {
+          npcDist = d;
+          nearestNpc = n;
+        }
+      }
+
+      let nearestBld = prev.buildings[0] ?? null;
+      let bldDist = 999;
+      for (const b of prev.buildings) {
+        const d = Math.hypot(b.x - p.x, b.z - p.z);
+        if (d < bldDist) {
+          bldDist = d;
+          nearestBld = b;
+        }
+      }
+
+      let nearestWildlife = prev.wildlife[0] ?? null;
+      let wildDist = 999;
+      for (const w of prev.wildlife) {
+        const d = Math.hypot(w.x - p.x, w.z - p.z);
+        if (d < wildDist) {
+          wildDist = d;
+          nearestWildlife = w;
+        }
+      }
+
+      if (nearestNode && nodeDist <= 4.2 && nodeDist <= npcDist && nodeDist <= wildDist) {
+        return gatherNodeState(prev, nearestNode);
+      }
+
+      if (nearestNpc && npcDist <= 4.0) {
+        audioEngine.playClick();
+        return {
+          ...prev,
+          selectedTarget: { kind: 'npc', npcId: nearestNpc.id },
+          activeSheet: WorldSheet.ENTITY_INSPECTOR,
+        };
+      }
+
+      if (nearestWildlife && wildDist <= 4.6) {
+        audioEngine.playClick();
+        const nextDisc = prev.discoveredWildlifeKinds.includes(nearestWildlife.kind)
+          ? prev.discoveredWildlifeKinds
+          : [...prev.discoveredWildlifeKinds, nearestWildlife.kind];
+        return {
+          ...prev,
+          discoveredWildlifeKinds: nextDisc,
+          selectedTarget: { kind: 'wildlife', wildlifeId: nearestWildlife.id },
+          activeSheet: WorldSheet.ENTITY_INSPECTOR,
+        };
+      }
+
+      if (nearestBld && bldDist <= 5.2) {
+        if (nearestBld.needsRepair) {
+          const inv = { ...p.inventory };
+          const wood = inv[ResourceItem.WOOD] ?? 0;
+          const stone = inv[ResourceItem.STONE] ?? 0;
+          if (wood >= 2 && stone >= 1) {
+            inv[ResourceItem.WOOD] = wood - 2;
+            inv[ResourceItem.STONE] = stone - 1;
+            const repaired = ObjectRepairEngine.validateAndCompleteRepair(nearestBld);
+            const updatedBlds = prev.buildings.map((b) =>
+              b.id === nearestBld!.id ? repaired : b
+            );
+            const [leveledPlayer, levelMsg] = applyPlayerXp(
+              {
+                ...p,
+                inventory: inv,
+                gatherAnimTimer: 0.36,
+                animState: PlayerAnimState.GATHER,
+              },
+              20
+            );
+            audioEngine.playSuccess();
+            setToastDuration(3);
+            return {
+              ...prev,
+              buildings: updatedBlds,
+              player: leveledPlayer,
+              statusToast: levelMsg ?? `${nearestBld.name} diperbaiki (+20 XP)!`,
+            };
+          } else {
+            audioEngine.playClick();
+            setToastDuration(3);
+            return {
+              ...prev,
+              selectedTarget: { kind: 'building', buildingId: nearestBld.id },
+              activeSheet: WorldSheet.ENTITY_INSPECTOR,
+              statusToast: `Butuh 2 Kayu & 1 Batu untuk memperbaiki ${nearestBld.name}.`,
+            };
+          }
+        } else if (nearestBld.type === BuildingType.MARKET) {
+          audioEngine.playClick();
+          return { ...prev, activeSheet: WorldSheet.MARKET };
+        } else {
+          audioEngine.playClick();
+          return {
+            ...prev,
+            selectedTarget: { kind: 'building', buildingId: nearestBld.id },
+            activeSheet: WorldSheet.ENTITY_INSPECTOR,
+          };
+        }
+      }
+
+      setToastDuration(2);
+      return {
+        ...prev,
+        statusToast: 'Dekati pohon, batu, warga, atau bangunan untuk berinteraksi.',
+      };
+    });
+  }, [gatherNodeState, setToastDuration, updateState]);
+
+  const craftItem = useCallback(
+    (recipe: CraftingRecipe) => {
+      updateState((prev) => {
+        const inv = { ...prev.player.inventory };
+        const canCraft = Object.entries(recipe.ingredients).every(
+          ([item, req]) => (inv[item as ResourceItem] ?? 0) >= (req ?? 0)
+        );
+        if (!canCraft) {
+          setToastDuration(2.5);
+          return {
+            ...prev,
+            statusToast: `Bahan belum cukup untuk ${RESOURCE_ITEM_META[recipe.output].displayName}.`,
+          };
+        }
+        for (const [item, req] of Object.entries(recipe.ingredients)) {
+          const ri = item as ResourceItem;
+          inv[ri] = (inv[ri] ?? 0) - (req ?? 0);
+        }
+        inv[recipe.output] = (inv[recipe.output] ?? 0) + recipe.outputAmount;
+        const equipped =
+          recipe.output === ResourceItem.WOOD_AXE ||
+          recipe.output === ResourceItem.STONE_PICK ||
+          recipe.output === ResourceItem.IRON_TOOLS
+            ? recipe.output
+            : prev.player.equippedTool;
+
+        audioEngine.playSuccess();
+        const qRes = advanceQuestWithRewards(prev.quests, 'q_craft_item', 1, () =>
+          setToastDuration(3.5)
+        );
+        const [leveledPlayer, levelMsg] = applyPlayerXp(
+          {
+            ...prev.player,
+            inventory: inv,
+            equippedTool: equipped,
+            coins: prev.player.coins + qRes.rewardCoins,
+          },
+          15 + qRes.rewardXp
+        );
+        setToastDuration(2.8);
+        const outName = RESOURCE_ITEM_META[recipe.output].displayName;
+        return {
+          ...prev,
+          player: leveledPlayer,
+          quests: qRes.quests,
+          statusToast: qRes.completedTitle
+            ? `Merakit ${outName} • Misi ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)`
+            : levelMsg ?? `Berhasil merakit ${recipe.outputAmount}x ${outName}!`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const consumeItem = useCallback(
+    (item: ResourceItem) => {
+      const meta = RESOURCE_ITEM_META[item];
+      if (!meta.isEdible) return;
+      updateState((prev) => {
+        const inv = { ...prev.player.inventory };
+        const qty = inv[item] ?? 0;
+        if (qty <= 0) return prev;
+        inv[item] = qty - 1;
+        audioEngine.playClick();
+        setToastDuration(2);
+        return {
+          ...prev,
+          player: {
+            ...prev.player,
+            inventory: inv,
+            hunger: Math.min(100, prev.player.hunger + meta.hungerRestore),
+            health: Math.min(prev.player.maxHealth, prev.player.health + meta.healRestore),
+            mana: Math.min(prev.player.maxMana, prev.player.mana + meta.manaRestore),
+          },
+          statusToast: `Memakai ${meta.displayName} (+${Math.trunc(meta.hungerRestore)} Lapar, +${Math.trunc(meta.manaRestore)} Mana)`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const equipTool = useCallback(
+    (item: ResourceItem) => {
+      setToastDuration(2);
+      updateState((prev) => {
+        if ((prev.player.inventory[item] ?? 0) <= 0) return prev;
+        audioEngine.playClick();
+        return {
+          ...prev,
+          player: { ...prev.player, equippedTool: item },
+          statusToast: `${RESOURCE_ITEM_META[item].displayName} digunakan.`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const buyFromMarket = useCallback(
+    (item: ResourceItem) => {
+      updateState((prev) => {
+        const meta = RESOURCE_ITEM_META[item];
+        const rawPrice = prev.economy.marketPrices[item] ?? meta.basePrice;
+        const discount = prev.player.profile.traits.includes(HeroTrait.KARISMATIK) ? 0.88 : 1.0;
+        const price = Math.max(1, Math.floor(rawPrice * discount));
+        if (prev.player.coins < price) {
+          setToastDuration(2.5);
+          return { ...prev, statusToast: `Koin tidak cukup (butuh ${price} Koin).` };
+        }
+        const inv = {
+          ...prev.player.inventory,
+          [item]: (prev.player.inventory[item] ?? 0) + 1,
+        };
+        const econ = {
+          ...prev.economy,
+          treasury: prev.economy.treasury + price,
+          tradeHistory: [
+            ...prev.economy.tradeHistory,
+            `Pemain membeli 1x ${meta.displayName} (${price} Koin)`,
+          ].slice(-12),
+        };
+        audioEngine.playCoin();
+        const qRes = advanceQuestWithRewards(prev.quests, 'q_trade_market', 1, () =>
+          setToastDuration(3.5)
+        );
+        const [leveledPlayer] = applyPlayerXp(
+          { ...prev.player, coins: prev.player.coins - price + qRes.rewardCoins, inventory: inv },
+          qRes.rewardXp
+        );
+        setToastDuration(2.8);
+        return {
+          ...prev,
+          player: leveledPlayer,
+          economy: econ,
+          quests: qRes.quests,
+          statusToast: qRes.completedTitle
+            ? `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)`
+            : `Membeli 1x ${meta.displayName} (-${price} Koin)`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const sellToMarket = useCallback(
+    (item: ResourceItem) => {
+      updateState((prev) => {
+        const meta = RESOURCE_ITEM_META[item];
+        const qty = prev.player.inventory[item] ?? 0;
+        if (qty <= 0) return prev;
+        const charismaBonus = prev.player.profile.traits.includes(HeroTrait.KARISMATIK)
+          ? 0.98
+          : 0.85;
+        const sellPrice = Math.max(
+          1,
+          Math.floor((prev.economy.marketPrices[item] ?? meta.basePrice) * charismaBonus)
+        );
+        const inv = {
+          ...prev.player.inventory,
+          [item]: qty - 1,
+        };
+        const econ = {
+          ...prev.economy,
+          woodSupply:
+            item === ResourceItem.WOOD ? prev.economy.woodSupply + 1 : prev.economy.woodSupply,
+          stoneSupply:
+            item === ResourceItem.STONE ? prev.economy.stoneSupply + 1 : prev.economy.stoneSupply,
+          foodSupply:
+            item === ResourceItem.WHEAT || item === ResourceItem.BREAD
+              ? prev.economy.foodSupply + 1
+              : prev.economy.foodSupply,
+          oreSupply:
+            item === ResourceItem.ORE ? prev.economy.oreSupply + 1 : prev.economy.oreSupply,
+          tradeHistory: [
+            ...prev.economy.tradeHistory,
+            `Pemain menjual 1x ${meta.displayName} (+${sellPrice} Koin)`,
+          ].slice(-12),
+        };
+        audioEngine.playCoin();
+        const qRes = advanceQuestWithRewards(prev.quests, 'q_trade_market', 1, () =>
+          setToastDuration(3.5)
+        );
+        const [leveledPlayer] = applyPlayerXp(
+          {
+            ...prev.player,
+            coins: prev.player.coins + sellPrice + qRes.rewardCoins,
+            inventory: inv,
+          },
+          qRes.rewardXp
+        );
+        setToastDuration(2.8);
+        return {
+          ...prev,
+          player: leveledPlayer,
+          economy: econ,
+          quests: qRes.quests,
+          statusToast: qRes.completedTitle
+            ? `Menjual ${meta.displayName} • Misi ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)`
+            : `Menjual 1x ${meta.displayName} (+${sellPrice} Koin)`,
+        };
+      });
+    },
+    [setToastDuration, updateState]
+  );
+
+  const donateResourcesToVillage = useCallback(() => {
+    updateState((prev) => {
+      const inv = { ...prev.player.inventory };
+      const woodGive = Math.min(4, inv[ResourceItem.WOOD] ?? 0);
+      const stoneGive = Math.min(3, inv[ResourceItem.STONE] ?? 0);
+      if (woodGive === 0 && stoneGive === 0) {
+        setToastDuration(2.5);
+        return {
+          ...prev,
+          statusToast: 'Bawa minimal Kayu atau Batu untuk disumbangkan ke Everdale.',
+        };
+      }
+      inv[ResourceItem.WOOD] = (inv[ResourceItem.WOOD] ?? 0) - woodGive;
+      inv[ResourceItem.STONE] = (inv[ResourceItem.STONE] ?? 0) - stoneGive;
+      const [leveledPlayer, levelMsg] = applyPlayerXp(
+        { ...prev.player, inventory: inv },
+        20
+      );
+      audioEngine.playSuccess();
+      setToastDuration(3);
+      return {
+        ...prev,
+        player: leveledPlayer,
+        economy: {
+          ...prev.economy,
+          woodSupply: prev.economy.woodSupply + woodGive,
+          stoneSupply: prev.economy.stoneSupply + stoneGive,
+          prosperity: Math.min(100, prev.economy.prosperity + 2),
+        },
+        statusToast:
+          levelMsg ??
+          `Menyumbangkan ${woodGive} Kayu & ${stoneGive} Batu ke kas Desa Everdale!`,
+      };
+    });
+  }, [setToastDuration, updateState]);
+
+  const forceArchitectEvaluation = useCallback(() => {
+    updateState((prev) => {
+      const result = AiWorldArchitectEngine.step({
+        architect: prev.architect,
+        buildings: prev.buildings,
+        roads: prev.roads,
+        npcs: prev.npcs,
+        resourceNodes: prev.resourceNodes,
+        economy: prev.economy,
+        dtSeconds: 2,
+        forceEvaluate: true,
+        unlockedTechIds: prev.unlockedTechIds,
+        policy: prev.society.activePolicy,
+      });
+      const nextChronicle = result.notification
+        ? TechAndPoliticsEngine.appendChronicle(
+            prev.chronicle,
+            prev.time.year,
+            prev.time.day,
+            ChronicleCategory.ARCHITECT,
+            'Karya AI World Architect',
+            result.notification
+          )
+        : prev.chronicle;
+      const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+        result.buildings,
+        result.npcs.length,
+        result.economy.prosperity,
+        prev.time.year,
+        prev.unlockedTechIds.length
+      );
+      worldMutationEpochRef.current += 1;
+      setToastDuration(3.5);
+      return {
+        ...prev,
+        architect: result.architect,
+        buildings: result.buildings,
+        roads: result.roads,
+        npcs: result.npcs,
+        economy: result.economy,
+        evolutionEra: nextEra,
+        chronicle: nextChronicle,
+        statusToast: result.notification ?? result.architect.statusLabel,
+      };
+    });
+  }, [setToastDuration, updateState]);
+
+  const manualSaveGame = useCallback(() => {
+    SaveRepository.saveWorld(stateRef.current);
+    setToastDuration(3);
+    updateState((it) => ({
+      ...it,
+      hasExistingSave: true,
+      lastSavedTimestamp: Date.now(),
+      statusToast: 'Dunia & AI Architect berhasil disimpan!',
+    }));
+  }, [setToastDuration, updateState]);
+
+  const resetAndCreateNewWorld = useCallback(() => {
+    SaveRepository.clearSavedWorld();
+    startNewWorld();
+  }, [startNewWorld]);
+
+  // 30 Hz fast deterministic player/world loop + non-blocking async AI simulation step
+  useEffect(() => {
+    const dt = 1 / 30;
+
+    const scheduleBackgroundAiStep = (simDt: number, dayRolled: boolean, shouldAutosave: boolean) => {
+      if (aiBusyRef.current) return;
+      aiBusyRef.current = true;
+      aiTaskTimeoutRef.current = window.setTimeout(() => {
+        try {
+          const snapshot = stateRef.current;
+          if (!snapshot.isLoaded || snapshot.showTitleGate || snapshot.isPaused) {
+            return;
+          }
+          const epochAtStart = worldMutationEpochRef.current;
+          const timeScale = Math.max(1, Math.min(3, snapshot.worldConfig.simulationSpeed));
+          const wearScale = snapshot.unlockedTechIds.includes('tech_masonry_guild') ? 0.7 : 1.0;
+
+          let nextBuildings = ObjectRepairEngine.applyWeatherWear(
+            snapshot.buildings,
+            snapshot.weather,
+            simDt * 2.5 * wearScale,
+            snapshot.unlockedTechIds,
+            snapshot.society.activePolicy
+          );
+
+          const npcStep = NpcLifeSimulator.stepNpcs({
+            npcs: snapshot.npcs,
+            buildings: nextBuildings,
+            roads: snapshot.roads,
+            regions: snapshot.regions,
+            economy: snapshot.economy,
+            time: snapshot.time,
+            weather: snapshot.weather,
+            activeProject: snapshot.architect.activeProject,
+            playerX: snapshot.player.x,
+            playerZ: snapshot.player.z,
+            unlockedTechIds: snapshot.unlockedTechIds,
+            policy: snapshot.society.activePolicy,
+            dtSeconds: simDt,
+            gameMinutesElapsed: simDt * 2.5 * timeScale,
+            dayRolledOver: dayRolled,
+          });
+          let nextNpcs = npcStep.npcs;
+          let nextEconomy = npcStep.economy;
+          const nextRegions = npcStep.regions;
+          let nextChronicle = snapshot.chronicle;
+          let aiToast: string | null = null;
+          let aiToastDur = 0;
+
+          if (npcStep.events.length > 0) {
+            const lastEv = npcStep.events[npcStep.events.length - 1];
+            aiToast = lastEv;
+            aiToastDur = 3.5;
+            nextChronicle = TechAndPoliticsEngine.appendChronicle(
+              nextChronicle,
+              snapshot.time.year,
+              snapshot.time.day,
+              ChronicleCategory.SOCIETY,
+              'Kabar Warga',
+              lastEv
+            );
+          }
+
+          const isCrouchingNow =
+            snapshot.player.isCrouching && !snapshot.player.isSwimming && !snapshot.player.isRunning;
+          const canSprintNow =
+            snapshot.player.isRunning &&
+            !isCrouchingNow &&
+            snapshot.player.stamina > 5 &&
+            !snapshot.player.isSwimming;
+
+          const nextWildlife = EcologyEngine.stepWildlife(
+            snapshot.wildlife,
+            nextBuildings,
+            snapshot.player.x,
+            snapshot.player.z,
+            canSprintNow,
+            isCrouchingNow,
+            snapshot.weather,
+            simDt
+          );
+
+          const archStep = AiWorldArchitectEngine.step({
+            architect: snapshot.architect,
+            buildings: nextBuildings,
+            roads: snapshot.roads,
+            npcs: nextNpcs,
+            resourceNodes: snapshot.resourceNodes,
+            economy: nextEconomy,
+            dtSeconds: simDt,
+            unlockedTechIds: snapshot.unlockedTechIds,
+            policy: snapshot.society.activePolicy,
+          });
+          const nextArchitect = archStep.architect;
+          nextBuildings = archStep.buildings;
+          const nextRoads = archStep.roads;
+          nextNpcs = archStep.npcs;
+          nextEconomy = archStep.economy;
+          if (archStep.notification) {
+            aiToast = archStep.notification;
+            aiToastDur = 4;
+            nextChronicle = TechAndPoliticsEngine.appendChronicle(
+              nextChronicle,
+              snapshot.time.year,
+              snapshot.time.day,
+              ChronicleCategory.ARCHITECT,
+              'Karya AI World Architect',
+              archStep.notification
+            );
+          }
+
+          const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+            nextBuildings,
+            nextNpcs.length,
+            nextEconomy.prosperity,
+            snapshot.time.year,
+            snapshot.unlockedTechIds.length
+          );
+          if (nextEra !== snapshot.evolutionEra) {
+            const eraTitle = WORLD_EVOLUTION_ERA_META[nextEra].title;
+            nextChronicle = TechAndPoliticsEngine.appendChronicle(
+              nextChronicle,
+              snapshot.time.year,
+              snapshot.time.day,
+              ChronicleCategory.SOCIETY,
+              `Evolusi: ${eraTitle}`,
+              `Peradaban ${snapshot.worldConfig.worldName} berkembang ke era ${eraTitle}!`
+            );
+            aiToast = `Selamat! Dunia berevolusi menjadi ${eraTitle}!`;
+            aiToastDur = 4;
+          }
+
+          let savedTs = snapshot.lastSavedTimestamp;
+          if (shouldAutosave) {
+            SaveRepository.saveWorld({
+              ...snapshot,
+              npcs: nextNpcs,
+              wildlife: nextWildlife,
+              buildings: nextBuildings,
+              roads: nextRoads,
+              regions: nextRegions,
+              economy: nextEconomy,
+              architect: nextArchitect,
+              evolutionEra: nextEra,
+              chronicle: nextChronicle,
+            });
+            savedTs = Date.now();
+          }
+
+          updateState((latest) => {
+            if (!latest.isLoaded || latest.showTitleGate || latest.isPaused) return latest;
+            if (worldMutationEpochRef.current !== epochAtStart) {
+              return savedTs !== latest.lastSavedTimestamp
+                ? {
+                    ...latest,
+                    lastSavedTimestamp: savedTs,
+                    hasExistingSave: savedTs > 0 || latest.hasExistingSave,
+                  }
+                : latest;
+            }
+            if (aiToast) {
+              toastTimerRef.current = aiToastDur;
+            }
+            return {
+              ...latest,
+              regions: nextRegions,
+              npcs: nextNpcs,
+              wildlife: nextWildlife,
+              buildings: nextBuildings,
+              roads: nextRoads,
+              economy: nextEconomy,
+              evolutionEra: nextEra,
+              chronicle: nextChronicle,
+              architect: nextArchitect,
+              statusToast: aiToast ?? latest.statusToast,
+              lastSavedTimestamp: savedTs,
+              hasExistingSave: savedTs > 0 || latest.hasExistingSave,
+            };
+          });
+        } finally {
+          aiBusyRef.current = false;
+        }
+      }, 0);
+    };
+
+    const interval = window.setInterval(() => {
+      const cur = stateRef.current;
+      if (!cur.isLoaded || cur.showTitleGate || cur.isPaused) return;
+
+      let triggerAiStep = false;
+      let simDtToRun = 0;
+      let dayRollToRun = false;
+      let shouldAutosave = false;
+
+      updateState((prev) => {
+        if (toastTimerRef.current > 0) toastTimerRef.current -= dt;
+        const clearedToast = toastTimerRef.current <= 0 ? null : prev.statusToast;
+
+        const timeScale = Math.max(1, Math.min(3, prev.worldConfig.simulationSpeed));
+        const gameMinElapsed = dt * 2.5 * timeScale;
+        const rawMin = prev.time.minuteOfDay + gameMinElapsed;
+        const dayRoll = rawMin >= 1440;
+        const nextDayRaw = dayRoll ? prev.time.day + 1 : prev.time.day;
+        const nextYear = nextDayRaw > 120 ? prev.time.year + 1 : prev.time.year;
+        const normDay = nextDayRaw > 120 ? 1 : nextDayRaw;
+        const seasons = Object.values(Season);
+        const nextSeason = seasons[Math.floor((normDay - 1) / 30) % seasons.length];
+        const nextTime = {
+          minuteOfDay: rawMin % 1440,
+          day: normDay,
+          year: nextYear,
+          season: nextSeason,
+        };
+
+        weatherTimerRef.current -= dt;
+        let nextWeather = prev.weather;
+        let nextWind = prev.windStrength;
+        if (weatherTimerRef.current <= 0) {
+          weatherTimerRef.current = 32 + Math.random() * 35;
+          const stormThreshold =
+            prev.worldConfig.weatherIntensity === WeatherIntensity.CALM
+              ? 10
+              : prev.worldConfig.weatherIntensity === WeatherIntensity.HARSH
+                ? 7
+                : 9;
+          const roll = Math.floor(Math.random() * 10);
+          nextWeather =
+            roll <= 4
+              ? WeatherType.CERAH
+              : roll <= 6
+                ? WeatherType.KABUT
+                : roll < stormThreshold
+                  ? WeatherType.HUJAN
+                  : WeatherType.BADAI_PETIR;
+          nextWind =
+            nextWeather === WeatherType.BADAI_PETIR
+              ? 0.85
+              : nextWeather === WeatherType.HUJAN
+                ? 0.55
+                : nextWeather === WeatherType.KABUT
+                  ? 0.2
+                  : 0.25;
+        }
+        const flashAlpha =
+          nextWeather === WeatherType.BADAI_PETIR && Math.random() < 0.008
+            ? 0.45
+            : Math.max(0, prev.lightningFlashAlpha - dt * 1.8);
+
+        let p = prev.player;
+        const inX = moveInputRef.current.x;
+        const inZ = moveInputRef.current.z;
+        const inputMag = Math.hypot(inX, inZ);
+        const isCrouching = p.isCrouching && !p.isSwimming && !p.isRunning;
+        const canSprint =
+          p.isRunning && !isCrouching && p.stamina > 5 && !p.isSwimming && inputMag > 0.1;
+        const traitSpeedMult = p.profile.traits.includes(HeroTrait.CEPAT) ? 1.12 : 1.0;
+        const baseSpeed = p.isSwimming
+          ? 3.4
+          : isCrouching
+            ? 3.1 * traitSpeedMult
+            : canSprint
+              ? 8.6 * traitSpeedMult
+              : 5.2 * traitSpeedMult;
+
+        const moveX = inputMag > 0.05 ? (inX / Math.max(1, inputMag)) * baseSpeed * dt : 0;
+        const moveZ = inputMag > 0.05 ? (inZ / Math.max(1, inputMag)) * baseSpeed * dt : 0;
+
+        let nextX = Math.max(-92, Math.min(92, p.x + moveX));
+        let nextZ = Math.max(-92, Math.min(92, p.z + moveZ));
+
+        const collidesAt = (cx: number, cz: number): boolean => {
+          if (prev.buildings.some((b) => TerrainEngine.isPointInsideBuilding(cx, cz, b, 0.05))) {
+            return true;
+          }
+          return prev.resourceNodes.some(
+            (n) =>
+              n.remaining > 0 &&
+              (n.type === ResourceNodeType.TREE ||
+                n.type === ResourceNodeType.STONE_ROCK ||
+                n.type === ResourceNodeType.ORE_VEIN ||
+                n.type === ResourceNodeType.CAVE_ENTRANCE) &&
+              Math.hypot(cx - n.x, cz - n.z) < 0.85 * n.scale
+          );
+        };
+
+        if (collidesAt(nextX, p.z)) nextX = p.x;
+        if (collidesAt(nextX, nextZ)) nextZ = p.z;
+
+        let surfaceY = TerrainEngine.getSurfaceHeight(nextX, nextZ, prev.roads);
+        let rawGroundY = TerrainEngine.getHeight(nextX, nextZ);
+        let onBridge = surfaceY > rawGroundY + 0.12;
+
+        if (!onBridge && p.isGrounded && surfaceY - p.y > 0.58 && p.jumpBufferTimer <= 0) {
+          nextX = p.x;
+          nextZ = p.z;
+          surfaceY = TerrainEngine.getSurfaceHeight(nextX, nextZ, prev.roads);
+          rawGroundY = TerrainEngine.getHeight(nextX, nextZ);
+          onBridge = surfaceY > rawGroundY + 0.12;
+        }
+
+        const inWater = !onBridge && rawGroundY < TerrainEngine.WATER_LEVEL;
+        const floorY = inWater ? TerrainEngine.WATER_LEVEL - 0.35 : surfaceY;
+
+        let nextY = p.y;
+        let nextVy = p.vy;
+        let grounded = p.isGrounded;
+        let coyote = grounded ? 0.14 : Math.max(0, p.coyoteTimer - dt);
+        let jumpBuffer = Math.max(0, p.jumpBufferTimer - dt);
+        let nextFallTime = !grounded && nextVy < -0.5 ? p.fallTime + dt : 0;
+        let nextLandTimer = Math.max(0, p.landingTimer - dt);
+        const nextGatherTimer = Math.max(0, p.gatherAnimTimer - dt);
+
+        if (jumpBuffer > 0 && (coyote > 0 || inWater)) {
+          nextVy = inWater ? 4.6 : 6.4;
+          grounded = false;
+          coyote = 0;
+          jumpBuffer = 0;
+        }
+
+        nextVy -= 18.0 * dt;
+        nextY += nextVy * dt;
+
+        if (nextY <= floorY || (nextY - floorY < 0.06 && nextVy <= 0)) {
+          if (!grounded && nextFallTime > 0.28) {
+            nextLandTimer = 0.22;
+          }
+          nextY = floorY;
+          nextVy = 0;
+          grounded = true;
+          coyote = 0.14;
+          nextFallTime = 0;
+        } else {
+          grounded = false;
+        }
+
+        if (inputMag > 0.18 && (grounded || inWater)) {
+          const surf = inWater
+            ? 'water'
+            : onBridge
+              ? 'wood'
+              : TerrainEngine.getRoadProximity(nextX, nextZ, prev.roads) < 1.15
+                ? 'stone'
+                : 'grass';
+          audioEngine.playFootstep(surf, canSprint);
+        }
+
+        const facing = inputMag > 0.08 ? Math.atan2(inZ, inX) : p.facingAngle;
+        const energyDrainMult = p.profile.traits.includes(HeroTrait.HEMAT_ENERGI) ? 0.75 : 1.0;
+        const nextStamina = canSprint
+          ? Math.max(0, p.stamina - 12 * energyDrainMult * dt)
+          : inWater && inputMag > 0.1
+            ? Math.max(0, p.stamina - 5.5 * energyDrainMult * dt)
+            : Math.min(p.maxStamina, p.stamina + 9 * dt);
+
+        const nextHunger = Math.max(0, p.hunger - 0.14 * energyDrainMult * dt);
+        const nearWarmth = prev.buildings.some(
+          (b) =>
+            (b.type === BuildingType.CAMPFIRE || b.type === BuildingType.WELL) &&
+            Math.hypot(b.x - nextX, b.z - nextZ) <= 5.5
+        );
+        const nextHealth =
+          inWater && nextStamina <= 0.5
+            ? Math.max(5, p.health - 1.6 * dt)
+            : nextHunger <= 0
+              ? Math.max(5, p.health - 0.6 * dt)
+              : !inWater && nextHunger >= 75 && !canSprint
+                ? Math.min(p.maxHealth, p.health + (nearWarmth ? 1.2 : 0.35) * dt)
+                : p.health;
+
+        const manaRegenRate =
+          1.2 +
+          (p.profile.traits.includes(HeroTrait.PEKA_MANA) ? 1.0 : 0) +
+          (prev.unlockedTechIds.includes('tech_crystal_lanterns') ? 1.1 : 0) +
+          (prev.society.activePolicy === VillagePolicy.ARCANE_PATRONAGE ? 0.9 : 0);
+        const nextMana = Math.min(p.maxMana, p.mana + manaRegenRate * dt);
+
+        const anim =
+          nextGatherTimer > 0
+            ? PlayerAnimState.GATHER
+            : inWater
+              ? PlayerAnimState.SWIM
+              : !grounded && nextVy < -1.2
+                ? PlayerAnimState.FALL
+                : !grounded
+                  ? PlayerAnimState.JUMP
+                  : nextLandTimer > 0 && inputMag < 0.1
+                    ? PlayerAnimState.LAND
+                    : isCrouching && grounded
+                      ? PlayerAnimState.CROUCH
+                      : inputMag > 0.1 && canSprint
+                        ? PlayerAnimState.RUN
+                        : inputMag > 0.1
+                          ? PlayerAnimState.WALK
+                          : PlayerAnimState.IDLE;
+
+        p = {
+          ...p,
+          x: nextX,
+          z: nextZ,
+          y: nextY,
+          vy: nextVy,
+          facingAngle: facing,
+          isGrounded: grounded,
+          isSwimming: inWater,
+          isRunning: nextStamina <= 1 ? false : p.isRunning,
+          isCrouching: inWater ? false : isCrouching,
+          jumpBufferTimer: jumpBuffer,
+          coyoteTimer: coyote,
+          gatherAnimTimer: nextGatherTimer,
+          fallTime: nextFallTime,
+          landingTimer: nextLandTimer,
+          stamina: nextStamina,
+          hunger: nextHunger,
+          health: nextHealth,
+          mana: nextMana,
+          animState: anim,
+        };
+
+        const nextWaypoint =
+          prev.mapWaypoint &&
+          Math.hypot(p.x - prev.mapWaypoint[0], p.z - prev.mapWaypoint[1]) > 4.5
+            ? prev.mapWaypoint
+            : null;
+
+        let nodesChanged = false;
+        const updatedNodes = prev.resourceNodes.map((node) => {
+          if (node.remaining <= 0) {
+            nodesChanged = true;
+            const t = node.respawnTimer - dt;
+            if (t <= 0) {
+              return {
+                ...node,
+                remaining: RESOURCE_NODE_META[node.type].maxAmount,
+                respawnTimer: 0,
+              };
+            }
+            return { ...node, respawnTimer: t };
+          }
+          return node;
+        });
+
+        npcAccumulatorRef.current += dt;
+        if (dayRoll) aiPendingDayRollRef.current = true;
+        autosaveTimerRef.current -= dt;
+        if ((npcAccumulatorRef.current >= 0.5 || aiPendingDayRollRef.current) && !aiBusyRef.current) {
+          triggerAiStep = true;
+          simDtToRun = Math.max(0.5, npcAccumulatorRef.current);
+          dayRollToRun = aiPendingDayRollRef.current;
+          npcAccumulatorRef.current = 0;
+          aiPendingDayRollRef.current = false;
+          if (autosaveTimerRef.current <= 0) {
+            autosaveTimerRef.current = 25;
+            shouldAutosave = true;
+          }
+        }
+
+        let nextChronicle = prev.chronicle;
+        let nextToast = clearedToast;
+
+        let nextDiscovered = prev.discoveredRegionIds;
+        for (const reg of prev.regions) {
+          if (
+            !nextDiscovered.includes(reg.id) &&
+            Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16
+          ) {
+            nextDiscovered = [...nextDiscovered, reg.id];
+            p = applyPlayerXp(p, 35)[0];
+            nextChronicle = TechAndPoliticsEngine.appendChronicle(
+              nextChronicle,
+              nextTime.year,
+              nextTime.day,
+              ChronicleCategory.HERO,
+              `Penemuan Wilayah: ${reg.name}`,
+              `${p.profile.name} menjelajahi ${reg.name} (${reg.specialty}).`
+            );
+            nextToast = `Wilayah Baru Ditemukan: ${reg.name} (+35 XP)`;
+            toastTimerRef.current = 3.5;
+          }
+        }
+
+        let nextDiscoveredWildlife: WildlifeKind[] = prev.discoveredWildlifeKinds;
+        for (const w of prev.wildlife) {
+          if (
+            !nextDiscoveredWildlife.includes(w.kind) &&
+            Math.hypot(p.x - w.x, p.z - w.z) < 12.5
+          ) {
+            nextDiscoveredWildlife = [...nextDiscoveredWildlife, w.kind];
+            const wMeta = WILDLIFE_KIND_META[w.kind];
+            p = applyPlayerXp(p, 15)[0];
+            nextChronicle = TechAndPoliticsEngine.appendChronicle(
+              nextChronicle,
+              nextTime.year,
+              nextTime.day,
+              ChronicleCategory.ECOLOGY,
+              `Penemuan Satwa: ${wMeta.displayName}`,
+              `${p.profile.name} mendokumentasikan ${wMeta.displayName} di habitat ${wMeta.habitat}.`
+            );
+            nextToast = `Spesies Baru Ditemukan: ${wMeta.displayName} (+15 XP)`;
+            toastTimerRef.current = 3.2;
+          }
+        }
+
+        let nextQuests = prev.quests;
+        const regionVisits: Array<[string, number, number]> = [
+          ['q_visit_everdale', 18, 0],
+          ['q_visit_oakhaven', -44, 16],
+          ['q_visit_ironcrest', 58, -14],
+        ];
+        for (const [qid, rx, rz] of regionVisits) {
+          if (Math.hypot(p.x - rx, p.z - rz) < 12) {
+            const qRes = advanceQuestWithRewards(nextQuests, qid, 1, () => {
+              toastTimerRef.current = 3.5;
+            });
+            nextQuests = qRes.quests;
+            if (qRes.completedTitle) {
+              p = applyPlayerXp({ ...p, coins: p.coins + qRes.rewardCoins }, qRes.rewardXp)[0];
+              audioEngine.playSuccess();
+              nextToast = `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin, +${qRes.rewardXp} XP)`;
+              toastTimerRef.current = 3.5;
+            }
+          }
+        }
+
+        const [cx, cz] = TerrainEngine.getChunkCoords(p.x, p.z);
+        const biome = TerrainEngine.getBiome(p.x, p.z);
+        const chunkLabel = `Chunk (${cx}, ${cz}) • ${TERRAIN_BIOME_DISPLAY[biome]}`;
+
+        return {
+          ...prev,
+          time: nextTime,
+          weather: nextWeather,
+          windStrength: nextWind,
+          player: p,
+          discoveredRegionIds: nextDiscovered,
+          discoveredWildlifeKinds: nextDiscoveredWildlife,
+          resourceNodes: nodesChanged ? updatedNodes : prev.resourceNodes,
+          chronicle: nextChronicle,
+          quests: nextQuests,
+          mapWaypoint: nextWaypoint,
+          statusToast: nextToast,
+          activeChunkLabel: chunkLabel === prev.activeChunkLabel ? prev.activeChunkLabel : chunkLabel,
+          lightningFlashAlpha: flashAlpha,
+        };
+      });
+
+      if (triggerAiStep) {
+        scheduleBackgroundAiStep(simDtToRun, dayRollToRun, shouldAutosave);
+      }
+    }, 33);
+
+    return () => {
+      window.clearInterval(interval);
+      if (aiTaskTimeoutRef.current !== null) {
+        window.clearTimeout(aiTaskTimeoutRef.current);
+      }
+    };
+  }, [updateState]);
+
+  const value: EverworldContextValue = {
+    state,
+    stateRef,
+    goToWorldCreation,
+    updateWorldConfig,
+    goToCharacterCreation,
+    updateHeroProfile,
+    returnToTitleMenu,
+    launchConfiguredWorld,
+    startNewWorld,
+    continueSavedWorld,
+    togglePauseMenu,
+    setGraphicsQuality,
+    setCameraSensitivity,
+    enterBuildingInterior,
+    exitBuildingInterior,
+    restAtBuilding,
+    setSimulationSpeed,
+    researchTechnology,
+    enactPolicy,
+    setMapWaypoint,
+    clearMapWaypoint,
+    simulateTimeSkip,
+    dismissOfflineSummary,
+    setMoveInput,
+    triggerJump,
+    toggleSprint,
+    toggleCrouch,
+    toggleMinimap,
+    toggleAudioMute,
+    updateRenderTelemetry,
+    openSheet,
+    closeSheet,
+    selectWorldTarget,
+    enterPlacementMode,
+    rotatePlacement,
+    cancelPlacementMode,
+    confirmPlaceBuilding,
+    removePlayerBuilding,
+    repairBuildingByPlayer,
+    talkToNpc,
+    interactWithWildlife,
+    gatherSelectedNode,
+    performContextInteract,
+    craftItem,
+    consumeItem,
+    equipTool,
+    buyFromMarket,
+    sellToMarket,
+    donateResourcesToVillage,
+    forceArchitectEvaluation,
+    manualSaveGame,
+    resetAndCreateNewWorld,
+  };
+
+  return <EverworldContext.Provider value={value}>{children}</EverworldContext.Provider>;
+};
+
+export function useEverworld(): EverworldContextValue {
+  const ctx = useContext(EverworldContext);
+  if (!ctx) throw new Error('useEverworld must be used within EverworldProvider');
+  return ctx;
+}

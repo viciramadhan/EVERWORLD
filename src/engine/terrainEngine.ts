@@ -1,0 +1,472 @@
+import { EnvironmentPreset, WorldConfig } from '../model/blueprintModels';
+import {
+  Building,
+  ResourceNode,
+  RoadSegment,
+  getBuildingDepth,
+  getBuildingWidth,
+} from '../model/worldModels';
+
+export enum TerrainBiome {
+  WATER = 'WATER',
+  BEACH = 'BEACH',
+  VALLEY = 'VALLEY',
+  FOREST = 'FOREST',
+  HIGHLAND = 'HIGHLAND',
+  MOUNTAIN = 'MOUNTAIN',
+}
+
+export const TERRAIN_BIOME_DISPLAY: Record<TerrainBiome, string> = {
+  [TerrainBiome.WATER]: 'Sungai & Danau',
+  [TerrainBiome.BEACH]: 'Pantai Pasir',
+  [TerrainBiome.VALLEY]: 'Lembah Everdale',
+  [TerrainBiome.FOREST]: 'Hutan Rimba',
+  [TerrainBiome.HIGHLAND]: 'Perbukitan',
+  [TerrainBiome.MOUNTAIN]: 'Pegunungan Batu',
+};
+
+export interface RoadSplineSample {
+  x: number;
+  z: number;
+  tx: number;
+  tz: number;
+  t: number;
+}
+
+const roadSplineCache = new Map<string, RoadSplineSample[]>();
+
+function catmullRomScalar(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return (
+    0.5 *
+    (2 * p1 +
+      (-p0 + p2) * t +
+      (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+      (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+  );
+}
+
+function buildRoadSplineSamples(road: RoadSegment, stepMeters = 0.65): RoadSplineSample[] {
+  const key = `${road.x1.toFixed(2)},${road.z1.toFixed(2)},${road.x2.toFixed(2)},${road.z2.toFixed(2)},${road.isBridge ? 1 : 0},${stepMeters.toFixed(2)}`;
+  const cached = roadSplineCache.get(key);
+  if (cached) return cached;
+
+  const dx = road.x2 - road.x1;
+  const dz = road.z2 - road.z1;
+  const len = Math.hypot(dx, dz);
+  if (len <= 0.1) {
+    const trivial = [{ x: road.x1, z: road.z1, tx: 0, tz: 1, t: 0 }];
+    roadSplineCache.set(key, trivial);
+    return trivial;
+  }
+
+  const fx = dx / len;
+  const fz = dz / len;
+  // Perpendicular normal
+  const nx = -fz;
+  const nz = fx;
+
+  let ctrl: Array<[number, number]>;
+  if (road.isBridge || len < 4.5) {
+    ctrl = [
+      [road.x1, road.z1],
+      [road.x1 + dx * 0.33, road.z1 + dz * 0.33],
+      [road.x1 + dx * 0.67, road.z1 + dz * 0.67],
+      [road.x2, road.z2],
+    ];
+  } else {
+    const hash = Math.sin(
+      road.x1 * 12.9898 + road.z1 * 78.233 + road.x2 * 37.719 + road.z2 * 19.131
+    );
+    const sign = hash >= 0 ? 1 : -1;
+    const amp = len > 14 ? Math.min(2.6, len * 0.075) : Math.min(0.65, len * 0.045);
+    const wave = 0.55 + Math.abs(hash) * 0.45;
+    ctrl = [
+      [road.x1, road.z1],
+      [
+        road.x1 + dx * 0.33 + nx * amp * wave * sign,
+        road.z1 + dz * 0.33 + nz * amp * wave * sign,
+      ],
+      [
+        road.x1 + dx * 0.67 - nx * amp * wave * 0.65 * sign,
+        road.z1 + dz * 0.67 - nz * amp * wave * 0.65 * sign,
+      ],
+      [road.x2, road.z2],
+    ];
+  }
+
+  // Ghost endpoints preserve exact C1 start/end anchors
+  const pPre: [number, number] = [2 * ctrl[0][0] - ctrl[1][0], 2 * ctrl[0][1] - ctrl[1][1]];
+  const pPost: [number, number] = [2 * ctrl[3][0] - ctrl[2][0], 2 * ctrl[3][1] - ctrl[2][1]];
+  const ext = [pPre, ctrl[0], ctrl[1], ctrl[2], ctrl[3], pPost];
+
+  const count = Math.max(8, Math.ceil(len / stepMeters));
+  const rawPts: Array<{ x: number; z: number; t: number }> = [];
+
+  for (let i = 0; i <= count; i++) {
+    const globalT = i / count;
+    const scaled = globalT * 3;
+    const span = Math.min(2, Math.floor(scaled));
+    const localT = scaled - span;
+    const a = ext[span];
+    const b = ext[span + 1];
+    const c = ext[span + 2];
+    const d = ext[span + 3];
+    rawPts.push({
+      x: catmullRomScalar(a[0], b[0], c[0], d[0], localT),
+      z: catmullRomScalar(a[1], b[1], c[1], d[1], localT),
+      t: globalT,
+    });
+  }
+
+  const samples: RoadSplineSample[] = rawPts.map((pt, idx) => {
+    const prev = rawPts[Math.max(0, idx - 1)];
+    const next = rawPts[Math.min(rawPts.length - 1, idx + 1)];
+    const txRaw = next.x - prev.x;
+    const tzRaw = next.z - prev.z;
+    const tLen = Math.max(0.0001, Math.hypot(txRaw, tzRaw));
+    return {
+      x: pt.x,
+      z: pt.z,
+      tx: txRaw / tLen,
+      tz: tzRaw / tLen,
+      t: pt.t,
+    };
+  });
+
+  if (roadSplineCache.size > 256) {
+    roadSplineCache.clear();
+  }
+  roadSplineCache.set(key, samples);
+  return samples;
+}
+
+export const TerrainEngine = {
+  CHUNK_SIZE: 128,
+  WATER_LEVEL: -2.25,
+  VILLAGE_CENTER_X: 18,
+  VILLAGE_CENTER_Z: 0,
+  WATERFALL_X: -26,
+  WATERFALL_Z: -34,
+  ARCH_X: -15,
+  ARCH_Z: -33,
+  activePreset: EnvironmentPreset.TEMPERATE_VALLEY as EnvironmentPreset,
+
+  configure(config: WorldConfig): void {
+    this.activePreset = config.environmentPreset;
+  },
+
+  getChunkCoords(x: number, z: number): [number, number] {
+    return [Math.floor(x / this.CHUNK_SIZE), Math.floor(z / this.CHUNK_SIZE)];
+  },
+
+  getRoadSplineSamples(road: RoadSegment, stepMeters = 0.65): RoadSplineSample[] {
+    return buildRoadSplineSamples(road, stepMeters);
+  },
+
+  getHeight(x: number, z: number): number {
+    const mountainAmp = this.activePreset === EnvironmentPreset.ALPINE_FRONTIER ? 1.38 : 1.0;
+    const riverSpread = this.activePreset === EnvironmentPreset.RIVER_ARCHIPELAGO ? 64 : 48;
+
+    const broad =
+      Math.sin(x * 0.032) * Math.cos(z * 0.028) * 3.1 + Math.sin((x + z) * 0.017) * 2.2;
+    const ridge = (1 - Math.abs(Math.sin(x * 0.041 - z * 0.034))) * 1.15;
+    const detail =
+      Math.sin(x * 0.11 + 0.7) * Math.cos(z * 0.09 - 0.4) * 0.55 +
+      Math.cos(x * 0.23 - z * 0.19) * 0.18;
+
+    const eastRise = x > 34 ? Math.min(9.5, (x - 34) * 0.14 * mountainAmp) : 0;
+    const northCliff = z < -36 ? Math.min(12.5, (-36 - z) * 0.28 * mountainAmp) : 0;
+
+    const riverCenterX = -20 + Math.sin(z * 0.055) * 6.5;
+    const riverDist = Math.abs(x - riverCenterX);
+    const riverCarve = Math.exp(-(riverDist * riverDist) / riverSpread) * 4.6;
+
+    const lakeDist = Math.hypot(x - 10, z - 44);
+    const lakeCarve = Math.exp(-(lakeDist * lakeDist) / 140) * 4.4;
+
+    let h = broad + ridge * 0.45 + detail + eastRise + northCliff - riverCarve - lakeCarve;
+
+    const distToVillage = Math.hypot(x - this.VILLAGE_CENTER_X, z - this.VILLAGE_CENTER_Z);
+    if (distToVillage < 28) {
+      const blend = Math.max(0, Math.min(1, 1 - distToVillage / 28));
+      const smoothBlend = blend * blend * (3 - 2 * blend);
+      h = h * (1 - smoothBlend) + 0.66 * smoothBlend;
+    }
+
+    const distToOakhaven = Math.hypot(x + 41, z - 11);
+    if (distToOakhaven < 22.5) {
+      const rawBlend = Math.max(0, Math.min(1, (22.5 - distToOakhaven) / 11.5));
+      const smoothBlend = rawBlend * rawBlend * (3 - 2 * rawBlend);
+      h = h * (1 - smoothBlend) + 0.55 * smoothBlend;
+    }
+
+    const distToSpawn = Math.hypot(x, z);
+    if (distToSpawn < 8) {
+      const blend = Math.max(0, Math.min(1, 1 - distToSpawn / 8));
+      h = h * (1 - blend * 0.7) + 0.85 * (blend * 0.7);
+    }
+
+    return h;
+  },
+
+  distToSegment(px: number, pz: number, x1: number, z1: number, x2: number, z2: number): number {
+    const vx = x2 - x1;
+    const vz = z2 - z1;
+    const lenSq = vx * vx + vz * vz;
+    if (lenSq < 0.001) return Math.hypot(px - x1, pz - z1);
+    const t = Math.max(0, Math.min(1, ((px - x1) * vx + (pz - z1) * vz) / lenSq));
+    return Math.hypot(px - (x1 + t * vx), pz - (z1 + t * vz));
+  },
+
+  getClosestRoadPoint(
+    px: number,
+    pz: number,
+    road: RoadSegment
+  ): { dist: number; cx: number; cz: number; tx: number; tz: number; t: number } {
+    // Quick bounding-box reject before scanning spline samples
+    const pad = road.width + 6;
+    const minX = Math.min(road.x1, road.x2) - pad;
+    const maxX = Math.max(road.x1, road.x2) + pad;
+    const minZ = Math.min(road.z1, road.z2) - pad;
+    const maxZ = Math.max(road.z1, road.z2) + pad;
+    if (px < minX || px > maxX || pz < minZ || pz > maxZ) {
+      return { dist: Number.MAX_VALUE, cx: road.x1, cz: road.z1, tx: 0, tz: 1, t: 0 };
+    }
+
+    const samples = buildRoadSplineSamples(road, 0.85);
+    let bestDistSq = Number.MAX_VALUE;
+    let bestCx = samples[0].x;
+    let bestCz = samples[0].z;
+    let bestTx = samples[0].tx;
+    let bestTz = samples[0].tz;
+    let bestT = 0;
+
+    for (let i = 0; i < samples.length - 1; i++) {
+      const a = samples[i];
+      const b = samples[i + 1];
+      const vx = b.x - a.x;
+      const vz = b.z - a.z;
+      const lenSq = vx * vx + vz * vz;
+      const segT =
+        lenSq > 0.0001
+          ? Math.max(0, Math.min(1, ((px - a.x) * vx + (pz - a.z) * vz) / lenSq))
+          : 0;
+      const qx = a.x + vx * segT;
+      const qz = a.z + vz * segT;
+      const dSq = (px - qx) * (px - qx) + (pz - qz) * (pz - qz);
+      if (dSq < bestDistSq) {
+        bestDistSq = dSq;
+        bestCx = qx;
+        bestCz = qz;
+        bestTx = a.tx;
+        bestTz = a.tz;
+        bestT = a.t + (b.t - a.t) * segT;
+      }
+    }
+
+    return {
+      dist: Math.sqrt(bestDistSq),
+      cx: bestCx,
+      cz: bestCz,
+      tx: bestTx,
+      tz: bestTz,
+      t: bestT,
+    };
+  },
+
+  getRoadConformedHeight(x: number, z: number, roads: RoadSegment[]): number {
+    const rawH = this.getHeight(x, z);
+    if (roads.length === 0 || rawH < this.WATER_LEVEL + 0.05) return rawH;
+
+    let totalWeight = 0;
+    let targetWeightedH = 0;
+
+    for (const rd of roads) {
+      if (rd.isBridge) continue;
+      const info = this.getClosestRoadPoint(x, z, rd);
+      const innerHalf = rd.width * 0.5;
+      const outerShoulder = innerHalf + 1.4;
+      if (info.dist >= outerShoulder) continue;
+
+      // Level lateral cross-slope smoothly to centerline height along road tangent
+      const centerH =
+        (this.getHeight(info.cx, info.cz) * 2 +
+          this.getHeight(info.cx + info.tx * 0.65, info.cz + info.tz * 0.65) +
+          this.getHeight(info.cx - info.tx * 0.65, info.cz - info.tz * 0.65)) *
+        0.25;
+
+      let blend: number;
+      if (info.dist <= innerHalf) {
+        blend = 0.85;
+      } else {
+        const u = 1 - (info.dist - innerHalf) / (outerShoulder - innerHalf);
+        blend = u * u * (3 - 2 * u) * 0.85;
+      }
+      targetWeightedH += centerH * blend;
+      totalWeight += blend;
+    }
+
+    if (totalWeight <= 0.0001) return rawH;
+    const clampedW = Math.min(0.92, totalWeight);
+    const roadAvgH = targetWeightedH / totalWeight;
+    return rawH * (1 - clampedW) + roadAvgH * clampedW;
+  },
+
+  getBridgeDeckHeight(x: number, z: number, road: RoadSegment, t?: number): number {
+    const baseTerrain = this.getHeight(x, z);
+    const waterDeck = this.WATER_LEVEL + 0.86;
+    const u = t !== undefined ? t : this.getClosestRoadPoint(x, z, road).t;
+    const archLift = Math.sin(u * Math.PI) * 0.34;
+    const startH = this.getHeight(road.x1, road.z1);
+    const endH = this.getHeight(road.x2, road.z2);
+    if (u < 0.14) {
+      const s = u / 0.14;
+      const sm = s * s * (3 - 2 * s);
+      const target = Math.max(baseTerrain, waterDeck + archLift);
+      return startH * (1 - sm) + target * sm;
+    }
+    if (u > 0.86) {
+      const s = (1 - u) / 0.14;
+      const sm = s * s * (3 - 2 * s);
+      const target = Math.max(baseTerrain, waterDeck + archLift);
+      return endH * (1 - sm) + target * sm;
+    }
+    return Math.max(baseTerrain, waterDeck + archLift);
+  },
+
+  getSurfaceHeight(x: number, z: number, roads: RoadSegment[]): number {
+    const terrainH = this.getRoadConformedHeight(x, z, roads);
+    for (const rd of roads) {
+      if (!rd.isBridge) continue;
+      const d = this.distToSegment(x, z, rd.x1, rd.z1, rd.x2, rd.z2);
+      if (d <= rd.width * 0.65) {
+        return Math.max(terrainH, this.getBridgeDeckHeight(x, z, rd) + 0.14);
+      }
+    }
+    return terrainH;
+  },
+
+  getRoadProximity(x: number, z: number, roads: RoadSegment[]): number {
+    let best = Number.MAX_VALUE;
+    for (const rd of roads) {
+      if (rd.isBridge) continue;
+      const info = this.getClosestRoadPoint(x, z, rd);
+      const norm = info.dist / Math.max(1, rd.width);
+      if (norm < best) best = norm;
+    }
+    return best;
+  },
+
+  isOnRoad(x: number, z: number, roads: RoadSegment[], extraMarginMeters = 0.65): boolean {
+    for (const rd of roads) {
+      const info = this.getClosestRoadPoint(x, z, rd);
+      if (info.dist <= rd.width * 0.62 + extraMarginMeters) {
+        return true;
+      }
+    }
+    return false;
+  },
+
+  getBiome(x: number, z: number): TerrainBiome {
+    const h = this.getHeight(x, z);
+    if (h < this.WATER_LEVEL) return TerrainBiome.WATER;
+    if (h < this.WATER_LEVEL + 0.85) return TerrainBiome.BEACH;
+    if (h > 4.4) return TerrainBiome.MOUNTAIN;
+    if (h > 2.3) return TerrainBiome.HIGHLAND;
+    if (Math.hypot(x - this.VILLAGE_CENTER_X, z - this.VILLAGE_CENTER_Z) < 25) return TerrainBiome.VALLEY;
+    if (Math.sin(x * 0.08 + z * 0.06) > 0.1) return TerrainBiome.FOREST;
+    return TerrainBiome.VALLEY;
+  },
+
+  getSlope(x: number, z: number): number {
+    const step = 1.5;
+    const hL = this.getHeight(x - step, z);
+    const hR = this.getHeight(x + step, z);
+    const hD = this.getHeight(x, z - step);
+    const hU = this.getHeight(x, z + step);
+    const dx = (hR - hL) / (2 * step);
+    const dz = (hU - hD) / (2 * step);
+    return Math.hypot(dx, dz);
+  },
+
+  isWater(x: number, z: number): boolean {
+    return this.getHeight(x, z) < this.WATER_LEVEL;
+  },
+
+  isValidBuildSite(
+    x: number,
+    z: number,
+    width: number,
+    depth: number,
+    existingBuildings: Building[],
+    resourceNodes: ResourceNode[],
+    ignoreBuildingId: string | null = null
+  ): boolean {
+    const halfW = width * 0.5 + 1.2;
+    const halfD = depth * 0.5 + 1.2;
+    const samplePoints: Array<[number, number]> = [
+      [x, z],
+      [x - halfW, z - halfD],
+      [x + halfW, z - halfD],
+      [x - halfW, z + halfD],
+      [x + halfW, z + halfD],
+    ];
+
+    let minH = Number.MAX_VALUE;
+    let maxH = -Number.MAX_VALUE;
+    for (const [px, pz] of samplePoints) {
+      const h = this.getHeight(px, pz);
+      if (h < this.WATER_LEVEL + 0.55) return false;
+      if (this.getSlope(px, pz) > 0.52) return false;
+      if (h < minH) minH = h;
+      if (h > maxH) maxH = h;
+    }
+    if (maxH - minH > 1.7) return false;
+
+    for (const b of existingBuildings) {
+      if (b.id === ignoreBuildingId) continue;
+      const minSepX = (width + getBuildingWidth(b)) * 0.5 + 2.2;
+      const minSepZ = (depth + getBuildingDepth(b)) * 0.5 + 2.2;
+      if (Math.abs(x - b.x) < minSepX && Math.abs(z - b.z) < minSepZ) {
+        return false;
+      }
+    }
+
+    for (const node of resourceNodes) {
+      if (node.remaining <= 0) continue;
+      const radius = Math.max(width, depth) * 0.5 + 1.4;
+      if (Math.hypot(x - node.x, z - node.z) < radius) {
+        return false;
+      }
+    }
+
+    return true;
+  },
+
+  isPointInsideBuilding(px: number, pz: number, building: Building, padding = 0): boolean {
+    const dx = px - building.x;
+    const dz = pz - building.z;
+    const rotDeg = building.rotationDeg;
+    const w = getBuildingWidth(building);
+    const d = getBuildingDepth(building);
+    let lx = dx;
+    let lz = dz;
+    if (Math.abs(rotDeg % 360) >= 0.01) {
+      const rad = (-rotDeg * Math.PI) / 180;
+      const c = Math.cos(rad);
+      const s = Math.sin(rad);
+      lx = dx * c - dz * s;
+      lz = dx * s + dz * c;
+    }
+    // Note: in Kotlin `isPointInsideBuilding` checked against `building.type.width` with rotation applied to (dx, dz).
+    // Let's preserve exact footprint orientation!
+    if (Math.abs(rotDeg % 360) >= 0.01) {
+      const origW = Math.abs(building.rotationDeg % 180) === 90 ? d : w;
+      const origD = Math.abs(building.rotationDeg % 180) === 90 ? w : d;
+      return Math.abs(lx) < origW * 0.5 + padding && Math.abs(lz) < origD * 0.5 + padding;
+    }
+    return Math.abs(lx) < w * 0.5 + padding && Math.abs(lz) < d * 0.5 + padding;
+  },
+};

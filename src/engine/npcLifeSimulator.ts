@@ -1,0 +1,653 @@
+import { VillagePolicy } from '../model/blueprintModels';
+import {
+  Building,
+  BuildingType,
+  ConstructionProject,
+  LIFE_STAGE_DISPLAY,
+  LifeStage,
+  NpcAccessory,
+  NpcAppearance,
+  NpcEntity,
+  NpcLodTier,
+  OCCUPATION_INFO,
+  Occupation,
+  Personality,
+  RoadSegment,
+  SettlementEconomy,
+  SettlementRegion,
+  WEATHER_INFO,
+  WeatherType,
+  WorldTimeState,
+  getHousingCapacity,
+  getTimeHour,
+} from '../model/worldModels';
+import { EconomyEngine } from './economyEngine';
+import { NavigationEngine } from './navigationEngine';
+import { TerrainEngine } from './terrainEngine';
+
+export interface NpcTickResult {
+  npcs: NpcEntity[];
+  economy: SettlementEconomy;
+  regions: SettlementRegion[];
+  events: string[];
+}
+
+function lerpAngleDeg(fromDeg: number, toDeg: number, factor: number): number {
+  let diff = ((toDeg - fromDeg + 540) % 360) - 180;
+  if (diff < -180) diff += 360;
+  return fromDeg + diff * Math.max(0, Math.min(1, factor));
+}
+
+export const NpcLifeSimulator = {
+  appearanceForOccupation(
+    base: NpcAppearance,
+    occupation: Occupation,
+    lifeStage: LifeStage
+  ): NpcAppearance {
+    const effectiveRole =
+      lifeStage === LifeStage.CHILD || lifeStage === LifeStage.STUDENT
+        ? Occupation.STUDENT
+        : occupation;
+
+    let accessory = NpcAccessory.NONE;
+    switch (effectiveRole) {
+      case Occupation.FARMER:
+        accessory = NpcAccessory.STRAW_HAT;
+        break;
+      case Occupation.WOODCUTTER:
+      case Occupation.BLACKSMITH:
+        accessory = NpcAccessory.WORK_HAT;
+        break;
+      case Occupation.MINER:
+        accessory = NpcAccessory.MINER_LAMP_HELMET;
+        break;
+      case Occupation.MERCHANT:
+        accessory = NpcAccessory.MERCHANT_SASH;
+        break;
+      case Occupation.BUILDER:
+        accessory = NpcAccessory.BUILDER_HARD_HAT;
+        break;
+      case Occupation.STUDENT:
+        accessory = NpcAccessory.STUDENT_SATCHEL;
+        break;
+      case Occupation.GUARD:
+        accessory = NpcAccessory.GUARD_CREST;
+        break;
+      case Occupation.UNEMPLOYED:
+        accessory = NpcAccessory.NONE;
+        break;
+    }
+
+    const occInfo = OCCUPATION_INFO[effectiveRole];
+    return {
+      ...base,
+      outfitPrimaryHex: occInfo.primaryColorHex,
+      outfitAccentHex: occInfo.accentColorHex,
+      accessory,
+    };
+  },
+
+  stepNpcs(params: {
+    npcs: NpcEntity[];
+    buildings: Building[];
+    roads: RoadSegment[];
+    regions: SettlementRegion[];
+    economy: SettlementEconomy;
+    time: WorldTimeState;
+    weather: WeatherType;
+    activeProject: ConstructionProject | null;
+    playerX: number;
+    playerZ: number;
+    unlockedTechIds: string[];
+    policy: VillagePolicy;
+    dtSeconds: number;
+    gameMinutesElapsed: number;
+    dayRolledOver: boolean;
+  }): NpcTickResult {
+    const {
+      npcs,
+      buildings,
+      roads,
+      regions,
+      economy,
+      time,
+      weather,
+      activeProject,
+      playerX,
+      playerZ,
+      unlockedTechIds,
+      policy,
+      dtSeconds,
+      gameMinutesElapsed,
+      dayRolledOver,
+    } = params;
+
+    let curEconomy = economy;
+    let food = economy.foodSupply;
+    let wood = economy.woodSupply;
+    let stone = economy.stoneSupply;
+    let ore = economy.oreSupply;
+    let treasury = economy.treasury;
+    const events: string[] = [];
+
+    const farm = buildings.find((b) => b.type === BuildingType.FARM);
+    const market = buildings.find((b) => b.type === BuildingType.MARKET);
+    const quarry = buildings.find((b) => b.type === BuildingType.QUARRY);
+    const workshop = buildings.find((b) => b.type === BuildingType.WORKSHOP);
+    const well = buildings.find((b) => b.type === BuildingType.WELL);
+    const guardhouse = buildings.find((b) => b.type === BuildingType.GUARDHOUSE);
+    const dock = buildings.find((b) => b.type === BuildingType.DOCK);
+    const forge = buildings.find((b) => b.type === BuildingType.FORGE);
+
+    const caravanStops: Array<[number, number]> = [
+      [market?.x ?? 18, market?.z ?? -10],
+      [dock?.x ?? -34, dock?.z ?? 14],
+      [forge?.x ?? 58, forge?.z ?? -14],
+    ];
+
+    const hour = getTimeHour(time);
+
+    const updated: NpcEntity[] = npcs.map((npc, idx) => {
+      let cur = npc;
+      const distToPlayer = Math.hypot(cur.x - playerX, cur.z - playerZ);
+      const lodTier = distToPlayer <= 54 ? NpcLodTier.FULL : NpcLodTier.BACKGROUND;
+
+      // 1. Aging & life stage progression
+      if (dayRolledOver && time.day % 12 === 0) {
+        const newAge = cur.ageYears + 1;
+        const newStage =
+          newAge < 8
+            ? LifeStage.CHILD
+            : newAge < 16
+              ? LifeStage.STUDENT
+              : newAge < 60
+                ? LifeStage.ADULT
+                : LifeStage.ELDER;
+        if (newStage !== cur.lifeStage) {
+          let newOcc = cur.occupation;
+          if (newStage === LifeStage.STUDENT) {
+            newOcc = Occupation.STUDENT;
+          } else if (newStage === LifeStage.ADULT && cur.occupation === Occupation.STUDENT) {
+            const choices = [
+              Occupation.FARMER,
+              Occupation.WOODCUTTER,
+              Occupation.MINER,
+              Occupation.MERCHANT,
+            ];
+            newOcc = choices[Math.floor(Math.random() * choices.length)];
+          } else if (newStage === LifeStage.ELDER) {
+            newOcc = Occupation.UNEMPLOYED;
+          }
+          cur = {
+            ...cur,
+            ageYears: newAge,
+            lifeStage: newStage,
+            occupation: newOcc,
+            appearance: this.appearanceForOccupation(cur.appearance, newOcc, newStage),
+            memoryLog: [
+              ...cur.memoryLog,
+              `Memasuki fase ${LIFE_STAGE_DISPLAY[newStage]} pada usia ${newAge} th.`,
+            ].slice(-8),
+          };
+          events.push(
+            `${cur.name} tumbuh menjadi ${LIFE_STAGE_DISPLAY[newStage]} (${OCCUPATION_INFO[newOcc].displayName}).`
+          );
+        } else {
+          cur = { ...cur, ageYears: newAge };
+        }
+      }
+
+      // 2. Needs decay
+      let newEnergy = Math.max(0, Math.min(100, cur.energy - gameMinutesElapsed * 0.045));
+      let newHunger = Math.max(0, Math.min(100, cur.hunger - gameMinutesElapsed * 0.055));
+      let newSocial = Math.max(0, Math.min(100, cur.social - gameMinutesElapsed * 0.03));
+      let coins = cur.coins;
+
+      if (newHunger < 35 && food > 0) {
+        food -= 1;
+        newHunger = Math.min(100, newHunger + 48);
+      }
+
+      // 3. Decide destination & action
+      const home =
+        buildings.find((b) => b.id === cur.homeBuildingId) ??
+        buildings.find(
+          (b) => b.type === BuildingType.STARTER_HOUSE || b.type === BuildingType.PLAYER_CABIN
+        );
+      const isStormShelter =
+        weather === WeatherType.BADAI_PETIR &&
+        cur.occupation !== Occupation.GUARD &&
+        !cur.isCaravan;
+      const isSleepTime = (hour >= 22 || hour < 6 || newEnergy < 18) && !cur.isCaravan;
+      const assignedAsBuilder = activeProject?.assignedWorkerIds.includes(cur.id) === true;
+      let caravanIdx = cur.caravanRouteIndex;
+
+      let destX: number;
+      let destZ: number;
+      let actionText: string;
+
+      if (isSleepTime && home) {
+        destX = home.x;
+        destZ = home.z + 1.4;
+        actionText =
+          hour >= 22 || hour < 6 ? 'Beristirahat di Rumah' : 'Tidur Memulihkan Energi';
+      } else if (isStormShelter && home) {
+        destX = home.x;
+        destZ = home.z + 1.2;
+        actionText = 'Berteduh dari Badai Petir';
+      } else if (assignedAsBuilder && activeProject) {
+        const slotOffset = activeProject.assignedWorkerIds.indexOf(cur.id) === 0 ? -2.0 : 2.0;
+        destX = activeProject.x + slotOffset;
+        destZ = activeProject.z + 1.8;
+        actionText = `Membangun ${activeProject.targetName}`;
+      } else if (cur.isCaravan) {
+        const stop = caravanStops[caravanIdx % caravanStops.length];
+        const stopName =
+          caravanIdx % caravanStops.length === 0
+            ? 'Pasar Everdale'
+            : caravanIdx % caravanStops.length === 1
+              ? 'Pelabuhan Oakhaven'
+              : 'Pos Tambang Ironcrest';
+        destX = stop[0];
+        destZ = stop[1];
+        actionText = `Karavan Dagang ke ${stopName}`;
+      } else if ((hour >= 17 && hour <= 20) || newSocial < 32) {
+        const regionCenter = regions.find((r) => r.id === cur.homeRegionId);
+        const hxBase = regionCenter?.centerX ?? well?.x ?? TerrainEngine.VILLAGE_CENTER_X;
+        const hzBase = regionCenter?.centerZ ?? well?.z ?? TerrainEngine.VILLAGE_CENTER_Z;
+        const angle = idx * 0.9 + time.minuteOfDay * 0.01;
+        destX = hxBase + Math.cos(angle) * 2.6;
+        destZ = hzBase + Math.sin(angle) * 2.6;
+        actionText = 'Bersosialisasi dengan Warga';
+      } else if (cur.homeRegionId === 'reg_oakhaven') {
+        if (cur.occupation === Occupation.WOODCUTTER) {
+          destX = -47;
+          destZ = 22;
+          actionText = 'Menebang Kayu Oakhaven';
+        } else if (cur.occupation === Occupation.GUARD) {
+          destX = -35;
+          destZ = 14;
+          actionText = 'Menjaga Dermaga Oakhaven';
+        } else {
+          destX = dock?.x ?? -34;
+          destZ = dock?.z ?? 14;
+          actionText = 'Mengelola Dermaga Sungai';
+        }
+      } else if (cur.homeRegionId === 'reg_ironcrest') {
+        if (cur.occupation === Occupation.BLACKSMITH) {
+          destX = forge?.x ?? 58;
+          destZ = forge?.z ?? -14;
+          actionText = 'Menempa Baja Ironcrest';
+        } else {
+          destX = 64;
+          destZ = -12;
+          actionText = 'Menambang Bijih Besi';
+        }
+      } else {
+        switch (cur.occupation) {
+          case Occupation.FARMER:
+            destX = farm?.x ?? 11;
+            destZ = farm?.z ?? 7;
+            actionText = 'Mengelola Ladang Gandum';
+            break;
+          case Occupation.WOODCUTTER:
+            destX = 3;
+            destZ = -15;
+            actionText = 'Menebang Kayu Hutan';
+            break;
+          case Occupation.MINER:
+            destX = quarry?.x ?? 34;
+            destZ = quarry?.z ?? -3;
+            actionText = 'Menambang Batu & Bijih';
+            break;
+          case Occupation.MERCHANT:
+            destX = market?.x ?? 18;
+            destZ = market?.z ?? -10;
+            actionText = 'Berdagang di Pasar Everdale';
+            break;
+          case Occupation.BLACKSMITH:
+            destX = workshop?.x ?? market?.x ?? 18;
+            destZ = workshop?.z ?? 3;
+            actionText = 'Menempa Perkakas';
+            break;
+          case Occupation.GUARD: {
+            const patrolAngle = time.minuteOfDay * 0.025 + idx;
+            destX = (guardhouse?.x ?? TerrainEngine.VILLAGE_CENTER_X) + Math.cos(patrolAngle) * 11;
+            destZ = (guardhouse?.z ?? TerrainEngine.VILLAGE_CENTER_Z) + Math.sin(patrolAngle) * 11;
+            actionText = 'Berpatroli Menjaga Desa';
+            break;
+          }
+          case Occupation.STUDENT:
+            destX = well?.x ?? 18;
+            destZ = (well?.z ?? 0) + 2;
+            actionText = 'Belajar & Membantu Warga';
+            break;
+          case Occupation.BUILDER:
+            destX = market?.x ?? 18;
+            destZ = market?.z ?? 0;
+            actionText = 'Memeriksa Infrastruktur';
+            break;
+          default:
+            destX = well?.x ?? 18;
+            destZ = well?.z ?? 0;
+            actionText = 'Berjalan-jalan Santai';
+            break;
+        }
+      }
+
+      // 4. Grid A* pathfinding + LOD movement
+      const distToDest = Math.hypot(destX - cur.x, destZ - cur.z);
+      let nextX = cur.x;
+      let nextZ = cur.z;
+      let waypoints = cur.waypoints;
+      let nextFacingDeg = cur.facingDeg;
+
+      if (distToDest > 0.9) {
+        const speed = cur.isCaravan ? 3.1 : isStormShelter ? 3.4 : 2.3;
+        if (lodTier === NpcLodTier.FULL) {
+          const lastWp = waypoints[waypoints.length - 1];
+          const needReplan =
+            waypoints.length === 0 ||
+            Math.hypot(lastWp[0] - destX, lastWp[1] - destZ) > 3.5;
+          if (needReplan) {
+            waypoints = NavigationEngine.findPath(cur.x, cur.z, destX, destZ, buildings, roads);
+          }
+          const wp = waypoints[0] ?? [destX, destZ];
+          const dx = wp[0] - cur.x;
+          const dz = wp[1] - cur.z;
+          const wpDist = Math.hypot(dx, dz);
+          if (wpDist < 1.1 && waypoints.length > 0) {
+            waypoints = waypoints.slice(1);
+          } else if (wpDist > 0.05) {
+            const step = Math.min(wpDist, speed * dtSeconds);
+            nextX += (dx / wpDist) * step;
+            nextZ += (dz / wpDist) * step;
+            const desiredDeg = (Math.atan2(dx, dz) * 180) / Math.PI;
+            nextFacingDeg = lerpAngleDeg(cur.facingDeg, desiredDeg, 0.35);
+          }
+        } else {
+          const bridge = roads.find((r) => r.isBridge);
+          const bridgeMidX = bridge ? (bridge.x1 + bridge.x2) * 0.5 : -19;
+          const bridgeMidZ = bridge ? (bridge.z1 + bridge.z2) * 0.5 : 0;
+          const crossesRiver =
+            (cur.x < -21 && destX > -12) || (cur.x > -12 && destX < -21);
+          const [stepTargetX, stepTargetZ] =
+            crossesRiver && Math.hypot(cur.x - bridgeMidX, cur.z - bridgeMidZ) > 3.5
+              ? [bridgeMidX, bridgeMidZ]
+              : [destX, destZ];
+          const stepDx = stepTargetX - cur.x;
+          const stepDz = stepTargetZ - cur.z;
+          const stepDist = Math.hypot(stepDx, stepDz);
+          if (stepDist > 0.05) {
+            const step = Math.min(stepDist, speed * dtSeconds);
+            nextX += (stepDx / stepDist) * step;
+            nextZ += (stepDz / stepDist) * step;
+            const desiredDeg = (Math.atan2(stepDx, stepDz) * 180) / Math.PI;
+            nextFacingDeg = lerpAngleDeg(cur.facingDeg, desiredDeg, 0.35);
+          }
+        }
+      } else {
+        waypoints = [];
+        if (assignedAsBuilder && activeProject) {
+          const bDx = activeProject.x - cur.x;
+          const bDz = activeProject.z - cur.z;
+          if (Math.hypot(bDx, bDz) > 0.2) {
+            nextFacingDeg = (Math.atan2(bDx, bDz) * 180) / Math.PI;
+          }
+        }
+        if (cur.isCaravan) {
+          const arrivedRegion =
+            caravanIdx % caravanStops.length === 0
+              ? 'Desa Everdale'
+              : caravanIdx % caravanStops.length === 1
+                ? 'Pelabuhan Oakhaven'
+                : 'Pos Tambang Ironcrest';
+          curEconomy = EconomyEngine.processCaravanTrade(curEconomy, cur.name, arrivedRegion);
+          food = curEconomy.foodSupply;
+          wood = curEconomy.woodSupply;
+          ore = curEconomy.oreSupply;
+          treasury = curEconomy.treasury;
+          caravanIdx = (caravanIdx + 1) % caravanStops.length;
+        } else if (isSleepTime) {
+          newEnergy = Math.min(100, newEnergy + gameMinutesElapsed * 0.28);
+        } else if (actionText.startsWith('Bersosialisasi')) {
+          newSocial = Math.min(100, newSocial + gameMinutesElapsed * 0.25);
+        }
+      }
+
+      // 5. Work output & skill progression ticks
+      let nextSkill = cur.skillLevel;
+      let nextMemory = cur.memoryLog;
+      if (distToDest < 3.0 && !isSleepTime && !isStormShelter && !cur.isCaravan) {
+        const workFactor = (gameMinutesElapsed / 45) * (1 + cur.skillLevel * 0.1);
+        const weatherCropMult =
+          cur.occupation === Occupation.FARMER ? WEATHER_INFO[weather].cropGrowthMultiplier : 1;
+        const farmTechBonus = unlockedTechIds.includes('tech_irrigation') ? 1 : 0;
+        const policyFoodBonus = policy === VillagePolicy.FOOD_SUBSIDY ? 1 : 0;
+        const steelTechBonus = unlockedTechIds.includes('tech_steel_forging') ? 1 : 0;
+        if (Math.random() < workFactor * weatherCropMult * 0.35) {
+          switch (cur.occupation) {
+            case Occupation.FARMER:
+              food += 2 + farmTechBonus + policyFoodBonus;
+              coins += 3;
+              break;
+            case Occupation.WOODCUTTER:
+              wood += 1 + steelTechBonus;
+              coins += 3;
+              break;
+            case Occupation.MINER:
+              stone += 1 + steelTechBonus;
+              if (Math.random() < 0.38 + steelTechBonus * 0.2) ore += 1;
+              coins += 4;
+              break;
+            case Occupation.MERCHANT:
+              treasury += 5;
+              coins += 5;
+              break;
+            case Occupation.BLACKSMITH:
+              if (ore > 0) {
+                ore -= 1;
+                treasury += 9 + steelTechBonus * 4;
+                coins += 6;
+              }
+              break;
+            default:
+              break;
+          }
+          if (nextSkill < 5 && cur.occupation !== Occupation.UNEMPLOYED && Math.random() < 0.08) {
+            nextSkill += 1;
+            nextMemory = [
+              ...nextMemory,
+              `Keahlian ${OCCUPATION_INFO[cur.occupation].displayName} meningkat ke Lv.${nextSkill}.`,
+            ].slice(-8);
+          }
+        }
+      }
+
+      const updatedEnergy =
+        isSleepTime && distToDest < 2.2
+          ? Math.min(100, newEnergy + gameMinutesElapsed * 0.32)
+          : newEnergy;
+      const policyHappyBonus = policy === VillagePolicy.TAX_RELIEF ? 10 : 0;
+      const happiness = Math.max(
+        10,
+        Math.min(100, (updatedEnergy + newHunger + newSocial) / 3 + policyHappyBonus)
+      );
+
+      return {
+        ...cur,
+        x: nextX,
+        z: nextZ,
+        y: TerrainEngine.getSurfaceHeight(nextX, nextZ, roads),
+        facingDeg: nextFacingDeg,
+        targetX: destX,
+        targetZ: destZ,
+        waypoints,
+        lodTier,
+        caravanRouteIndex: caravanIdx,
+        energy: updatedEnergy,
+        hunger: newHunger,
+        social: newSocial,
+        happiness,
+        coins,
+        skillLevel: nextSkill,
+        memoryLog: nextMemory,
+        currentAction: actionText,
+      };
+    });
+
+    // 5b. Peer relationship growth among nearby socializing citizens
+    if (hour >= 17 && hour <= 20) {
+      for (let i = 0; i < updated.length; i++) {
+        const a = updated[i];
+        if (!a.currentAction.startsWith('Bersosialisasi')) continue;
+        const peer = updated.find(
+          (b) => b.id !== a.id && Math.hypot(b.x - a.x, b.z - a.z) < 5.5
+        );
+        if (!peer) continue;
+        if (Math.random() < 0.18) {
+          const rels = { ...a.relationships };
+          rels[peer.id] = Math.min(100, (rels[peer.id] ?? 15) + 2);
+          updated[i] = { ...a, relationships: rels };
+        }
+      }
+    }
+
+    // 6. Autonomous marriage & birth
+    if (dayRolledOver) {
+      const housingCap = getHousingCapacity(buildings);
+      const singleAdults = updated.filter(
+        (n) => n.lifeStage === LifeStage.ADULT && n.partnerId === null && !n.isCaravan
+      );
+      if (singleAdults.length >= 2 && Math.random() < 0.25) {
+        const a = singleAdults[0];
+        const b = singleAdults[1];
+        const idxA = updated.findIndex((n) => n.id === a.id);
+        const idxB = updated.findIndex((n) => n.id === b.id);
+        if (idxA >= 0 && idxB >= 0) {
+          updated[idxA] = {
+            ...updated[idxA],
+            partnerId: b.id,
+            memoryLog: [
+              ...updated[idxA].memoryLog,
+              `Menikah dengan ${b.name} pada Hari ${time.day}.`,
+            ].slice(-8),
+          };
+          updated[idxB] = {
+            ...updated[idxB],
+            partnerId: a.id,
+            householdId: a.householdId,
+            homeBuildingId: a.homeBuildingId,
+            memoryLog: [
+              ...updated[idxB].memoryLog,
+              `Menikah dengan ${a.name} pada Hari ${time.day}.`,
+            ].slice(-8),
+          };
+          events.push(`${a.name} dan ${b.name} menikah dan membentuk keluarga bersama!`);
+        }
+      }
+
+      const marriedAdult = updated.find(
+        (n) => n.lifeStage === LifeStage.ADULT && n.partnerId !== null && n.childrenIds.length < 2
+      );
+      if (marriedAdult && updated.length < housingCap && food >= 22 && Math.random() < 0.2) {
+        const childId = `npc_gen_${time.year}_${time.day}_${updated.length + 1}`;
+        const childNames = ['Nadia', 'Kiran', 'Raka', 'Tania', 'Damar', 'Lira', 'Bima'];
+        const childName = childNames[updated.length % childNames.length];
+        const home = buildings.find((b) => b.id === marriedAdult.homeBuildingId);
+        const cx = home?.x ?? TerrainEngine.VILLAGE_CENTER_X;
+        const cz = (home?.z ?? TerrainEngine.VILLAGE_CENTER_Z) + 1.5;
+        const personalities = Object.values(Personality);
+        const child: NpcEntity = {
+          id: childId,
+          name: childName,
+          ageYears: 1,
+          genderPresentation: updated.length % 2 === 0 ? 'Perempuan' : 'Laki-laki',
+          lifeStage: LifeStage.CHILD,
+          personality: personalities[Math.floor(Math.random() * personalities.length)],
+          occupation: Occupation.STUDENT,
+          previousOccupation: Occupation.STUDENT,
+          energy: 95,
+          hunger: 90,
+          social: 90,
+          happiness: 95,
+          coins: 0,
+          skillLevel: 1,
+          householdId: marriedAdult.householdId,
+          homeBuildingId: marriedAdult.homeBuildingId,
+          homeRegionId: marriedAdult.homeRegionId,
+          isCaravan: false,
+          caravanRouteIndex: 0,
+          partnerId: null,
+          parentIds: [marriedAdult.id, ...(marriedAdult.partnerId ? [marriedAdult.partnerId] : [])],
+          childrenIds: [],
+          relationships: {},
+          x: cx,
+          z: cz,
+          y: TerrainEngine.getHeight(cx, cz),
+          facingDeg: 0,
+          targetX: cx,
+          targetZ: cz,
+          waypoints: [],
+          lodTier: NpcLodTier.FULL,
+          currentAction: 'Bermain di Sekitar Rumah',
+          workSpotX: cx,
+          workSpotZ: cz,
+          appearance: this.appearanceForOccupation(
+            {
+              skinColorHex: marriedAdult.appearance.skinColorHex,
+              hairColorHex: marriedAdult.appearance.hairColorHex,
+              outfitPrimaryHex: OCCUPATION_INFO[Occupation.STUDENT].primaryColorHex,
+              outfitAccentHex: OCCUPATION_INFO[Occupation.STUDENT].accentColorHex,
+              accessory: NpcAccessory.STUDENT_SATCHEL,
+            },
+            Occupation.STUDENT,
+            LifeStage.CHILD
+          ),
+          memoryLog: [`Lahir di Desa Everdale pada Tahun ${time.year}, Hari ${time.day}.`],
+        };
+        const p1Idx = updated.findIndex((n) => n.id === marriedAdult.id);
+        if (p1Idx >= 0) {
+          updated[p1Idx] = {
+            ...updated[p1Idx],
+            childrenIds: [...updated[p1Idx].childrenIds, childId],
+          };
+        }
+        if (marriedAdult.partnerId) {
+          const p2Idx = updated.findIndex((n) => n.id === marriedAdult.partnerId);
+          if (p2Idx >= 0) {
+            updated[p2Idx] = {
+              ...updated[p2Idx],
+              childrenIds: [...updated[p2Idx].childrenIds, childId],
+            };
+          }
+        }
+        updated.push(child);
+        food -= 4;
+        events.push(`Kelahiran baru di Everdale: ${childName} lahir dalam keluarga ${marriedAdult.name}!`);
+      }
+    }
+
+    const syncedEcon: SettlementEconomy = {
+      ...curEconomy,
+      foodSupply: Math.max(0, food),
+      woodSupply: Math.max(0, wood),
+      stoneSupply: Math.max(0, stone),
+      oreSupply: Math.max(0, ore),
+      treasury,
+    };
+    const [finalEconomy, finalRegions] = EconomyEngine.updateSettlementEconomy(
+      syncedEcon,
+      updated,
+      buildings,
+      regions
+    );
+
+    return {
+      npcs: updated,
+      economy: finalEconomy,
+      regions: finalRegions,
+      events,
+    };
+  },
+};

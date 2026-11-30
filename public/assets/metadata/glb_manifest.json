@@ -1,0 +1,151 @@
+{
+  "version": 1,
+  "packA_nature": [
+    {
+      "id": "birch_trees",
+      "name": "Pohon Birch",
+      "file": "/assets/models/nature/birch_trees.glb",
+      "sourceFile": "Birch Trees.glb",
+      "category": "TREE",
+      "variants": ["BirchTree_1", "BirchTree_2", "BirchTree_3", "BirchTree_4", "BirchTree_5"],
+      "biomes": ["FOREST", "VALLEY"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 5.8
+    },
+    {
+      "id": "trees",
+      "name": "Pohon Lembah",
+      "file": "/assets/models/nature/trees.glb",
+      "sourceFile": "Trees.glb",
+      "category": "TREE",
+      "variants": ["NormalTree_1", "NormalTree_2", "NormalTree_3", "NormalTree_4", "NormalTree_5"],
+      "biomes": ["FOREST", "VALLEY"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 5.6
+    },
+    {
+      "id": "maple_trees",
+      "name": "Pohon Maple",
+      "file": "/assets/models/nature/maple_trees.glb",
+      "sourceFile": "Maple Trees.glb",
+      "category": "TREE",
+      "variants": ["MapleTree_1", "MapleTree_2", "MapleTree_3", "MapleTree_4", "MapleTree_5"],
+      "biomes": ["FOREST", "VALLEY"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 5.9
+    },
+    {
+      "id": "pine_trees",
+      "name": "Pohon Pinus",
+      "file": "/assets/models/nature/pine_trees.glb",
+      "sourceFile": "Pine Trees.glb",
+      "category": "TREE",
+      "variants": ["PineTree_1", "PineTree_2", "PineTree_3", "PineTree_4", "PineTree_5"],
+      "biomes": ["HIGHLAND", "MOUNTAIN", "FOREST"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 6.4
+    },
+    {
+      "id": "palm_trees",
+      "name": "Pohon Palem",
+      "file": "/assets/models/nature/palm_trees.glb",
+      "sourceFile": "Palm Trees.glb",
+      "category": "TREE",
+      "variants": ["PalmTree_1", "PalmTree_2", "PalmTree_3", "PalmTree_4", "PalmTree_5"],
+      "biomes": ["BEACH"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 5.5
+    },
+    {
+      "id": "dead_trees_a",
+      "name": "Pohon Kering (Varian I)",
+      "file": "/assets/models/nature/dead_trees_a.glb",
+      "sourceFile": "Dead Trees.glb",
+      "category": "TREE",
+      "variants": ["DeadTree_1", "DeadTree_2", "DeadTree_3", "DeadTree_4", "DeadTree_5"],
+      "biomes": ["HIGHLAND", "MOUNTAIN"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 4.9
+    },
+    {
+      "id": "dead_trees_b",
+      "name": "Pohon Kering (Varian II)",
+      "file": "/assets/models/nature/dead_trees_b.glb",
+      "sourceFile": "Dead Trees-F5I0Q7TwO5.glb",
+      "category": "TREE",
+      "variants": ["DeadTree_6", "DeadTree_7", "DeadTree_8", "DeadTree_9", "DeadTree_10"],
+      "biomes": ["MOUNTAIN", "HIGHLAND"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 5.0
+    },
+    {
+      "id": "bushes",
+      "name": "Semak Belukar",
+      "file": "/assets/models/nature/bushes.glb",
+      "sourceFile": "Bushes.glb",
+      "category": "BUSH",
+      "variants": ["Bush", "Bush_Flowers", "Plant_1"],
+      "biomes": ["FOREST", "VALLEY", "BEACH", "HIGHLAND"],
+      "resourceRole": "SHRUB",
+      "targetHeightMeters": 1.25
+    },
+    {
+      "id": "flower_bushes",
+      "name": "Semak Berbunga",
+      "file": "/assets/models/nature/flower_bushes.glb",
+      "sourceFile": "Flower Bushes.glb",
+      "category": "BUSH",
+      "variants": ["Plant_Flowers", "Plant_2", "Petals_1"],
+      "biomes": ["VALLEY", "FOREST"],
+      "resourceRole": "HERB_PATCH",
+      "targetHeightMeters": 1.1
+    },
+    {
+      "id": "flowers",
+      "name": "Bunga Padang",
+      "file": "/assets/models/nature/flowers.glb",
+      "sourceFile": "Flowers.glb",
+      "category": "FLOWER",
+      "variants": ["Flower_1_Clump", "Flower_2_Clump", "Flower_3_Clump", "Flower_4_Clump", "Flower_5_Clump", "Flower_1", "Flower_2"],
+      "biomes": ["VALLEY", "FOREST"],
+      "resourceRole": "HERB_PATCH",
+      "targetHeightMeters": 0.65
+    },
+    {
+      "id": "grass",
+      "name": "Rumpun Rumput",
+      "file": "/assets/models/nature/grass.glb",
+      "sourceFile": "Grass.glb",
+      "category": "GRASS",
+      "variants": ["Grass_Large_Extruded", "Grass_Small"],
+      "biomes": ["VALLEY", "FOREST", "BEACH", "HIGHLAND"],
+      "resourceRole": null,
+      "targetHeightMeters": 0.62
+    },
+    {
+      "id": "rocks",
+      "name": "Batu Alam",
+      "file": "/assets/models/nature/rocks.glb",
+      "sourceFile": "Rocks.glb",
+      "category": "ROCK",
+      "variants": ["Rock_1", "Rock_2", "Rock_3", "Rock_4", "Rock_5"],
+      "biomes": ["VALLEY", "FOREST", "BEACH", "HIGHLAND", "MOUNTAIN"],
+      "resourceRole": "STONE_ROCK",
+      "targetHeightMeters": 1.35
+    }
+  ],
+  "packB_animals": [
+    { "id": "alpaca", "kind": "ALPACA", "name": "Alpaca Dataran", "file": "/assets/models/animals/alpaca.glb", "sourceFile": "Alpaca.glb", "category": "DOMESTIC", "joints": 46, "targetHeightMeters": 1.45 },
+    { "id": "bull", "kind": "BULL", "name": "Banteng Penjaga", "file": "/assets/models/animals/bull.glb", "sourceFile": "Bull.glb", "category": "DOMESTIC", "joints": 42, "targetHeightMeters": 1.65 },
+    { "id": "cow", "kind": "COW", "name": "Sapi Padang", "file": "/assets/models/animals/cow.glb", "sourceFile": "Cow.glb", "category": "DOMESTIC", "joints": 42, "targetHeightMeters": 1.5 },
+    { "id": "deer", "kind": "DEER", "name": "Rusa Lembah", "file": "/assets/models/animals/deer.glb", "sourceFile": "Deer.glb", "category": "WILD", "joints": 46, "targetHeightMeters": 1.45 },
+    { "id": "donkey", "kind": "DONKEY", "name": "Keledai Niaga", "file": "/assets/models/animals/donkey.glb", "sourceFile": "Donkey.glb", "category": "DOMESTIC", "joints": 50, "targetHeightMeters": 1.35 },
+    { "id": "fox", "kind": "FOX", "name": "Rubah Hutan", "file": "/assets/models/animals/fox.glb", "sourceFile": "Fox.glb", "category": "WILD", "joints": 51, "targetHeightMeters": 0.62 },
+    { "id": "horse", "kind": "HORSE", "name": "Kuda Jelajah", "file": "/assets/models/animals/horse.glb", "sourceFile": "Horse.glb", "category": "DOMESTIC", "joints": 50, "targetHeightMeters": 1.78 },
+    { "id": "husky", "kind": "HUSKY", "name": "Anjing Husky", "file": "/assets/models/animals/husky.glb", "sourceFile": "Husky.glb", "category": "COMPANION", "joints": 49, "targetHeightMeters": 0.78 },
+    { "id": "shiba_inu", "kind": "SHIBA_INU", "name": "Anjing Shiba Inu", "file": "/assets/models/animals/shiba_inu.glb", "sourceFile": "Shiba Inu.glb", "category": "COMPANION", "joints": 46, "targetHeightMeters": 0.64 },
+    { "id": "stag", "kind": "STAG", "name": "Rusa Agung", "file": "/assets/models/animals/stag.glb", "sourceFile": "Stag.glb", "category": "WILD", "joints": 38, "targetHeightMeters": 1.85 },
+    { "id": "white_horse", "kind": "WHITE_HORSE", "name": "Kuda Putih", "file": "/assets/models/animals/white_horse.glb", "sourceFile": "White Horse.glb", "category": "DOMESTIC", "joints": 50, "targetHeightMeters": 1.8 },
+    { "id": "wolf", "kind": "WOLF", "name": "Serigala Rimba", "file": "/assets/models/animals/wolf.glb", "sourceFile": "Wolf.glb", "category": "WILD", "joints": 51, "targetHeightMeters": 0.96 }
+  ]
+}

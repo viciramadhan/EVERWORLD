@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.MyApplication" parent="android:Theme.DeviceDefault.NoActionBar" />
+    <style name="Theme.Everworld" parent="android:Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:windowBackground">#0D1318</item>
+    </style>
 </resources>
