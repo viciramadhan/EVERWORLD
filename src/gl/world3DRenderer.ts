@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { NatureAssetId, selectTreeAssetForBiome } from '../assets/assetManifests';
+import { SeededRandom, hashString } from '../engine/prng';
 import { TerrainBiome, TerrainEngine } from '../engine/terrainEngine';
 import {
   GRAPHICS_QUALITY_META,
@@ -22,6 +23,8 @@ import {
   OCCUPATION_INFO,
   Occupation,
   PlayerAnimState,
+  RoadSegment,
+  SettlementRegion,
   WeatherType,
   WorldSelection,
   computeDaylightFactor,
@@ -64,6 +67,212 @@ const DEFAULT_CAMERA_YAW = 1.15;
 const DEFAULT_CAMERA_PITCH = 0.4;
 const DEFAULT_CAMERA_DIST = 13.5;
 const MAX_CULL_DISTANCE = 80;
+
+export const VEG_CHUNK_SIZE = 24;
+export const FALLBACK_GRASS_CHUNK_SIZE = 16;
+export const CULL_DISTANCE_HYSTERESIS = 10;
+export const CULL_CACHE_EVICT_BUFFER = 18;
+export const FRUSTUM_HYSTERESIS_ENTER_PAD = 1.0;
+export const FRUSTUM_HYSTERESIS_EXIT_PAD = 3.2;
+
+export interface ChunkPlacementItem {
+  kind: 'GRASS' | 'FLOWER_A' | 'FLOWER_B' | 'BUSH' | 'ROCK' | 'TREE';
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  scale: number;
+  treeAssetId?: NatureAssetId;
+  treeVariantIndex?: number;
+}
+
+export interface FallbackGrassBlade {
+  x: number;
+  y: number;
+  z: number;
+  s: number;
+  phase: number;
+}
+
+export function computeVisibleChunkRange(
+  playerX: number,
+  playerZ: number,
+  chunkSize: number,
+  loadRadiusMeters: number
+): {
+  pcx: number;
+  pcz: number;
+  loadChunkRadius: number;
+  unloadChunkRadius: number;
+} {
+  const pcx = Math.floor(playerX / chunkSize);
+  const pcz = Math.floor(playerZ / chunkSize);
+  const loadChunkRadius = Math.max(1, Math.ceil(loadRadiusMeters / chunkSize));
+  const unloadChunkRadius = loadChunkRadius + 1;
+  return { pcx, pcz, loadChunkRadius, unloadChunkRadius };
+}
+
+export function computeDistanceHysteresis(
+  wasInRange: boolean,
+  distance: number,
+  enterMaxDist: number,
+  exitMaxDist: number = enterMaxDist + CULL_DISTANCE_HYSTERESIS
+): boolean {
+  return wasInRange ? distance <= exitMaxDist : distance <= enterMaxDist;
+}
+
+export function computeObjectBoundingSphere(
+  obj: THREE.Object3D,
+  originX: number,
+  originY: number,
+  originZ: number,
+  minRadius: number
+): { centerOffsetY: number; radius: number } {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  if (box.isEmpty()) {
+    return { centerOffsetY: 1.8, radius: minRadius };
+  }
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+  const centerOffsetY = Number.isFinite(center.y) ? center.y - originY : 1.8;
+  // Measure bounding radius around (originX, center.y, originZ) for world-aligned culling
+  const dx = Math.max(Math.abs(box.min.x - originX), Math.abs(box.max.x - originX));
+  const dz = Math.max(Math.abs(box.min.z - originZ), Math.abs(box.max.z - originZ));
+  const dy = size.y * 0.5;
+  const radius = Math.max(minRadius, Math.hypot(dx, dy, dz) + 0.45);
+  return { centerOffsetY, radius };
+}
+
+export function generateChunkVegetationPlacements(
+  cx: number,
+  cz: number,
+  chunkSize: number,
+  grassClusters: number,
+  roads: RoadSegment[],
+  buildings: Building[],
+  regions: SettlementRegion[]
+): ChunkPlacementItem[] {
+  const minX = cx * chunkSize;
+  const minZ = cz * chunkSize;
+  const rng = new SeededRandom((hashString(`glbveg_${cx}_${cz}`) + 1337) >>> 0);
+  const items: ChunkPlacementItem[] = [];
+
+  const groundSlots = Math.max(6, Math.round(grassClusters * 0.45));
+  for (let i = 0; i < groundSlots; i++) {
+    // Always advance PRNG identically regardless of road/building exclusions so positions stay deterministic
+    const gx = minX + rng.nextFloat() * chunkSize;
+    const gz = minZ + rng.nextFloat() * chunkSize;
+    const yaw = rng.nextFloat() * Math.PI * 2;
+    const rRoll = rng.nextFloat();
+    const sRoll = rng.nextFloat();
+
+    const gy = TerrainEngine.getHeight(gx, gz);
+    if (gy < TerrainEngine.WATER_LEVEL + 0.5) continue;
+    if (
+      TerrainEngine.isOnRoad(gx, gz, roads, 0.9) ||
+      TerrainEngine.getRoadProximity(gx, gz, roads) < 1.35
+    ) {
+      continue;
+    }
+    if (
+      buildings.some(
+        (b) =>
+          Math.abs(gx - b.x) < getBuildingWidth(b) * 0.65 + 1.4 &&
+          Math.abs(gz - b.z) < getBuildingDepth(b) * 0.65 + 1.4
+      )
+    ) {
+      continue;
+    }
+
+    const biome = TerrainEngine.getBiome(gx, gz);
+    if (i % 9 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND)) {
+      items.push({ kind: 'ROCK', x: gx, y: gy - 0.04, z: gz, yaw, scale: 0.7 + sRoll * 0.5 });
+    } else if (i % 7 === 0 && biome !== TerrainBiome.MOUNTAIN) {
+      items.push({ kind: 'BUSH', x: gx, y: gy - 0.02, z: gz, yaw, scale: 0.72 + sRoll * 0.32 });
+    } else if (i % 5 === 0 && (biome === TerrainBiome.VALLEY || biome === TerrainBiome.FOREST)) {
+      items.push({
+        kind: rRoll < 0.5 ? 'FLOWER_A' : 'FLOWER_B',
+        x: gx,
+        y: gy,
+        z: gz,
+        yaw,
+        scale: 0.85 + sRoll * 0.3,
+      });
+    } else if (biome !== TerrainBiome.MOUNTAIN) {
+      items.push({ kind: 'GRASS', x: gx, y: gy - 0.02, z: gz, yaw, scale: 0.85 + sRoll * 0.55 });
+    }
+  }
+
+  const treeSlots = Math.max(1, Math.round(grassClusters / 22));
+  for (let t = 0; t < treeSlots; t++) {
+    const tx = minX + rng.nextFloat() * chunkSize;
+    const tz = minZ + rng.nextFloat() * chunkSize;
+    const yaw = rng.nextFloat() * Math.PI * 2;
+    const scale = 0.85 + rng.nextFloat() * 0.42;
+
+    const ty = TerrainEngine.getHeight(tx, tz);
+    if (ty < TerrainEngine.WATER_LEVEL + 0.75) continue;
+    if (
+      TerrainEngine.isOnRoad(tx, tz, roads, 2.1) ||
+      TerrainEngine.getRoadProximity(tx, tz, roads) < 2.4
+    ) {
+      continue;
+    }
+    if (buildings.some((b) => Math.hypot(tx - b.x, tz - b.z) < 7.5)) continue;
+    if (regions.some((r) => Math.hypot(tx - r.centerX, tz - r.centerZ) < 12)) continue;
+
+    const biome = TerrainEngine.getBiome(tx, tz);
+    const pick = selectTreeAssetForBiome(biome, Math.round(tx * 13 + tz * 7 + t));
+    items.push({
+      kind: 'TREE',
+      x: tx,
+      y: ty - 0.06,
+      z: tz,
+      yaw,
+      scale,
+      treeAssetId: pick.assetId as NatureAssetId,
+      treeVariantIndex: pick.variantIndex,
+    });
+  }
+
+  return items;
+}
+
+export function generateFallbackGrassChunk(
+  cx: number,
+  cz: number,
+  chunkSize: number,
+  bladesPerChunk: number,
+  roads: RoadSegment[]
+): FallbackGrassBlade[] {
+  const minX = cx * chunkSize;
+  const minZ = cz * chunkSize;
+  const rng = new SeededRandom((hashString(`fgrass_${cx}_${cz}`) + 977) >>> 0);
+  const blades: FallbackGrassBlade[] = [];
+
+  for (let i = 0; i < bladesPerChunk; i++) {
+    const gx = minX + rng.nextFloat() * chunkSize;
+    const gz = minZ + rng.nextFloat() * chunkSize;
+    const s = 0.85 + rng.nextFloat() * 0.54;
+    const phase = rng.nextFloat() * Math.PI * 2;
+
+    const gy = TerrainEngine.getHeight(gx, gz);
+    if (
+      gy < TerrainEngine.WATER_LEVEL + 0.65 ||
+      gy > 4.2 ||
+      TerrainEngine.isOnRoad(gx, gz, roads, 0.8) ||
+      TerrainEngine.getRoadProximity(gx, gz, roads) < 1.35
+    ) {
+      continue;
+    }
+    blades.push({ x: gx, y: gy, z: gz, s, phase });
+  }
+
+  return blades;
+}
 
 function lerp(a: number, b: number, t: number): number {
   const c = Math.max(0, Math.min(1, t));
@@ -204,13 +413,34 @@ export class World3DController {
   private roadCache = new Map<string, { key: string; group: THREE.Group }>();
   private roadsContainer = new THREE.Group();
 
-  private buildingCache = new Map<string, { key: string; group: THREE.Group }>();
+  private buildingCache = new Map<
+    string,
+    {
+      key: string;
+      group: THREE.Group;
+      centerOffsetY: number;
+      boundingRadius: number;
+      inRange: boolean;
+      wasInFrustum: boolean;
+    }
+  >();
   private buildingsContainer = new THREE.Group();
 
   private gravesContainer = new THREE.Group();
   private builtGraveCount = -1;
 
-  private nodeCache = new Map<string, { key: string; group: THREE.Group }>();
+  private nodeCache = new Map<
+    string,
+    {
+      key: string;
+      group: THREE.Group;
+      builtScale: number;
+      centerOffsetY: number;
+      boundingRadius: number;
+      inRange: boolean;
+      wasInFrustum: boolean;
+    }
+  >();
   private nodesContainer = new THREE.Group();
 
   private npcCache = new Map<
@@ -250,17 +480,29 @@ export class World3DController {
   private placementHolo: THREE.Mesh;
   private waypointPillar: THREE.Mesh;
 
-  // Instanced grass, GLB biome vegetation & rain
+  // Instanced fallback grass (chunk-based world space), GLB biome vegetation chunks & rain
   private grassMesh: THREE.InstancedMesh | null = null;
-  private grassCountBuilt = -1;
-  private grassPositions: Array<{ x: number; z: number; s: number; phase: number }> = [];
+  private grassCapacityBuilt = -1;
+  private grassChunkCache = new Map<string, { cx: number; cz: number; key: string; blades: FallbackGrassBlade[] }>();
+  private grassPositions: FallbackGrassBlade[] = [];
+  private grassChunksDirty = true;
   private glbVegContainer = new THREE.Group();
-  private glbVegInstancedMeshes: THREE.InstancedMesh[] = [];
-  private glbVegSnapX = Number.NaN;
-  private glbVegSnapZ = Number.NaN;
-  private glbVegBuiltRevision = -1;
-  private glbVegBuiltPreset: GraphicsQualityPreset | null = null;
-  private glbVegBuiltRoadCount = -1;
+  private vegChunkCache = new Map<
+    string,
+    {
+      cx: number;
+      cz: number;
+      key: string;
+      group: THREE.Group;
+      instanceCount: number;
+      centerX: number;
+      centerY: number;
+      centerZ: number;
+      boundingRadius: number;
+      inRange: boolean;
+      wasInFrustum: boolean;
+    }
+  >();
   private glbVegInstanceCount = 0;
 
   // Animated Training Mannequins (desk-break-50-animations.glb)
@@ -647,35 +889,115 @@ export class World3DController {
     }
   }
 
-  private ensureGrass(count: number): void {
-    if (this.grassCountBuilt === count && this.grassMesh) return;
-    this.grassCountBuilt = count;
+  private ensureGrassMeshCapacity(capacity: number): void {
+    if (capacity <= 0) {
+      if (this.grassMesh) {
+        this.scene.remove(this.grassMesh);
+        this.grassMesh.geometry.dispose();
+        (this.grassMesh.material as THREE.Material).dispose();
+        this.grassMesh = null;
+      }
+      this.grassCapacityBuilt = 0;
+      this.grassPositions = [];
+      this.grassChunkCache.clear();
+      this.grassChunksDirty = true;
+      return;
+    }
+    if (this.grassMesh && this.grassCapacityBuilt >= capacity) return;
+
     if (this.grassMesh) {
       this.scene.remove(this.grassMesh);
       this.grassMesh.geometry.dispose();
       (this.grassMesh.material as THREE.Material).dispose();
       this.grassMesh = null;
     }
-    this.grassPositions = [];
-    if (count <= 0) return;
+    this.grassCapacityBuilt = capacity;
 
     const bladeGeo = new THREE.ConeGeometry(0.16, 0.68, 4);
     bladeGeo.translate(0, 0.34, 0);
     const bladeMat = new THREE.MeshStandardMaterial({ color: 0x529942, roughness: 0.9 });
-    const mesh = new THREE.InstancedMesh(bladeGeo, bladeMat, count * 3);
+    const mesh = new THREE.InstancedMesh(bladeGeo, bladeMat, capacity);
     mesh.frustumCulled = false;
+    mesh.count = 0;
     this.grassMesh = mesh;
     this.scene.add(mesh);
+    this.grassChunksDirty = true;
+  }
 
-    for (let i = 0; i < count * 3; i++) {
-      const ang = i * 2.39996;
-      const dist = 4 + ((i * 7) % 42);
-      this.grassPositions.push({
-        x: Math.cos(ang) * dist,
-        z: Math.sin(ang) * dist,
-        s: 0.85 + (i % 4) * 0.18,
-        phase: i * 0.7,
-      });
+  private updateFallbackGrassChunks(
+    playerX: number,
+    playerZ: number,
+    grassClusters: number,
+    state: EverworldUiState
+  ): void {
+    const bladesPerChunk = Math.max(8, Math.round(grassClusters * 0.45));
+    const { pcx, pcz, loadChunkRadius, unloadChunkRadius } = computeVisibleChunkRange(
+      playerX,
+      playerZ,
+      FALLBACK_GRASS_CHUNK_SIZE,
+      36
+    );
+    const maxSlots = (unloadChunkRadius * 2 + 1) * (unloadChunkRadius * 2 + 1) * bladesPerChunk;
+    this.ensureGrassMeshCapacity(maxSlots);
+
+    let changed = this.grassChunksDirty;
+
+    for (const [key, chunk] of this.grassChunkCache) {
+      if (
+        Math.abs(chunk.cx - pcx) > unloadChunkRadius ||
+        Math.abs(chunk.cz - pcz) > unloadChunkRadius
+      ) {
+        this.grassChunkCache.delete(key);
+        changed = true;
+      }
+    }
+
+    for (let cz = pcz - loadChunkRadius; cz <= pcz + loadChunkRadius; cz++) {
+      for (let cx = pcx - loadChunkRadius; cx <= pcx + loadChunkRadius; cx++) {
+        const minX = cx * FALLBACK_GRASS_CHUNK_SIZE;
+        const maxX = minX + FALLBACK_GRASS_CHUNK_SIZE;
+        const minZ = cz * FALLBACK_GRASS_CHUNK_SIZE;
+        const maxZ = minZ + FALLBACK_GRASS_CHUNK_SIZE;
+        const localRoadSig = state.roads
+          .filter(
+            (r) =>
+              Math.max(r.x1, r.x2) >= minX - 4 &&
+              Math.min(r.x1, r.x2) <= maxX + 4 &&
+              Math.max(r.z1, r.z2) >= minZ - 4 &&
+              Math.min(r.z1, r.z2) <= maxZ + 4
+          )
+          .map((r) => r.id)
+          .join(',');
+        const chunkKey = `${cx},${cz}|${bladesPerChunk}|${state.worldConfig.environmentPreset}|${localRoadSig}`;
+        const id = `${cx},${cz}`;
+        const existing = this.grassChunkCache.get(id);
+        if (!existing || existing.key !== chunkKey) {
+          const blades = generateFallbackGrassChunk(
+            cx,
+            cz,
+            FALLBACK_GRASS_CHUNK_SIZE,
+            bladesPerChunk,
+            state.roads
+          );
+          this.grassChunkCache.set(id, { cx, cz, key: chunkKey, blades });
+          changed = true;
+        }
+      }
+    }
+
+    if (changed) {
+      const merged: FallbackGrassBlade[] = [];
+      for (const chunk of this.grassChunkCache.values()) {
+        for (const b of chunk.blades) {
+          if (merged.length >= maxSlots) break;
+          merged.push(b);
+        }
+      }
+      this.grassPositions = merged;
+      this.grassChunksDirty = false;
+      if (this.grassMesh) {
+        this.grassMesh.count = merged.length;
+      }
     }
   }
 
@@ -684,31 +1006,25 @@ export class World3DController {
     playerZ: number,
     state: EverworldUiState
   ): void {
-    const snapX = Math.floor(playerX / 8) * 8;
-    const snapZ = Math.floor(playerZ / 8) * 8;
-
-    const needsRebuild =
-      this.glbVegBuiltRevision !== this.glbRevision ||
-      this.glbVegBuiltPreset !== state.graphicsQuality ||
-      this.glbVegBuiltRoadCount !== state.roads.length ||
-      snapX !== this.glbVegSnapX ||
-      snapZ !== this.glbVegSnapZ;
-
-    if (!needsRebuild) return;
-
-    this.glbVegSnapX = snapX;
-    this.glbVegSnapZ = snapZ;
-    this.glbVegBuiltRevision = this.glbRevision;
-    this.glbVegBuiltPreset = state.graphicsQuality;
-    this.glbVegBuiltRoadCount = state.roads.length;
-
-    // Remove previous InstancedMeshes without disposing cached GLB geometries/materials
-    this.glbVegContainer.clear();
-    this.glbVegInstancedMeshes = [];
-    this.glbVegInstanceCount = 0;
-
     const quality = GRAPHICS_QUALITY_META[state.graphicsQuality];
     const clusterCap = Math.max(12, quality.grassClusters);
+    const { pcx, pcz, loadChunkRadius, unloadChunkRadius } = computeVisibleChunkRange(
+      playerX,
+      playerZ,
+      VEG_CHUNK_SIZE,
+      Math.min(MAX_CULL_DISTANCE, quality.buildingRange)
+    );
+
+    // 1. Evict only chunks outside the buffered unload radius (never clear whole container on movement)
+    for (const [chunkId, chunk] of this.vegChunkCache) {
+      if (
+        Math.abs(chunk.cx - pcx) > unloadChunkRadius ||
+        Math.abs(chunk.cz - pcz) > unloadChunkRadius
+      ) {
+        this.glbVegContainer.remove(chunk.group);
+        this.vegChunkCache.delete(chunkId);
+      }
+    }
 
     const grassProto = glbAssetManager.getNatureVariantPrototypeSync('grass', 0);
     const flowerProtoA = glbAssetManager.getNatureVariantPrototypeSync('flowers', 0);
@@ -716,113 +1032,175 @@ export class World3DController {
     const bushProto = glbAssetManager.getNatureVariantPrototypeSync('bushes', 0);
     const rockProto = glbAssetManager.getNatureVariantPrototypeSync('rocks', 1);
 
-    // Pre-collect decorative placements grouped by spatial quadrant + NatureVariantPrototype
-    const batches = new Map<string, { proto: NatureVariantPrototype; matrices: THREE.Matrix4[] }>();
-    const pushTransform = (
-      proto: NatureVariantPrototype | null,
-      x: number,
-      y: number,
-      z: number,
-      yaw: number,
-      scale: number
-    ) => {
-      if (!proto) return;
-      const quad = (x >= snapX ? 1 : 0) + (z >= snapZ ? 2 : 0);
-      const batchKey = `${quad}::${proto.assetId}::${proto.variantName}`;
-      let entry = batches.get(batchKey);
-      if (!entry) {
-        entry = { proto, matrices: [] };
-        batches.set(batchKey, entry);
-      }
-      this._dummyObj.position.set(x, y, z);
-      this._dummyObj.rotation.set(0, yaw, 0);
-      this._dummyObj.scale.setScalar(scale);
-      this._dummyObj.updateMatrix();
-      entry.matrices.push(this._dummyObj.matrix.clone());
-    };
+    // 2. Load/refresh only missing or locally invalidated chunks inside loadChunkRadius
+    for (let cz = pcz - loadChunkRadius; cz <= pcz + loadChunkRadius; cz++) {
+      for (let cx = pcx - loadChunkRadius; cx <= pcx + loadChunkRadius; cx++) {
+        const minX = cx * VEG_CHUNK_SIZE;
+        const maxX = minX + VEG_CHUNK_SIZE;
+        const minZ = cz * VEG_CHUNK_SIZE;
+        const maxZ = minZ + VEG_CHUNK_SIZE;
+        const midX = minX + VEG_CHUNK_SIZE * 0.5;
+        const midZ = minZ + VEG_CHUNK_SIZE * 0.5;
 
-    const totalSlots = clusterCap * 5;
-    for (let i = 0; i < totalSlots; i++) {
-      const ang = i * 2.39996;
-      const dist = 5 + ((i * 11) % Math.min(48, quality.buildingRange - 6));
-      const gx = snapX + Math.cos(ang) * dist;
-      const gz = snapZ + Math.sin(ang) * dist;
-      const gy = TerrainEngine.getHeight(gx, gz);
-      if (gy < TerrainEngine.WATER_LEVEL + 0.5) continue;
+        const localRoadSig = state.roads
+          .filter(
+            (r) =>
+              Math.max(r.x1, r.x2) >= minX - 8 &&
+              Math.min(r.x1, r.x2) <= maxX + 8 &&
+              Math.max(r.z1, r.z2) >= minZ - 8 &&
+              Math.min(r.z1, r.z2) <= maxZ + 8
+          )
+          .map((r) => r.id)
+          .join(',');
 
-      if (
-        TerrainEngine.isOnRoad(gx, gz, state.roads, 0.9) ||
-        TerrainEngine.getRoadProximity(gx, gz, state.roads) < 1.35
-      ) {
-        continue;
-      }
-      if (
-        state.buildings.some(
-          (b) =>
-            Math.abs(gx - b.x) < getBuildingWidth(b) * 0.65 + 1.4 &&
-            Math.abs(gz - b.z) < getBuildingDepth(b) * 0.65 + 1.4
-        )
-      ) {
-        continue;
-      }
+        const localBldSig = state.buildings
+          .filter(
+            (b) =>
+              Math.abs(b.x - midX) <= VEG_CHUNK_SIZE * 0.5 + 12 &&
+              Math.abs(b.z - midZ) <= VEG_CHUNK_SIZE * 0.5 + 12
+          )
+          .map((b) => b.id)
+          .join(',');
 
-      const biome = TerrainEngine.getBiome(gx, gz);
-      const yaw = ((i * 73) % 360) * (Math.PI / 180);
-
-      if (i % 9 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND)) {
-        pushTransform(rockProto, gx, gy - 0.04, gz, yaw, 0.7 + (i % 3) * 0.25);
-      } else if (i % 7 === 0 && biome !== TerrainBiome.MOUNTAIN) {
-        pushTransform(bushProto, gx, gy - 0.02, gz, yaw, 0.72 + (i % 3) * 0.16);
-      } else if (i % 5 === 0 && (biome === TerrainBiome.VALLEY || biome === TerrainBiome.FOREST)) {
-        pushTransform(i % 2 === 0 ? flowerProtoA : flowerProtoB, gx, gy, gz, yaw, 0.85 + (i % 3) * 0.15);
-      } else if (biome !== TerrainBiome.MOUNTAIN) {
-        pushTransform(grassProto, gx, gy - 0.02, gz, yaw, 0.85 + (i % 4) * 0.2);
-      }
-    }
-
-    // Add outer decorative biome trees beyond core village square
-    const treeSlots = Math.min(36, Math.floor(quality.grassClusters * 0.85));
-    for (let t = 0; t < treeSlots; t++) {
-      const ang = t * 2.39996 + 0.45;
-      const dist = 24 + ((t * 17) % Math.max(12, quality.buildingRange - 26));
-      const tx = snapX + Math.cos(ang) * dist;
-      const tz = snapZ + Math.sin(ang) * dist;
-      const ty = TerrainEngine.getHeight(tx, tz);
-      if (ty < TerrainEngine.WATER_LEVEL + 0.75) continue;
-      if (
-        TerrainEngine.isOnRoad(tx, tz, state.roads, 2.1) ||
-        TerrainEngine.getRoadProximity(tx, tz, state.roads) < 2.4
-      ) {
-        continue;
-      }
-      if (state.buildings.some((b) => Math.hypot(tx - b.x, tz - b.z) < 7.5)) continue;
-      if (state.regions.some((r) => Math.hypot(tx - r.centerX, tz - r.centerZ) < 12)) continue;
-
-      const biome = TerrainEngine.getBiome(tx, tz);
-      const pick = selectTreeAssetForBiome(biome, Math.round(tx * 13 + tz * 7 + t));
-      const treeProto = glbAssetManager.getNatureVariantPrototypeSync(
-        pick.assetId as NatureAssetId,
-        pick.variantIndex
-      );
-      pushTransform(treeProto, tx, ty - 0.06, tz, ((t * 97) % 360) * (Math.PI / 180), 0.85 + (t % 4) * 0.14);
-    }
-
-    for (const { proto, matrices } of batches.values()) {
-      if (matrices.length === 0) continue;
-      for (const part of proto.parts) {
-        const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
-        inst.userData.sharedGlbResource = true;
-        inst.frustumCulled = true;
-        for (let i = 0; i < matrices.length; i++) {
-          inst.setMatrixAt(i, matrices[i]);
+        const chunkId = `${cx},${cz}`;
+        const chunkKey = `${chunkId}|${this.glbRevision}|${state.graphicsQuality}|${state.worldConfig.environmentPreset}|${localRoadSig}|${localBldSig}`;
+        const existing = this.vegChunkCache.get(chunkId);
+        if (existing && existing.key === chunkKey) {
+          continue;
         }
-        inst.instanceMatrix.needsUpdate = true;
-        inst.computeBoundingSphere();
-        this.glbVegContainer.add(inst);
-        this.glbVegInstancedMeshes.push(inst);
+
+        if (existing) {
+          this.glbVegContainer.remove(existing.group);
+        }
+
+        const placements = generateChunkVegetationPlacements(
+          cx,
+          cz,
+          VEG_CHUNK_SIZE,
+          clusterCap,
+          state.roads,
+          state.buildings,
+          state.regions
+        );
+
+        const batches = new Map<string, { proto: NatureVariantPrototype; matrices: THREE.Matrix4[] }>();
+        let minY = Number.POSITIVE_INFINITY;
+        let maxY = Number.NEGATIVE_INFINITY;
+        let instanceCount = 0;
+
+        for (const item of placements) {
+          let proto: NatureVariantPrototype | null = null;
+          switch (item.kind) {
+            case 'ROCK':
+              proto = rockProto;
+              break;
+            case 'BUSH':
+              proto = bushProto;
+              break;
+            case 'FLOWER_A':
+              proto = flowerProtoA;
+              break;
+            case 'FLOWER_B':
+              proto = flowerProtoB;
+              break;
+            case 'GRASS':
+              proto = grassProto;
+              break;
+            case 'TREE':
+              if (item.treeAssetId && item.treeVariantIndex !== undefined) {
+                proto = glbAssetManager.getNatureVariantPrototypeSync(
+                  item.treeAssetId,
+                  item.treeVariantIndex
+                );
+              }
+              break;
+          }
+          if (!proto) continue;
+
+          const batchKey = `${proto.assetId}::${proto.variantName}`;
+          let entry = batches.get(batchKey);
+          if (!entry) {
+            entry = { proto, matrices: [] };
+            batches.set(batchKey, entry);
+          }
+          this._dummyObj.position.set(item.x, item.y, item.z);
+          this._dummyObj.rotation.set(0, item.yaw, 0);
+          this._dummyObj.scale.setScalar(item.scale);
+          this._dummyObj.updateMatrix();
+          entry.matrices.push(this._dummyObj.matrix.clone());
+          minY = Math.min(minY, item.y);
+          maxY = Math.max(maxY, item.y + proto.boundingSize.y * item.scale);
+          instanceCount++;
+        }
+
+        const chunkGroup = new THREE.Group();
+        chunkGroup.name = `veg_chunk_${cx}_${cz}`;
+        for (const { proto, matrices } of batches.values()) {
+          if (matrices.length === 0) continue;
+          for (const part of proto.parts) {
+            const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
+            inst.userData.sharedGlbResource = true;
+            inst.frustumCulled = true;
+            for (let i = 0; i < matrices.length; i++) {
+              inst.setMatrixAt(i, matrices[i]);
+            }
+            inst.instanceMatrix.needsUpdate = true;
+            inst.computeBoundingSphere();
+            if (inst.boundingSphere) {
+              inst.boundingSphere.radius += 2.0;
+            }
+            chunkGroup.add(inst);
+          }
+        }
+
+        this.glbVegContainer.add(chunkGroup);
+        const midY = Number.isFinite(minY) && Number.isFinite(maxY) ? (minY + maxY) * 0.5 : TerrainEngine.getHeight(midX, midZ) + 2;
+        const halfH = Number.isFinite(minY) && Number.isFinite(maxY) ? Math.max(2, (maxY - minY) * 0.5) : 4;
+        const boundingRadius = Math.hypot(VEG_CHUNK_SIZE * 0.5 + 3, halfH, VEG_CHUNK_SIZE * 0.5 + 3);
+
+        this.vegChunkCache.set(chunkId, {
+          cx,
+          cz,
+          key: chunkKey,
+          group: chunkGroup,
+          instanceCount,
+          centerX: midX,
+          centerY: midY,
+          centerZ: midZ,
+          boundingRadius,
+          inRange: true,
+          wasInFrustum: true,
+        });
       }
-      this.glbVegInstanceCount += matrices.length;
     }
+
+    // 3. Apply buffered distance & frustum hysteresis per chunk without destroying cache
+    const enterMax = Math.min(MAX_CULL_DISTANCE, quality.buildingRange) + VEG_CHUNK_SIZE * 0.85;
+    const exitMax = enterMax + CULL_DISTANCE_HYSTERESIS;
+    let totalVisibleInstances = 0;
+
+    for (const chunk of this.vegChunkCache.values()) {
+      const dist = Math.hypot(chunk.centerX - playerX, chunk.centerZ - playerZ);
+      chunk.inRange = computeDistanceHysteresis(chunk.inRange, dist, enterMax, exitMax);
+      if (!chunk.inRange) {
+        chunk.group.visible = false;
+        chunk.wasInFrustum = false;
+        continue;
+      }
+      const pad = chunk.wasInFrustum ? FRUSTUM_HYSTERESIS_EXIT_PAD : FRUSTUM_HYSTERESIS_ENTER_PAD;
+      const inFrustum = this.isSphereInFrustum(
+        chunk.centerX,
+        chunk.centerY,
+        chunk.centerZ,
+        chunk.boundingRadius + pad
+      );
+      chunk.wasInFrustum = inFrustum;
+      chunk.group.visible = inFrustum;
+      if (inFrustum) {
+        totalVisibleInstances += chunk.instanceCount;
+      }
+    }
+    this.glbVegInstanceCount = totalVisibleInstances;
   }
 
   private isSphereInFrustum(x: number, y: number, z: number, radius: number): boolean {
@@ -1108,27 +1486,56 @@ export class World3DController {
       }
     }
 
-    // 8. Buildings + Frustum Culling + Animated Smoke/Flame/Banners + GLB Weapon Racks
+    // 8. Buildings + Distance & Frustum Hysteresis + Real Bounding Sphere + Animated Parts
     const weaponGlbsReady =
       glbAssetManager.hasPropBundle('axe_battle') && glbAssetManager.hasPropBundle('hammer_war')
         ? 1
         : 0;
     const activeBldIds = new Set<string>();
+    const bldEnterDist = maxDrawRange;
+    const bldExitDist = maxDrawRange + CULL_DISTANCE_HYSTERESIS;
+    const bldEvictDist = maxDrawRange + CULL_CACHE_EVICT_BUFFER;
     let visibleBldCount = 0;
     const smokePositions: Array<[number, number, number]> = [];
     for (const bld of state.buildings) {
-      if (Math.hypot(bld.x - p.x, bld.z - p.z) > maxDrawRange) continue;
+      const dist = Math.hypot(bld.x - p.x, bld.z - p.z);
+      let entry = this.buildingCache.get(bld.id);
+      if (entry && dist > bldEvictDist) continue;
+      if (!entry && dist > bldEnterDist) continue;
+
       activeBldIds.add(bld.id);
       const key = `${bld.id}|${bld.level}|${bld.needsRepair ? 1 : 0}|${bld.isRepaired ? 1 : 0}|${isNight ? 1 : 0}|${crystalLanterns ? 1 : 0}|${quality.enableShadowDisks ? 1 : 0}|${bld.rotationDeg}|${weaponGlbsReady}`;
-      let entry = this.buildingCache.get(bld.id);
       if (!entry || entry.key !== key) {
         if (entry) this.buildingsContainer.remove(entry.group);
         const grp = buildBuildingGroup(bld, isNight, crystalLanterns, quality.enableShadowDisks);
         this.buildingsContainer.add(grp);
-        entry = { key, group: grp };
+        const bounds = computeObjectBoundingSphere(grp, bld.x, bld.y, bld.z, 6.2);
+        entry = {
+          key,
+          group: grp,
+          centerOffsetY: bounds.centerOffsetY,
+          boundingRadius: bounds.radius,
+          inRange: entry ? entry.inRange : dist <= bldEnterDist,
+          wasInFrustum: entry ? entry.wasInFrustum : true,
+        };
         this.buildingCache.set(bld.id, entry);
       }
-      const inFrustum = this.isSphereInFrustum(bld.x, bld.y + 2.4, bld.z, 7.2);
+
+      entry.inRange = computeDistanceHysteresis(entry.inRange, dist, bldEnterDist, bldExitDist);
+      if (!entry.inRange) {
+        entry.group.visible = false;
+        entry.wasInFrustum = false;
+        continue;
+      }
+
+      const pad = entry.wasInFrustum ? FRUSTUM_HYSTERESIS_EXIT_PAD : FRUSTUM_HYSTERESIS_ENTER_PAD;
+      const inFrustum = this.isSphereInFrustum(
+        bld.x,
+        bld.y + entry.centerOffsetY,
+        bld.z,
+        entry.boundingRadius + pad
+      );
+      entry.wasInFrustum = inFrustum;
       entry.group.visible = inFrustum;
       if (!inFrustum) continue;
       visibleBldCount++;
@@ -1213,23 +1620,56 @@ export class World3DController {
     // 9. Active AI Construction Scaffolding
     updateConstructionGroup(this.constructionGroup, state.architect.activeProject);
 
-    // 10. Resource Nodes (Distance <= 80m & Frustum Culled, GLB auto-upgrade)
+    // 10. Resource Nodes (Buffered Distance & Frustum Hysteresis, Real Bounding Sphere, GLB auto-upgrade)
     const activeNodeIds = new Set<string>();
+    const nodeEnterDist = maxDrawRange;
+    const nodeExitDist = maxDrawRange + CULL_DISTANCE_HYSTERESIS;
+    const nodeEvictDist = maxDrawRange + CULL_CACHE_EVICT_BUFFER;
     for (const node of state.resourceNodes) {
       if (node.remaining <= 0) continue;
-      if (Math.hypot(node.x - p.x, node.z - p.z) > maxDrawRange) continue;
+      const dist = Math.hypot(node.x - p.x, node.z - p.z);
+      let entry = this.nodeCache.get(node.id);
+      if (entry && dist > nodeEvictDist) continue;
+      if (!entry && dist > nodeEnterDist) continue;
+
       activeNodeIds.add(node.id);
       const glbReady = canBuildNodeWithGlb(node) ? 1 : 0;
       const key = `${node.id}|${quality.enableShadowDisks ? 1 : 0}|${glbReady}`;
-      let entry = this.nodeCache.get(node.id);
       if (!entry || entry.key !== key) {
         if (entry) this.nodesContainer.remove(entry.group);
         const grp = buildResourceNodeGroup(node, quality.enableShadowDisks);
         this.nodesContainer.add(grp);
-        entry = { key, group: grp };
+        const bounds = computeObjectBoundingSphere(grp, node.x, node.y, node.z, 2.4);
+        entry = {
+          key,
+          group: grp,
+          builtScale: Math.max(0.05, node.scale),
+          centerOffsetY: bounds.centerOffsetY,
+          boundingRadius: bounds.radius,
+          inRange: entry ? entry.inRange : dist <= nodeEnterDist,
+          wasInFrustum: entry ? entry.wasInFrustum : true,
+        };
         this.nodeCache.set(node.id, entry);
       }
-      const inFrustum = this.isSphereInFrustum(node.x, node.y + 2.4, node.z, 4.6);
+
+      const scaleMult = Math.max(0.25, node.scale / entry.builtScale);
+      entry.group.scale.setScalar(Math.abs(scaleMult - 1) > 0.01 ? scaleMult : 1);
+
+      entry.inRange = computeDistanceHysteresis(entry.inRange, dist, nodeEnterDist, nodeExitDist);
+      if (!entry.inRange) {
+        entry.group.visible = false;
+        entry.wasInFrustum = false;
+        continue;
+      }
+
+      const pad = entry.wasInFrustum ? FRUSTUM_HYSTERESIS_EXIT_PAD : FRUSTUM_HYSTERESIS_ENTER_PAD;
+      const inFrustum = this.isSphereInFrustum(
+        node.x,
+        node.y + entry.centerOffsetY * scaleMult,
+        node.z,
+        entry.boundingRadius * scaleMult + pad
+      );
+      entry.wasInFrustum = inFrustum;
       entry.group.visible = inFrustum;
       if (!inFrustum) continue;
 
@@ -1251,38 +1691,29 @@ export class World3DController {
       }
     }
 
-    // 11. Biome-Aware Instanced GLB Vegetation (+ lightweight grass fallback while GLBs stream)
+    // 11. Chunk-Based Biome GLB Vegetation (+ world-locked fallback grass chunks while GLBs stream)
     this.updateBiomeGlbVegetation(p.x, p.z, state);
     const hasGlbGrass = glbAssetManager.getNatureVariantPrototypeSync('grass', 0) !== null;
-    this.ensureGrass(hasGlbGrass ? 0 : quality.grassClusters);
-    if (this.grassMesh) {
-      const snapX = Math.floor(p.x / 6) * 6;
-      const snapZ = Math.floor(p.z / 6) * 6;
-      let idx = 0;
-      for (const gp of this.grassPositions) {
-        const gx = snapX + gp.x;
-        const gz = snapZ + gp.z;
-        const gy = TerrainEngine.getHeight(gx, gz);
-        if (
-          gy < TerrainEngine.WATER_LEVEL + 0.65 ||
-          gy > 4.2 ||
-          TerrainEngine.isOnRoad(gx, gz, state.roads, 0.8) ||
-          TerrainEngine.getRoadProximity(gx, gz, state.roads) < 1.35
-        ) {
-          this._dummyObj.scale.set(0, 0, 0);
-        } else {
-          this._dummyObj.position.set(gx, gy, gz);
+    if (hasGlbGrass) {
+      this.ensureGrassMeshCapacity(0);
+    } else {
+      this.updateFallbackGrassChunks(p.x, p.z, quality.grassClusters, state);
+      if (this.grassMesh && this.grassPositions.length > 0) {
+        let idx = 0;
+        for (const gp of this.grassPositions) {
+          this._dummyObj.position.set(gp.x, gp.y, gp.z);
           this._dummyObj.rotation.set(
             0,
             gp.phase,
             Math.sin(this.animTime * 2.4 + gp.phase) * (0.08 + state.windStrength * 0.16)
           );
           this._dummyObj.scale.setScalar(gp.s);
+          this._dummyObj.updateMatrix();
+          this.grassMesh.setMatrixAt(idx++, this._dummyObj.matrix);
         }
-        this._dummyObj.updateMatrix();
-        this.grassMesh.setMatrixAt(idx++, this._dummyObj.matrix);
+        this.grassMesh.count = idx;
+        this.grassMesh.instanceMatrix.needsUpdate = true;
       }
-      this.grassMesh.instanceMatrix.needsUpdate = true;
     }
 
     // 12. Rain Streaks
@@ -1809,6 +2240,13 @@ export class World3DController {
       entry.animController?.dispose();
     }
     this.wildlifeCache.clear();
+    this.vegChunkCache.clear();
+    this.grassChunkCache.clear();
+    this.grassPositions = [];
+    this.nodeCache.clear();
+    this.buildingCache.clear();
+    this.roadCache.clear();
+    this.npcCache.clear();
 
     for (const mq of this.mannequinInstances) {
       mq.mixer.stopAllAction();

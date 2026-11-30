@@ -1684,10 +1684,30 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const cur = stateRef.current;
       if (!cur.isLoaded || cur.showTitleGate || cur.isPaused) return;
 
+      const curTimeScale = Math.max(1, Math.min(3, cur.worldConfig.simulationSpeed));
+      const curRawMin = cur.time.minuteOfDay + dt * 2.5 * curTimeScale;
+      if (curRawMin >= 1440) {
+        aiPendingDayRollRef.current = true;
+      }
+
+      npcAccumulatorRef.current += dt;
+      autosaveTimerRef.current -= dt;
+
       let triggerAiStep = false;
       let simDtToRun = 0;
       let dayRollToRun = false;
       let shouldAutosave = false;
+      if ((npcAccumulatorRef.current >= 0.5 || aiPendingDayRollRef.current) && !aiBusyRef.current) {
+        triggerAiStep = true;
+        simDtToRun = Math.max(0.5, npcAccumulatorRef.current);
+        dayRollToRun = aiPendingDayRollRef.current;
+        npcAccumulatorRef.current = 0;
+        aiPendingDayRollRef.current = false;
+        if (autosaveTimerRef.current <= 0) {
+          autosaveTimerRef.current = 25;
+          shouldAutosave = true;
+        }
+      }
 
       updateState((prev) => {
         if (toastTimerRef.current > 0) toastTimerRef.current -= dt;
@@ -1940,20 +1960,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           return node;
         });
 
-        npcAccumulatorRef.current += dt;
         if (dayRoll) aiPendingDayRollRef.current = true;
-        autosaveTimerRef.current -= dt;
-        if ((npcAccumulatorRef.current >= 0.5 || aiPendingDayRollRef.current) && !aiBusyRef.current) {
-          triggerAiStep = true;
-          simDtToRun = Math.max(0.5, npcAccumulatorRef.current);
-          dayRollToRun = aiPendingDayRollRef.current;
-          npcAccumulatorRef.current = 0;
-          aiPendingDayRollRef.current = false;
-          if (autosaveTimerRef.current <= 0) {
-            autosaveTimerRef.current = 25;
-            shouldAutosave = true;
-          }
-        }
 
         let nextChronicle = prev.chronicle;
         let nextToast = clearedToast;

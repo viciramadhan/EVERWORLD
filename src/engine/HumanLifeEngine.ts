@@ -464,8 +464,9 @@ export const HumanLifeEngine = {
             const childId = `npc_gen_${time.year}_${time.day}_${seq}_${10 + rng.nextInt(90)}`;
             const childName = CHILD_NAMES[seq % CHILD_NAMES.length];
             const home = buildings.find((b) => b.id === mother.homeBuildingId);
-            const cx = home?.x ?? TerrainEngine.VILLAGE_CENTER_X;
-            const cz = (home?.z ?? TerrainEngine.VILLAGE_CENTER_Z) + 1.5;
+            const [cx, cz] = home
+              ? TerrainEngine.getBuildingExteriorSpot(home, 0, 1.05)
+              : [TerrainEngine.VILLAGE_CENTER_X, TerrainEngine.VILLAGE_CENTER_Z + 2.4];
             const personalities = Object.values(Personality);
             const parentIds = [
               mother.id,

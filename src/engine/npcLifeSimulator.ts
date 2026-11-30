@@ -144,10 +144,13 @@ export const NpcLifeSimulator = {
     const forge = buildings.find((b) => b.type === BuildingType.FORGE);
     const clinic = buildings.find((b) => b.type === BuildingType.CLINIC);
 
+    const spotOf = (bld: Building, lateral = 0, extra = 1.0): [number, number] =>
+      TerrainEngine.getSafeBuildingApproachSpot(bld, buildings, roads, lateral, extra);
+
     const caravanStops: Array<[number, number]> = [
-      [market?.x ?? 18, market?.z ?? -10],
-      [dock?.x ?? -34, dock?.z ?? 14],
-      [forge?.x ?? 58, forge?.z ?? -14],
+      market ? spotOf(market, 0, 1.1) : [18, -10],
+      dock ? spotOf(dock, 0, 1.1) : [-34, 14],
+      forge ? spotOf(forge, 0, 1.1) : [58, -14],
     ];
 
     const hour = getTimeHour(time);
@@ -223,7 +226,11 @@ export const NpcLifeSimulator = {
         weather === WeatherType.BADAI_PETIR &&
         cur.occupation !== Occupation.GUARD &&
         !cur.isCaravan;
-      const isSleepTime = (hour >= 22 || hour < 6 || newEnergy < 18) && !cur.isCaravan;
+      const wasSleeping =
+        cur.currentAction === 'Beristirahat di Rumah' ||
+        cur.currentAction === 'Tidur Memulihkan Energi';
+      const needsRestEnergy = newEnergy < 18 || (wasSleeping && newEnergy < 55);
+      const isSleepTime = (hour >= 22 || hour < 6 || needsRestEnergy) && !cur.isCaravan;
       const assignedAsBuilder = activeProject?.assignedWorkerIds.includes(cur.id) === true;
       let caravanIdx = cur.caravanRouteIndex;
 
@@ -234,31 +241,40 @@ export const NpcLifeSimulator = {
       const isInfected = cur.diseaseState?.stage === DiseaseStage.INFECTED;
       const isIsolated = Boolean(cur.diseaseState?.isolated);
       const isRetired =
-        cur.detailedLifeStage === HumanLifecycleStage.ELDERLY ||
-        cur.occupation === Occupation.UNEMPLOYED;
+        (cur.detailedLifeStage === HumanLifecycleStage.ELDERLY ||
+          cur.occupation === Occupation.UNEMPLOYED) &&
+        !cur.isCaravan;
+      const lateralSlot = ((idx % 3) - 1) * 0.85;
 
       if (isIsolated || (isInfected && clinic)) {
         const shelter = clinic ?? home;
-        destX = shelter?.x ?? cur.x;
-        destZ = (shelter?.z ?? cur.z) + 1.1;
+        if (shelter) {
+          [destX, destZ] = spotOf(shelter, lateralSlot, 1.0);
+        } else {
+          destX = cur.x;
+          destZ = cur.z;
+        }
         actionText = clinic ? 'Dirawat & Isolasi di Klinik Herbal' : 'Beristirahat Sakit di Rumah';
       } else if (isSleepTime && home) {
-        destX = home.x;
-        destZ = home.z + 1.4;
+        [destX, destZ] = spotOf(home, lateralSlot, 0.95);
         actionText =
           hour >= 22 || hour < 6 ? 'Beristirahat di Rumah' : 'Tidur Memulihkan Energi';
       } else if (isStormShelter && home) {
-        destX = home.x;
-        destZ = home.z + 1.2;
+        [destX, destZ] = spotOf(home, lateralSlot, 0.95);
         actionText = 'Berteduh dari Badai Petir';
       } else if (assignedAsBuilder && activeProject) {
-        const slotOffset = activeProject.assignedWorkerIds.indexOf(cur.id) === 0 ? -2.0 : 2.0;
+        const slotOffset = activeProject.assignedWorkerIds.indexOf(cur.id) === 0 ? -2.2 : 2.2;
         destX = activeProject.x + slotOffset;
-        destZ = activeProject.z + 1.8;
+        destZ = activeProject.z + 2.2;
         actionText = `Membangun ${activeProject.targetName}`;
       } else if (isRetired) {
-        destX = home?.x ?? well?.x ?? 18;
-        destZ = (home?.z ?? well?.z ?? 0) + 1.8;
+        const porch = home ?? well;
+        if (porch) {
+          [destX, destZ] = spotOf(porch, lateralSlot, 1.25);
+        } else {
+          destX = 18;
+          destZ = 3.0;
+        }
         actionText = 'Menikmati Masa Pensiun';
       } else if (cur.isCaravan) {
         const stop = caravanStops[caravanIdx % caravanStops.length];
@@ -276,27 +292,29 @@ export const NpcLifeSimulator = {
         const hxBase = regionCenter?.centerX ?? well?.x ?? TerrainEngine.VILLAGE_CENTER_X;
         const hzBase = regionCenter?.centerZ ?? well?.z ?? TerrainEngine.VILLAGE_CENTER_Z;
         const angle = idx * 0.9 + time.minuteOfDay * 0.01;
-        destX = hxBase + Math.cos(angle) * 2.6;
-        destZ = hzBase + Math.sin(angle) * 2.6;
+        destX = hxBase + Math.cos(angle) * 3.6;
+        destZ = hzBase + Math.sin(angle) * 3.6;
         actionText = 'Bersosialisasi dengan Warga';
       } else if (cur.homeRegionId === 'reg_oakhaven') {
         if (cur.occupation === Occupation.WOODCUTTER) {
           destX = -47;
-          destZ = 22;
+          destZ = 26;
           actionText = 'Menebang Kayu Oakhaven';
         } else if (cur.occupation === Occupation.GUARD) {
           destX = -35;
-          destZ = 14;
+          destZ = 18;
           actionText = 'Menjaga Dermaga Oakhaven';
+        } else if (dock) {
+          [destX, destZ] = spotOf(dock, lateralSlot, 1.0);
+          actionText = 'Mengelola Dermaga Sungai';
         } else {
-          destX = dock?.x ?? -34;
-          destZ = dock?.z ?? 14;
+          destX = -34;
+          destZ = 18;
           actionText = 'Mengelola Dermaga Sungai';
         }
       } else if (cur.homeRegionId === 'reg_ironcrest') {
-        if (cur.occupation === Occupation.BLACKSMITH) {
-          destX = forge?.x ?? 58;
-          destZ = forge?.z ?? -14;
+        if (cur.occupation === Occupation.BLACKSMITH && forge) {
+          [destX, destZ] = spotOf(forge, lateralSlot, 1.0);
           actionText = 'Menempa Baja Ironcrest';
         } else {
           destX = 64;
@@ -306,8 +324,11 @@ export const NpcLifeSimulator = {
       } else {
         switch (cur.occupation) {
           case Occupation.FARMER:
-            destX = farm?.x ?? 11;
-            destZ = farm?.z ?? 7;
+            if (farm) [destX, destZ] = spotOf(farm, lateralSlot, 0.95);
+            else {
+              destX = 11;
+              destZ = 11;
+            }
             actionText = 'Mengelola Ladang Gandum';
             break;
           case Occupation.WOODCUTTER:
@@ -316,18 +337,27 @@ export const NpcLifeSimulator = {
             actionText = 'Menebang Kayu Hutan';
             break;
           case Occupation.MINER:
-            destX = quarry?.x ?? 34;
-            destZ = quarry?.z ?? -3;
+            if (quarry) [destX, destZ] = spotOf(quarry, lateralSlot, 0.95);
+            else {
+              destX = 34;
+              destZ = 1;
+            }
             actionText = 'Menambang Batu & Bijih';
             break;
           case Occupation.MERCHANT:
-            destX = market?.x ?? 18;
-            destZ = market?.z ?? -10;
+            if (market) [destX, destZ] = spotOf(market, lateralSlot, 0.95);
+            else {
+              destX = 18;
+              destZ = -6;
+            }
             actionText = 'Berdagang di Pasar Everdale';
             break;
           case Occupation.BLACKSMITH:
-            destX = workshop?.x ?? market?.x ?? 18;
-            destZ = workshop?.z ?? 3;
+            if (workshop ?? market) [destX, destZ] = spotOf((workshop ?? market)!, lateralSlot, 0.95);
+            else {
+              destX = 18;
+              destZ = 3;
+            }
             actionText = 'Menempa Perkakas';
             break;
           case Occupation.GUARD: {
@@ -338,47 +368,85 @@ export const NpcLifeSimulator = {
             break;
           }
           case Occupation.STUDENT:
-            destX = well?.x ?? 18;
-            destZ = (well?.z ?? 0) + 2;
+            if (well) [destX, destZ] = spotOf(well, lateralSlot, 1.2);
+            else {
+              destX = 18;
+              destZ = 3;
+            }
             actionText = 'Belajar & Membantu Warga';
             break;
           case Occupation.BUILDER:
-            destX = market?.x ?? 18;
-            destZ = market?.z ?? 0;
+            if (market) [destX, destZ] = spotOf(market, lateralSlot, 1.0);
+            else {
+              destX = 18;
+              destZ = 3;
+            }
             actionText = 'Memeriksa Infrastruktur';
             break;
           default:
-            destX = well?.x ?? 18;
-            destZ = well?.z ?? 0;
+            if (well) [destX, destZ] = spotOf(well, lateralSlot, 1.2);
+            else {
+              destX = 18;
+              destZ = 3;
+            }
             actionText = 'Berjalan-jalan Santai';
             break;
         }
       }
 
-      // 4. Grid A* pathfinding + LOD movement
+      const destBuilding = buildings.find((b) =>
+        TerrainEngine.isPointInsideBuilding(destX, destZ, b, 0.3)
+      );
+      if (destBuilding) {
+        [destX, destZ] = spotOf(destBuilding, lateralSlot, 1.0);
+      }
+
+      // 4. Grid A* pathfinding + LOD movement + building-interior rescue
+      const trappedInside = buildings.find((b) =>
+        TerrainEngine.isPointInsideBuilding(cur.x, cur.z, b, 0.12)
+      );
       const distToDest = Math.hypot(destX - cur.x, destZ - cur.z);
       let nextX = cur.x;
       let nextZ = cur.z;
       let waypoints = cur.waypoints;
       let nextFacingDeg = cur.facingDeg;
 
-      if (distToDest > 0.9) {
+      if (trappedInside && distToDest <= 0.9) {
+        const [ex, ez] = spotOf(trappedInside, lateralSlot, 1.05);
+        const edx = ex - cur.x;
+        const edz = ez - cur.z;
+        const eDist = Math.hypot(edx, edz);
+        if (eDist > 0.05) {
+          const step = Math.min(eDist, 3.0 * dtSeconds);
+          nextX += (edx / eDist) * step;
+          nextZ += (edz / eDist) * step;
+          nextFacingDeg = lerpAngleDeg(cur.facingDeg, (Math.atan2(edx, edz) * 180) / Math.PI, 0.35);
+        }
+      } else if (distToDest > 0.9) {
         const speed = cur.isCaravan ? 3.1 : isStormShelter ? 3.4 : 2.3;
         if (lodTier === NpcLodTier.FULL) {
           const lastWp = waypoints[waypoints.length - 1];
+          const wpBlocked = waypoints.some((w) =>
+            buildings.some((b) => TerrainEngine.isPointInsideBuilding(w[0], w[1], b, 0.15))
+          );
           const needReplan =
             waypoints.length === 0 ||
+            wpBlocked ||
             Math.hypot(lastWp[0] - destX, lastWp[1] - destZ) > 3.5;
           if (needReplan) {
             waypoints = NavigationEngine.findPath(cur.x, cur.z, destX, destZ, buildings, roads);
+          }
+          while (
+            waypoints.length > 0 &&
+            Math.hypot(waypoints[0][0] - cur.x, waypoints[0][1] - cur.z) < 1.05
+          ) {
+            waypoints = waypoints.slice(1);
           }
           const wp = waypoints[0] ?? [destX, destZ];
           const dx = wp[0] - cur.x;
           const dz = wp[1] - cur.z;
           const wpDist = Math.hypot(dx, dz);
-          if (wpDist < 1.1 && waypoints.length > 0) {
-            waypoints = waypoints.slice(1);
-          } else if (wpDist > 0.05) {
+          if (wpDist > 0.05) {
             const step = Math.min(wpDist, speed * dtSeconds);
             nextX += (dx / wpDist) * step;
             nextZ += (dz / wpDist) * step;
@@ -587,8 +655,9 @@ export const NpcLifeSimulator = {
         const childNames = ['Nadia', 'Kiran', 'Raka', 'Tania', 'Damar', 'Lira', 'Bima'];
         const childName = childNames[updated.length % childNames.length];
         const home = buildings.find((b) => b.id === marriedAdult.homeBuildingId);
-        const cx = home?.x ?? TerrainEngine.VILLAGE_CENTER_X;
-        const cz = (home?.z ?? TerrainEngine.VILLAGE_CENTER_Z) + 1.5;
+        const [cx, cz] = home
+          ? TerrainEngine.getBuildingExteriorSpot(home, 0, 1.05)
+          : [TerrainEngine.VILLAGE_CENTER_X, TerrainEngine.VILLAGE_CENTER_Z + 2.4];
         const personalities = Object.values(Personality);
         const child: NpcEntity = {
           id: childId,

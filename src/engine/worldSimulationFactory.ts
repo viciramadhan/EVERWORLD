@@ -220,8 +220,12 @@ function createInitialCitizens(buildings: Building[], config: WorldConfig): NpcE
 
   return seeds.map((s, idx) => {
     const home = buildings.find((b) => b.id === s.homeId);
-    const startX = (home?.x ?? TerrainEngine.VILLAGE_CENTER_X) + ((idx % 3) - 1) * 1.4;
-    const startZ = (home?.z ?? TerrainEngine.VILLAGE_CENTER_Z) + 2.2;
+    const [startX, startZ] = home
+      ? TerrainEngine.getBuildingExteriorSpot(home, ((idx % 3) - 1) * 1.1, 1.05)
+      : [
+          TerrainEngine.VILLAGE_CENTER_X + ((idx % 3) - 1) * 1.4,
+          TerrainEngine.VILLAGE_CENTER_Z + 2.4,
+        ];
     const occInfo = OCCUPATION_INFO[s.occ];
     const baseApp = {
       skinColorHex: s.skin,

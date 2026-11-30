@@ -165,10 +165,28 @@ export const SaveRepository = {
       };
     });
 
+    const buildings = raw.buildings || [];
+    const roads = raw.roads || [];
+    const rescuedNpcs = (raw.npcs || []).map((npc) => {
+      const trapped = buildings.find((b) =>
+        TerrainEngine.isPointInsideBuilding(npc.x, npc.z, b, 0.2)
+      );
+      if (!trapped) return npc;
+      const [ex, ez] = TerrainEngine.getSafeBuildingApproachSpot(trapped, buildings, roads, 0, 1.1);
+      return {
+        ...npc,
+        x: ex,
+        z: ez,
+        y: TerrainEngine.getSurfaceHeight(ex, ez, roads),
+        waypoints: [],
+      };
+    });
+
     const baseMigrated: EverworldUiState = {
       ...raw,
       isLoaded: true,
       hasExistingSave: true,
+      npcs: rescuedNpcs,
       graphicsQuality: raw.graphicsQuality || GraphicsQualityPreset.HIGH,
       cameraSensitivity: raw.cameraSensitivity || 1.0,
       unlockedTechIds: raw.unlockedTechIds || [],

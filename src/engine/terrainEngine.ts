@@ -1,5 +1,6 @@
 import { EnvironmentPreset, WorldConfig } from '../model/blueprintModels';
 import {
+  BUILDING_TYPE_META,
   Building,
   ResourceNode,
   RoadSegment,
@@ -468,5 +469,57 @@ export const TerrainEngine = {
       return Math.abs(lx) < origW * 0.5 + padding && Math.abs(lz) < origD * 0.5 + padding;
     }
     return Math.abs(lx) < w * 0.5 + padding && Math.abs(lz) < d * 0.5 + padding;
+  },
+
+  getBuildingExteriorSpot(
+    building: Building,
+    lateralOffset = 0,
+    extraOutward = 1.05
+  ): [number, number] {
+    const meta = BUILDING_TYPE_META[building.type];
+    const localZ = meta.depth * 0.5 + extraOutward;
+    const rad = (building.rotationDeg * Math.PI) / 180;
+    if (Math.abs(building.rotationDeg % 360) < 0.01) {
+      return [building.x + lateralOffset, building.z + localZ];
+    }
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    return [
+      building.x + lateralOffset * c + localZ * s,
+      building.z - lateralOffset * s + localZ * c,
+    ];
+  },
+
+  getSafeBuildingApproachSpot(
+    building: Building,
+    buildings: Building[],
+    roads: RoadSegment[],
+    lateralOffset = 0,
+    extraOutward = 1.05
+  ): [number, number] {
+    const meta = BUILDING_TYPE_META[building.type];
+    const rad = (building.rotationDeg * Math.PI) / 180;
+    const c = Math.cos(rad);
+    const s = Math.sin(rad);
+    const candidates: Array<[number, number]> = [
+      [lateralOffset, meta.depth * 0.5 + extraOutward],
+      [0, meta.depth * 0.5 + extraOutward],
+      [meta.width * 0.5 + extraOutward, 0],
+      [-(meta.width * 0.5 + extraOutward), 0],
+      [0, -(meta.depth * 0.5 + extraOutward)],
+    ];
+
+    for (const [lx, lz] of candidates) {
+      const wx = building.x + lx * c + lz * s;
+      const wz = building.z - lx * s + lz * c;
+      const onBridge = roads.some(
+        (r) => r.isBridge && this.distToSegment(wx, wz, r.x1, r.z1, r.x2, r.z2) < r.width * 0.9
+      );
+      if (!onBridge && this.getHeight(wx, wz) < this.WATER_LEVEL + 0.15) continue;
+      if (buildings.some((other) => this.isPointInsideBuilding(wx, wz, other, 0.35))) continue;
+      return [wx, wz];
+    }
+
+    return this.getBuildingExteriorSpot(building, lateralOffset, extraOutward);
   },
 };

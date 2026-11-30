@@ -113,14 +113,40 @@ export const NavigationEngine = {
     buildings: Building[],
     roads: RoadSegment[]
   ): Array<[number, number]> {
-    const distDirect = Math.hypot(goalX - startX, goalZ - startZ);
-    if (distDirect < 8 && !isSegmentBlocked(startX, startZ, goalX, goalZ, buildings, roads)) {
-      return [[goalX, goalZ]];
+    const trappingBuilding = buildings.find((b) =>
+      TerrainEngine.isPointInsideBuilding(startX, startZ, b, 0.45)
+    );
+    let planStartX = startX;
+    let planStartZ = startZ;
+    let exitPoint: [number, number] | null = null;
+    if (trappingBuilding) {
+      const [ex, ez] = TerrainEngine.getSafeBuildingApproachSpot(
+        trappingBuilding,
+        buildings,
+        roads,
+        0,
+        1.15
+      );
+      if (Math.hypot(ex - startX, ez - startZ) > 0.25) {
+        exitPoint = [ex, ez];
+        planStartX = ex;
+        planStartZ = ez;
+      }
     }
 
-    const [sgx, sgz] = toGrid(startX, startZ);
+    const distDirect = Math.hypot(goalX - planStartX, goalZ - planStartZ);
+    if (
+      distDirect < 8 &&
+      !isSegmentBlocked(planStartX, planStartZ, goalX, goalZ, buildings, roads)
+    ) {
+      return exitPoint ? [exitPoint, [goalX, goalZ]] : [[goalX, goalZ]];
+    }
+
+    const [sgx, sgz] = toGrid(planStartX, planStartZ);
     const [ggx, ggz] = toGrid(goalX, goalZ);
-    if (sgx === ggx && sgz === ggz) return [[goalX, goalZ]];
+    if (sgx === ggx && sgz === ggz) {
+      return exitPoint ? [exitPoint, [goalX, goalZ]] : [[goalX, goalZ]];
+    }
 
     const startKey = keyOf(sgx, sgz);
     const goalKey = keyOf(ggx, ggz);
@@ -211,6 +237,7 @@ export const NavigationEngine = {
     if (rawPath.length === 0 || reachedKey !== null) {
       rawPath.push([goalX, goalZ]);
     }
-    return smoothPath(startX, startZ, rawPath, buildings, roads);
+    const smoothed = smoothPath(planStartX, planStartZ, rawPath, buildings, roads);
+    return exitPoint ? [exitPoint, ...smoothed] : smoothed;
   },
 };
