@@ -1,0 +1,14 @@
+<resources>
+    <string name="app_name">EVERWORLD</string>
+    <string name="tagline">Dunia yang Tak Pernah Berhenti Hidup</string>
+    <string name="village_everdale">Desa Everdale</string>
+    <string name="action_jump">LOMPAT</string>
+    <string name="action_sprint">LARI</string>
+    <string name="action_interact">AKSI</string>
+    <string name="tab_bag">Tas</string>
+    <string name="tab_craft">Rakit</string>
+    <string name="tab_build">Bangun</string>
+    <string name="tab_market">Pasar</string>
+    <string name="tab_village">Desa</string>
+    <string name="tab_quests">Misi</string>
+</resources>

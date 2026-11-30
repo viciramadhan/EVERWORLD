@@ -1,0 +1,20 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+
+EVERWORLD: Infinite terrain streaming initialized | Chunk size: 128.0
+EVERWORLD: Character animations detected | ["Idle", "Jump", "Run", "Walk"]
+EVERWORLD: Animated humanoid loaded | res://EVERWORLD/Assets/Characters/everworld_hero.glb
+EVERWORLD: High-realism humanoid active.
+EVERWORLD WEATHER: Cerah
+EVERWORLD: Weather System v0.2 initialized
+EVERWORLD: Desa Everdale dibangun di (18.0, 0.660903, 0.0)
+EVERWORLD: Penduduk = 10
+EVERWORLD: Visual Upgrade v0.1 | trees=150 shrubs=230 rocks=145
+EVERWORLD: Village infrastructure ready | paths=8
+EVERWORLD: Gameplay System ready | gather, craft, quest, save/load
+EVERWORLD V1.6: Offline simulation advanced 4 game hours
+EVERWORLD V1.6: Civilization System ready | Citizens: 10 | Year: 1
+EVERWORLD: AI World Architect initialized | saved structures=1
+EVERWORLD DEVELOPMENT PROTOTYPE - AI WORLD ARCHITECT INITIALIZED
+World Architect: deterministic planning + validated procedural construction
+Spawn: (0.0, 2.0, 0.0)
+Touch controls active: false

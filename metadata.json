@@ -1,0 +1,6 @@
+{
+  "name": "EVERWORLD",
+  "description": "Simulasi open-world kehidupan desa otonom, ekonomi dinamis, dan AI World Architect untuk Android.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
