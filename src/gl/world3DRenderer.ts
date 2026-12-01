@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {
   NatureAssetId,
   TROPICAL_RUIN_LANDMARKS,
+  VILLAGE_ENVIRONMENT_PROPS,
   selectTreeAssetForBiome,
 } from '../assets/assetManifests';
 import { SeededRandom, hashString } from '../engine/prng';
@@ -914,6 +915,19 @@ export class World3DController {
       wasInFrustum: boolean;
     }
   >();
+  private villagePropsContainer = new THREE.Group();
+  private villagePropCache = new Map<
+    string,
+    {
+      key: string;
+      group: THREE.Group;
+      baseY: number;
+      centerOffsetY: number;
+      boundingRadius: number;
+      inRange: boolean;
+      wasInFrustum: boolean;
+    }
+  >();
   private plazaDisk: THREE.Mesh;
   private plazaRing: THREE.Mesh;
 
@@ -1224,10 +1238,11 @@ export class World3DController {
 
     this.scene.add(this.cloudsGroup);
 
-    // Natural landmarks (stone arch + waterfall) & Tropical Ruins landmarks
+    // Natural landmarks (stone arch + waterfall), Tropical Ruins & Village Environment Props
     this.landmarksGroup = buildLandmarksGroup();
     this.scene.add(this.landmarksGroup);
     this.scene.add(this.ruinsContainer);
+    this.scene.add(this.villagePropsContainer);
 
     // Village Plaza + stone curb ring
     const plazaGeo = new THREE.CylinderGeometry(1, 1, 0.1, 32);
@@ -2307,6 +2322,90 @@ export class World3DController {
     }
   }
 
+  private updateVillageEnvironmentProps(
+    playerX: number,
+    playerZ: number,
+    maxDrawRange: number
+  ): void {
+    const enterDist = maxDrawRange;
+    const exitDist = maxDrawRange + CULL_DISTANCE_HYSTERESIS;
+    const evictDist = maxDrawRange + CULL_CACHE_EVICT_BUFFER;
+    const structureRev = glbAssetManager.getStructureRevision();
+    const activeIds = new Set<string>();
+
+    for (const prop of VILLAGE_ENVIRONMENT_PROPS) {
+      const dist = Math.hypot(prop.x - playerX, prop.z - playerZ);
+      let entry = this.villagePropCache.get(prop.id);
+      if (entry && dist > evictDist) continue;
+      if (!entry && dist > enterDist) continue;
+
+      if (!glbAssetManager.hasStructureBundle(prop.assetId)) continue;
+
+      activeIds.add(prop.id);
+      const key = `${prop.id}|${structureRev}`;
+      if (!entry || entry.key !== key) {
+        if (entry) {
+          this.villagePropsContainer.remove(entry.group);
+        }
+        const fitMode = prop.scaleMode ?? 'FOOTPRINT';
+        const grp = glbAssetManager.instantiateStructureGlbSync(prop.assetId, {
+          fitMode,
+          targetHeight: fitMode === 'HEIGHT' ? prop.targetMeters : undefined,
+          targetWidth: fitMode === 'FOOTPRINT' ? prop.targetMeters : undefined,
+        });
+        if (!grp) continue;
+        const baseY = prop.onWater
+          ? TerrainEngine.WATER_LEVEL + 0.03 + (prop.yOffset ?? 0)
+          : TerrainEngine.getHeight(prop.x, prop.z) + (prop.yOffset ?? 0);
+        grp.position.set(prop.x, baseY, prop.z);
+        grp.rotation.y = prop.yawRad;
+        this.villagePropsContainer.add(grp);
+
+        const bounds = computeObjectBoundingSphere(grp, prop.x, baseY, prop.z, 2.2);
+        entry = {
+          key,
+          group: grp,
+          baseY,
+          centerOffsetY: bounds.centerOffsetY,
+          boundingRadius: bounds.radius,
+          inRange: entry ? entry.inRange : dist <= enterDist,
+          wasInFrustum: entry ? entry.wasInFrustum : true,
+        };
+        this.villagePropCache.set(prop.id, entry);
+      }
+
+      entry.inRange = computeDistanceHysteresis(entry.inRange, dist, enterDist, exitDist);
+      if (!entry.inRange) {
+        entry.group.visible = false;
+        entry.wasInFrustum = false;
+        continue;
+      }
+
+      const pad = entry.wasInFrustum ? FRUSTUM_HYSTERESIS_EXIT_PAD : FRUSTUM_HYSTERESIS_ENTER_PAD;
+      const inFrustum = this.isSphereInFrustum(
+        prop.x,
+        entry.baseY + entry.centerOffsetY,
+        prop.z,
+        entry.boundingRadius + pad
+      );
+      entry.wasInFrustum = inFrustum;
+      entry.group.visible = inFrustum;
+
+      if (inFrustum && prop.onWater) {
+        const phase = prop.bobPhase ?? 0;
+        entry.group.position.y = entry.baseY + Math.sin(this.animTime * 1.8 + phase) * 0.032;
+        entry.group.rotation.z = Math.cos(this.animTime * 1.3 + phase) * 0.035;
+      }
+    }
+
+    for (const [id, entry] of this.villagePropCache) {
+      if (!activeIds.has(id)) {
+        this.villagePropsContainer.remove(entry.group);
+        this.villagePropCache.delete(id);
+      }
+    }
+  }
+
   private ensureRain(count: number): void {
     if (this.rainCountBuilt === count && this.rainMesh) return;
     this.rainCountBuilt = count;
@@ -2561,9 +2660,10 @@ export class World3DController {
       foam.scale.set(4.6 * pulse, 0.1, 4.2 * pulse);
     }
 
-    // 6. Village Plaza & Tropical Ruins Landmarks
+    // 6. Village Plaza, Tropical Ruins Landmarks & Curated Village Environment Props
     const maxDrawRange = Math.min(MAX_CULL_DISTANCE, quality.buildingRange);
     this.updateTropicalRuinLandmarks(p.x, p.z, maxDrawRange);
+    this.updateVillageEnvironmentProps(p.x, p.z, maxDrawRange);
 
     if (state.evolutionEra !== WorldEvolutionEra.SMALL_VILLAGE) {
       const plazaR = state.evolutionEra === WorldEvolutionEra.THRIVING_CITY ? 13.5 : 9.0;
@@ -2636,6 +2736,7 @@ export class World3DController {
       glbAssetManager.hasPropBundle('axe_battle') && glbAssetManager.hasPropBundle('hammer_war')
         ? 1
         : 0;
+    const structureGlbRev = glbAssetManager.getStructureRevision();
     const activeBldIds = new Set<string>();
     const bldEnterDist = maxDrawRange;
     const bldExitDist = maxDrawRange + CULL_DISTANCE_HYSTERESIS;
@@ -2649,7 +2750,7 @@ export class World3DController {
       if (!entry && dist > bldEnterDist) continue;
 
       activeBldIds.add(bld.id);
-      const key = `${bld.id}|${bld.level}|${bld.needsRepair ? 1 : 0}|${bld.isRepaired ? 1 : 0}|${isNight ? 1 : 0}|${crystalLanterns ? 1 : 0}|${quality.enableShadowDisks ? 1 : 0}|${bld.rotationDeg}|${weaponGlbsReady}`;
+      const key = `${bld.id}|${bld.level}|${bld.needsRepair ? 1 : 0}|${bld.isRepaired ? 1 : 0}|${isNight ? 1 : 0}|${crystalLanterns ? 1 : 0}|${quality.enableShadowDisks ? 1 : 0}|${bld.rotationDeg}|${weaponGlbsReady}|${structureGlbRev}`;
       if (!entry || entry.key !== key) {
         if (entry) this.buildingsContainer.remove(entry.group);
         const grp = buildBuildingGroup(bld, isNight, crystalLanterns, quality.enableShadowDisks);
@@ -2702,6 +2803,10 @@ export class World3DController {
       const banner = entry.group.getObjectByName('wind_banner');
       if (banner) {
         banner.rotation.y = Math.sin(this.animTime * 4 + bld.z) * (0.14 + state.windStrength * 0.25);
+      }
+      const millBlades = entry.group.getObjectByName('Mill_Blades');
+      if (millBlades) {
+        millBlades.rotateY(dt * (0.55 + state.windStrength * 1.45));
       }
       const emitter = entry.group.getObjectByName('smoke_emitter');
       if (emitter && smokePositions.length < 4) {
@@ -3429,6 +3534,8 @@ export class World3DController {
     this.buildingCache.clear();
     this.ruinLandmarkCache.clear();
     this.ruinsContainer.clear();
+    this.villagePropCache.clear();
+    this.villagePropsContainer.clear();
     this.roadCache.clear();
     this.npcCache.clear();
 

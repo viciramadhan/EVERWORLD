@@ -133,6 +133,510 @@ export function getPropAssetEntry(id: PropAssetId): PropAssetEntry {
   return PROP_ASSET_CATALOG.find((p) => p.id === id) ?? PROP_ASSET_CATALOG[0];
 }
 
+export type StructureAssetId =
+  | 'house_a'
+  | 'house_b'
+  | 'house_c'
+  | 'inn'
+  | 'barracks'
+  | 'blacksmith'
+  | 'sawmill'
+  | 'stable'
+  | 'mill'
+  | 'bell_tower'
+  | 'well'
+  | 'bonfire'
+  | 'gazebo'
+  | 'market_stand_a'
+  | 'market_stand_b'
+  | 'cart'
+  | 'hay'
+  | 'barrel'
+  | 'crate'
+  | 'cauldron'
+  | 'bench'
+  | 'fence'
+  | 'crops_wheat_a'
+  | 'crops_wheat_b'
+  | 'crop_pumpkin'
+  | 'canoe'
+  | 'canoe_paddle'
+  | 'cliff_cave_stone'
+  | 'log_stack'
+  | 'stump_round'
+  | 'tent_open'
+  | 'statue_obelisk'
+  | 'statue_column_damaged'
+  | 'lily_large'
+  | 'sign'
+  | 'bridge_wood'
+  | 'ore_vein'
+  | 'mine_entrance'
+  | 'mana_crystal';
+
+export type StructureCategory = 'BUILDING' | 'FARM' | 'PROP' | 'LANDMARK' | 'WATERFRONT';
+
+export interface StructureAssetEntry {
+  id: StructureAssetId;
+  name: string;
+  file: string;
+  sourceFile: string;
+  category: StructureCategory;
+  defaultScaleMode: 'HEIGHT' | 'FOOTPRINT';
+  targetMeters: number;
+  notes: string;
+}
+
+export const STRUCTURE_ASSET_CATALOG: StructureAssetEntry[] = [
+  {
+    id: 'house_a',
+    name: 'Rumah Kayu Abad Pertengahan A',
+    file: '/assets/models/village/house_a.glb',
+    sourceFile: 'village/house_a.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.4,
+    notes: 'Rumah warga & pondok pahlawan bergaya half-timber medieval.',
+  },
+  {
+    id: 'house_b',
+    name: 'Rumah Kayu Abad Pertengahan B',
+    file: '/assets/models/village/house_b.glb',
+    sourceFile: 'village/house_b.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.4,
+    notes: 'Variasi rumah warga Everdale dengan atap bertingkat.',
+  },
+  {
+    id: 'house_c',
+    name: 'Rumah Batu & Kayu C',
+    file: '/assets/models/village/house_c.glb',
+    sourceFile: 'village/house_c.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.4,
+    notes: 'Variasi rumah warga dan klinik herbal desa.',
+  },
+  {
+    id: 'inn',
+    name: 'Penginapan & Kedai Desa',
+    file: '/assets/models/village/inn.glb',
+    sourceFile: 'village/inn.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 7.4,
+    notes: 'Bangunan penginapan utama warga & pengelana.',
+  },
+  {
+    id: 'barracks',
+    name: 'Barak & Pos Penjaga',
+    file: '/assets/models/village/barracks.glb',
+    sourceFile: 'village/barracks.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 6.2,
+    notes: 'Pos pertahanan desa Everdale dengan rak senjata.',
+  },
+  {
+    id: 'blacksmith',
+    name: 'Pande Besi & Tungku Tempa',
+    file: '/assets/models/village/blacksmith.glb',
+    sourceFile: 'village/blacksmith.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 6.2,
+    notes: 'Bengkel tempa baja lengkap dengan cerobong asap & tungku.',
+  },
+  {
+    id: 'sawmill',
+    name: 'Bengkel Gergaji & Kerajinan',
+    file: '/assets/models/village/sawmill.glb',
+    sourceFile: 'village/sawmill.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.8,
+    notes: 'Workshop pengrajin kayu & pengolahan balok.',
+  },
+  {
+    id: 'stable',
+    name: 'Kandang & Gudang Desa',
+    file: '/assets/models/village/stable.glb',
+    sourceFile: 'village/stable.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.2,
+    notes: 'Gudang logistik kayu & perbekalan permukiman.',
+  },
+  {
+    id: 'mill',
+    name: 'Kincir Angin & Lumbung',
+    file: '/assets/models/village/mill.glb',
+    sourceFile: 'village/mill.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.2,
+    notes: 'Lumbung gandum dengan bilah kincir angin berputar dinamis.',
+  },
+  {
+    id: 'bell_tower',
+    name: 'Menara Lonceng & Puncak Aether',
+    file: '/assets/models/village/bell_tower.glb',
+    sourceFile: 'village/bell_tower.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 8.6,
+    notes: 'Menara tinggi sebagai dasar Menara Kristal Aetherion.',
+  },
+  {
+    id: 'well',
+    name: 'Sumur Batu Desa',
+    file: '/assets/models/village/well.glb',
+    sourceFile: 'village/well.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 3.1,
+    notes: 'Sumur air tengah alun-alun Everdale.',
+  },
+  {
+    id: 'bonfire',
+    name: 'Api Unggun Perkemahan',
+    file: '/assets/models/village/bonfire.glb',
+    sourceFile: 'village/bonfire.glb',
+    category: 'PROP',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 1.9,
+    notes: 'Struktur kayu & batu api unggun desa.',
+  },
+  {
+    id: 'gazebo',
+    name: 'Pendopo Gazebo Desa',
+    file: '/assets/models/village/gazebo.glb',
+    sourceFile: 'village/gazebo.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 4.2,
+    notes: 'Paviliun istirahat & pusat pertemuan di taman desa.',
+  },
+  {
+    id: 'market_stand_a',
+    name: 'Kios Pasar Kain A',
+    file: '/assets/models/village/market_stand_a.glb',
+    sourceFile: 'village/market_stand_a.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 3.3,
+    notes: 'Kios niaga pangan & rempah Pasar Everdale.',
+  },
+  {
+    id: 'market_stand_b',
+    name: 'Kios Pasar Kain B',
+    file: '/assets/models/village/market_stand_b.glb',
+    sourceFile: 'village/market_stand_b.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 3.3,
+    notes: 'Kios niaga tekstil & peralatan Pasar Everdale.',
+  },
+  {
+    id: 'cart',
+    name: 'Gerobak Kayu Niaga',
+    file: '/assets/models/village/cart.glb',
+    sourceFile: 'village/cart.glb',
+    category: 'PROP',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 2.35,
+    notes: 'Gerobak angkut hasil panen, tambang, dan dagangan pasar.',
+  },
+  {
+    id: 'hay',
+    name: 'Tumpukan Jerami Ladang',
+    file: '/assets/models/village/hay.glb',
+    sourceFile: 'village/hay.glb',
+    category: 'FARM',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 1.45,
+    notes: 'Jerami kering di sekitar ladang, lumbung, dan kandang.',
+  },
+  {
+    id: 'barrel',
+    name: 'Tong Kayu Desa',
+    file: '/assets/models/village/barrel.glb',
+    sourceFile: 'village/barrel.glb',
+    category: 'PROP',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 0.92,
+    notes: 'Tong penyimpanan di pasar, dermaga, penginapan, & bengkel.',
+  },
+  {
+    id: 'crate',
+    name: 'Peti Kayu Logistik',
+    file: '/assets/models/village/crate.glb',
+    sourceFile: 'village/crate.glb',
+    category: 'PROP',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 0.86,
+    notes: 'Peti barang di dermaga, gudang, dan kios pasar.',
+  },
+  {
+    id: 'cauldron',
+    name: 'Kuali Ramuan Herbal',
+    file: '/assets/models/village/cauldron.glb',
+    sourceFile: 'village/cauldron.glb',
+    category: 'PROP',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 0.95,
+    notes: 'Kuali besi peracik ramuan di Klinik Herbal.',
+  },
+  {
+    id: 'bench',
+    name: 'Bangku Kayu Alun-Alun',
+    file: '/assets/models/village/bench.glb',
+    sourceFile: 'village/bench.glb',
+    category: 'PROP',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 1.85,
+    notes: 'Bangku duduk warga di tepi alun-alun & penginapan.',
+  },
+  {
+    id: 'fence',
+    name: 'Pagar Kayu Perdesaan',
+    file: '/assets/models/village/fence.glb',
+    sourceFile: 'village/fence.glb',
+    category: 'PROP',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 2.4,
+    notes: 'Pagar pembatas ladang gandum & halaman pemakaman.',
+  },
+  {
+    id: 'crops_wheat_a',
+    name: 'Tanaman Gandum Muda',
+    file: '/assets/models/envkit/crops_wheat_a.glb',
+    sourceFile: 'envkit/crops_wheat_a.glb',
+    category: 'FARM',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 0.72,
+    notes: 'Barisan gandum tahap tumbuh di ladang Everdale.',
+  },
+  {
+    id: 'crops_wheat_b',
+    name: 'Tanaman Gandum Matang',
+    file: '/assets/models/envkit/crops_wheat_b.glb',
+    sourceFile: 'envkit/crops_wheat_b.glb',
+    category: 'FARM',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 0.95,
+    notes: 'Barisan gandum emas siap panen di ladang Everdale.',
+  },
+  {
+    id: 'crop_pumpkin',
+    name: 'Kebun Labu Desa',
+    file: '/assets/models/envkit/crop_pumpkin.glb',
+    sourceFile: 'envkit/crop_pumpkin.glb',
+    category: 'FARM',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 0.62,
+    notes: 'Labu segar pada petak tepi ladang pertanian.',
+  },
+  {
+    id: 'canoe',
+    name: 'Perahu Kano Kayu',
+    file: '/assets/models/envkit/canoe.glb',
+    sourceFile: 'envkit/canoe.glb',
+    category: 'WATERFRONT',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 3.1,
+    notes: 'Perahu tambat terapung di Dermaga Oakhaven.',
+  },
+  {
+    id: 'canoe_paddle',
+    name: 'Dayung Kayu Sungai',
+    file: '/assets/models/envkit/canoe_paddle.glb',
+    sourceFile: 'envkit/canoe_paddle.glb',
+    category: 'WATERFRONT',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 1.55,
+    notes: 'Dayung kayu bersandar di dermaga nelayan.',
+  },
+  {
+    id: 'cliff_cave_stone',
+    name: 'Gerbang Gua Tebing Batu',
+    file: '/assets/models/envkit/cliff_cave_stone.glb',
+    sourceFile: 'envkit/cliff_cave_stone.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.2,
+    notes: 'Mulut gua tambang alami di tebing pegunungan Ironcrest.',
+  },
+  {
+    id: 'log_stack',
+    name: 'Tumpukan Balok Kayu',
+    file: '/assets/models/envkit/log_stack.glb',
+    sourceFile: 'envkit/log_stack.glb',
+    category: 'PROP',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 2.1,
+    notes: 'Tumpukan kayu gelondongan di bengkel, pondok, & tepi hutan.',
+  },
+  {
+    id: 'stump_round',
+    name: 'Tunggul Pohon Hutan',
+    file: '/assets/models/envkit/stump_round.glb',
+    sourceFile: 'envkit/stump_round.glb',
+    category: 'PROP',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 1.15,
+    notes: 'Tunggul tebangan di bengkel gergaji & pinggir rimba.',
+  },
+  {
+    id: 'tent_open',
+    name: 'Tenda Kemah Penambang',
+    file: '/assets/models/envkit/tent_open.glb',
+    sourceFile: 'envkit/tent_open.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 3.4,
+    notes: 'Tenda kerja pos tambang batu & ekspedisi.',
+  },
+  {
+    id: 'statue_obelisk',
+    name: 'Obelisk Batu Monumen',
+    file: '/assets/models/envkit/statue_obelisk.glb',
+    sourceFile: 'envkit/statue_obelisk.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 3.1,
+    notes: 'Monumen batu pemakaman & penanda jalur kuno Aetherion.',
+  },
+  {
+    id: 'statue_column_damaged',
+    name: 'Pilar Batu Reruntuhan',
+    file: '/assets/models/envkit/statue_column_damaged.glb',
+    sourceFile: 'envkit/statue_column_damaged.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 2.5,
+    notes: 'Pilar batu kuno pengapit gerbang pemakaman & jalur kuno.',
+  },
+  {
+    id: 'lily_large',
+    name: 'Teratai Sungai Lebar',
+    file: '/assets/models/envkit/lily_large.glb',
+    sourceFile: 'envkit/lily_large.glb',
+    category: 'WATERFRONT',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 1.35,
+    notes: 'Daun teratai terapung di tepi sungai Everdale & danau selatan.',
+  },
+  {
+    id: 'sign',
+    name: 'Papan Penunjuk Jalan Kayu',
+    file: '/assets/models/envkit/sign.glb',
+    sourceFile: 'envkit/sign.glb',
+    category: 'PROP',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 1.75,
+    notes: 'Penunjuk arah persimpangan desa Everdale & Oakhaven.',
+  },
+  {
+    id: 'bridge_wood',
+    name: 'Jembatan Papan Kayu Sungai',
+    file: '/assets/models/envkit/bridge_wood.glb',
+    sourceFile: 'envkit/bridge_wood.glb',
+    category: 'WATERFRONT',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 4.8,
+    notes: 'Dermaga lintasan kayu alami di tepi perairan Oakhaven.',
+  },
+  {
+    id: 'ore_vein',
+    name: 'Bongkah Bijih Besi & Mineral',
+    file: '/assets/models/envkit/ore_vein.glb',
+    sourceFile: 'envkit/ore_vein.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 1.95,
+    notes: 'Deposit batu mineral & bijih besi 3D asli di pegunungan Ironcrest.',
+  },
+  {
+    id: 'mine_entrance',
+    name: 'Mulut Gua Tambang Ironcrest',
+    file: '/assets/models/envkit/mine_entrance.glb',
+    sourceFile: 'envkit/mine_entrance.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 4.8,
+    notes: 'Gerbang tambang kayu & batu alami di lereng pegunungan.',
+  },
+  {
+    id: 'mana_crystal',
+    name: 'Kristal Mana & Batu Aether',
+    file: '/assets/models/envkit/mana_crystal.glb',
+    sourceFile: 'envkit/mana_crystal.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 2.1,
+    notes: 'Bongkah batu kristal sihir Aetherion untuk sumber Mana.',
+  },
+];
+
+export function getStructureAssetEntry(id: StructureAssetId): StructureAssetEntry {
+  return STRUCTURE_ASSET_CATALOG.find((s) => s.id === id) ?? STRUCTURE_ASSET_CATALOG[0];
+}
+
+export interface VillageEnvironmentPropPlacement {
+  id: string;
+  assetId: StructureAssetId;
+  x: number;
+  z: number;
+  yawRad: number;
+  targetMeters: number;
+  scaleMode?: 'HEIGHT' | 'FOOTPRINT';
+  yOffset?: number;
+  onWater?: boolean;
+  bobPhase?: number;
+}
+
+/**
+ * Curated environmental storytelling props using the medieval village & nature kit GLBs.
+ * Positioned off roads, bridges, and building footprints for an inviting, lived-in valley.
+ */
+export const VILLAGE_ENVIRONMENT_PROPS: ReadonlyArray<VillageEnvironmentPropPlacement> = [
+  // Everdale western entrance crossroads signpost & welcome cart
+  { id: 'env_sign_west_entry', assetId: 'sign', x: 5.5, z: -2.8, yawRad: 0.45, targetMeters: 1.85, scaleMode: 'HEIGHT' },
+  { id: 'env_cart_farm_edge', assetId: 'cart', x: 5.4, z: 5.2, yawRad: 0.65, targetMeters: 2.4, scaleMode: 'FOOTPRINT' },
+  { id: 'env_hay_farm_edge', assetId: 'hay', x: 15.8, z: 6.4, yawRad: 0.3, targetMeters: 1.5, scaleMode: 'FOOTPRINT' },
+
+  // Everdale central square seating, pavilion & village atmosphere
+  { id: 'env_bench_plaza_sw', assetId: 'bench', x: 14.8, z: 2.8, yawRad: 2.4, targetMeters: 1.85, scaleMode: 'FOOTPRINT' },
+  { id: 'env_bench_plaza_ne', assetId: 'bench', x: 21.5, z: -2.6, yawRad: -0.75, targetMeters: 1.85, scaleMode: 'FOOTPRINT' },
+  { id: 'env_gazebo_green', assetId: 'gazebo', x: 18.2, z: 11.4, yawRad: 0.25, targetMeters: 4.1, scaleMode: 'FOOTPRINT' },
+  { id: 'env_barrel_square', assetId: 'barrel', x: 20.5, z: 2.1, yawRad: 0.4, targetMeters: 0.92, scaleMode: 'HEIGHT' },
+  { id: 'env_crate_square', assetId: 'crate', x: 21.1, z: 2.5, yawRad: -0.25, targetMeters: 0.85, scaleMode: 'HEIGHT' },
+
+  // Woodcutter camp & forest margin props east of Everdale
+  { id: 'env_logs_east_margin', assetId: 'log_stack', x: 29.8, z: 9.2, yawRad: 0.85, targetMeters: 2.2, scaleMode: 'FOOTPRINT' },
+  { id: 'env_stump_east_margin', assetId: 'stump_round', x: 31.6, z: 7.4, yawRad: 1.2, targetMeters: 1.15, scaleMode: 'FOOTPRINT' },
+  { id: 'env_logs_south_grove', assetId: 'log_stack', x: -3.6, z: 11.8, yawRad: -0.5, targetMeters: 2.1, scaleMode: 'FOOTPRINT' },
+  { id: 'env_stump_south_grove', assetId: 'stump_round', x: -5.2, z: 10.6, yawRad: 0.3, targetMeters: 1.1, scaleMode: 'FOOTPRINT' },
+
+  // Northern Aetherion trailhead ancient stone markers
+  { id: 'env_obelisk_north_trail', assetId: 'statue_obelisk', x: 6.2, z: -21.5, yawRad: 0.25, targetMeters: 3.2, scaleMode: 'HEIGHT' },
+  { id: 'env_column_north_trail', assetId: 'statue_column_damaged', x: 10.4, z: -23.2, yawRad: -0.65, targetMeters: 2.4, scaleMode: 'HEIGHT' },
+
+  // Oakhaven waterfront signpost, wooden jetty walkway & fishing shore accents
+  { id: 'env_sign_oakhaven', assetId: 'sign', x: -31.8, z: 4.8, yawRad: -0.65, targetMeters: 1.8, scaleMode: 'HEIGHT' },
+  { id: 'env_bridge_oakhaven_jetty', assetId: 'bridge_wood', x: -29.8, z: 12.2, yawRad: 1.15, targetMeters: 4.2, scaleMode: 'FOOTPRINT', yOffset: 0.12 },
+
+  // Floating river & southern lake water lilies
+  { id: 'env_lily_river_1', assetId: 'lily_large', x: -17.5, z: 7.5, yawRad: 0.4, targetMeters: 1.5, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 0.0 },
+  { id: 'env_lily_river_2', assetId: 'lily_large', x: -16.1, z: 9.2, yawRad: 1.9, targetMeters: 1.25, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 1.4 },
+  { id: 'env_lily_river_3', assetId: 'lily_large', x: -22.8, z: -9.5, yawRad: 2.7, targetMeters: 1.45, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 2.8 },
+  { id: 'env_lily_river_4', assetId: 'lily_large', x: -24.4, z: -12.4, yawRad: 0.9, targetMeters: 1.2, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 4.1 },
+  { id: 'env_lily_lake_1', assetId: 'lily_large', x: 8.2, z: 41.5, yawRad: 0.6, targetMeters: 1.65, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 0.8 },
+  { id: 'env_lily_lake_2', assetId: 'lily_large', x: 11.4, z: 43.2, yawRad: 2.2, targetMeters: 1.4, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 2.3 },
+];
+
 export const NATURE_ASSET_CATALOG: NatureAssetEntry[] = [
   {
     id: 'birch_trees',

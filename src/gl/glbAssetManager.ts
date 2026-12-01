@@ -9,9 +9,13 @@ import {
   PROP_ASSET_CATALOG,
   PropAssetEntry,
   PropAssetId,
+  STRUCTURE_ASSET_CATALOG,
+  StructureAssetEntry,
+  StructureAssetId,
   getAnimalAssetEntry,
   getNatureAssetEntry,
   getPropAssetEntry,
+  getStructureAssetEntry,
 } from '../assets/assetManifests';
 import { WildlifeKind } from '../model/blueprintModels';
 
@@ -71,11 +75,30 @@ interface LoadedAnimalBundle {
   offsetZ: number;
 }
 
+export interface StructureInstantiateOptions {
+  targetWidth?: number;
+  targetDepth?: number;
+  targetHeight?: number;
+  fitMode?: 'FOOTPRINT' | 'HEIGHT';
+  scaleMultiplier?: number;
+}
+
 interface LoadedPropBundle {
   entry: PropAssetEntry;
   scene: THREE.Group;
   clips: THREE.AnimationClip[];
   rawHeight: number;
+  centerOffsetX: number;
+  minY: number;
+  centerOffsetZ: number;
+}
+
+interface LoadedStructureBundle {
+  entry: StructureAssetEntry;
+  scene: THREE.Group;
+  rawWidth: number;
+  rawHeight: number;
+  rawDepth: number;
   centerOffsetX: number;
   minY: number;
   centerOffsetZ: number;
@@ -206,6 +229,13 @@ class GlbAssetManager {
   private readonly propBundles = new Map<PropAssetId, LoadedPropBundle>();
   private readonly propPromises = new Map<PropAssetId, Promise<LoadedPropBundle | null>>();
 
+  private readonly structureBundles = new Map<StructureAssetId, LoadedStructureBundle>();
+  private readonly structurePromises = new Map<
+    StructureAssetId,
+    Promise<LoadedStructureBundle | null>
+  >();
+  private structureRevision = 0;
+
   private readonly seenTextureUuids = new Set<string>();
   private estimatedBytes = 0;
   private activeAnimalSkeletons = 0;
@@ -217,6 +247,7 @@ class GlbAssetManager {
     for (const n of NATURE_ASSET_CATALOG) this.stages.set(n.id, 'DISCOVERED');
     for (const a of ANIMAL_ASSET_CATALOG) this.stages.set(a.id, 'DISCOVERED');
     for (const p of PROP_ASSET_CATALOG) this.stages.set(p.id, 'DISCOVERED');
+    for (const s of STRUCTURE_ASSET_CATALOG) this.stages.set(s.id, 'DISCOVERED');
   }
 
   public subscribe(listener: () => void): () => void {
@@ -260,9 +291,15 @@ class GlbAssetManager {
 
   public getTelemetry(): GlbTelemetry {
     const totalCatalogGlbs =
-      NATURE_ASSET_CATALOG.length + ANIMAL_ASSET_CATALOG.length + PROP_ASSET_CATALOG.length;
+      NATURE_ASSET_CATALOG.length +
+      ANIMAL_ASSET_CATALOG.length +
+      PROP_ASSET_CATALOG.length +
+      STRUCTURE_ASSET_CATALOG.length;
     const loadedGlbCount =
-      this.loadedNatureIds.size + this.animalBundles.size + this.propBundles.size;
+      this.loadedNatureIds.size +
+      this.animalBundles.size +
+      this.propBundles.size +
+      this.structureBundles.size;
 
     return {
       loadedGlbCount,
@@ -651,11 +688,129 @@ class GlbAssetManager {
     };
   }
 
+  public getStructureRevision(): number {
+    return this.structureRevision;
+  }
+
+  public hasStructureBundle(id: StructureAssetId): boolean {
+    return this.structureBundles.has(id);
+  }
+
+  public ensureStructureBundleLoaded(
+    id: StructureAssetId
+  ): Promise<LoadedStructureBundle | null> {
+    const cached = this.structureBundles.get(id);
+    if (cached) return Promise.resolve(cached);
+
+    const existing = this.structurePromises.get(id);
+    if (existing) return existing;
+
+    const entry = getStructureAssetEntry(id);
+    const promise = (async () => {
+      try {
+        const gltf = await this.loadGltf(entry.file);
+        this.setStage(entry.id, 'PARSED');
+
+        // Crucial for prebuilt GLBs with node-level Blender Z-up -> Y-up & cm -> m transforms
+        gltf.scene.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(gltf.scene);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        gltf.scene.traverse((obj) => {
+          const mesh = obj as THREE.Mesh;
+          if (mesh.isMesh && mesh.geometry) {
+            this.estimatedBytes += computeGeometryBytes(mesh.geometry);
+            if (mesh.material) {
+              this.estimatedBytes += collectTexturesFromMaterial(
+                mesh.material,
+                this.seenTextureUuids
+              );
+            }
+          }
+        });
+
+        const bundle: LoadedStructureBundle = {
+          entry,
+          scene: gltf.scene,
+          rawWidth: Math.max(0.05, size.x),
+          rawHeight: Math.max(0.05, size.y),
+          rawDepth: Math.max(0.05, size.z),
+          centerOffsetX: center.x,
+          minY: box.min.y,
+          centerOffsetZ: center.z,
+        };
+
+        this.structureBundles.set(id, bundle);
+        this.structureRevision++;
+        this.setStage(entry.id, 'MATERIAL_LOADED');
+        this.emitChange();
+        return bundle;
+      } catch (err) {
+        console.warn(`[GlbAssetManager] Failed to load structure GLB ${entry.file}:`, err);
+        return null;
+      } finally {
+        this.structurePromises.delete(id);
+      }
+    })();
+
+    this.structurePromises.set(id, promise);
+    return promise;
+  }
+
+  public instantiateStructureGlbSync(
+    id: StructureAssetId,
+    opts?: StructureInstantiateOptions
+  ): THREE.Group | null {
+    const bundle = this.structureBundles.get(id);
+    if (!bundle) return null;
+
+    const fitMode = opts?.fitMode ?? bundle.entry.defaultScaleMode;
+    let scale = 1;
+    if (fitMode === 'HEIGHT' || opts?.targetHeight !== undefined) {
+      const targetH = opts?.targetHeight ?? bundle.entry.targetMeters;
+      scale = targetH / bundle.rawHeight;
+    } else if (opts?.targetWidth !== undefined && opts?.targetDepth !== undefined) {
+      // Uniformly fit inside building collision footprint without distorting proportions
+      const sx = opts.targetWidth / bundle.rawWidth;
+      const sz = opts.targetDepth / bundle.rawDepth;
+      scale = Math.min(sx, sz);
+    } else {
+      const targetFootprint = opts?.targetWidth ?? opts?.targetDepth ?? bundle.entry.targetMeters;
+      scale = targetFootprint / Math.max(bundle.rawWidth, bundle.rawDepth);
+    }
+    scale *= opts?.scaleMultiplier ?? 1;
+
+    const cloned = bundle.scene.clone(true);
+    cloned.scale.setScalar(scale);
+    cloned.position.set(
+      -bundle.centerOffsetX * scale,
+      -bundle.minY * scale,
+      -bundle.centerOffsetZ * scale
+    );
+    cloned.traverse((child) => {
+      child.userData.sharedGlbResource = true;
+      const mesh = child as THREE.Mesh;
+      if (mesh.isMesh) {
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+      }
+    });
+
+    const root = new THREE.Group();
+    root.name = `structure_${id}`;
+    root.add(cloned);
+    this.setStage(id, 'RENDERED');
+    return root;
+  }
+
   public preloadWorldEssentials(): Promise<void> {
     if (this.preloadPromise) return this.preloadPromise;
 
     this.preloadPromise = (async () => {
-      // Phase 1: Essential ground/village vegetation & weapons
+      // Phase 1: Starter village buildings, crops, core ground vegetation & weapons
       await Promise.allSettled([
         this.ensureNaturePackLoaded('grass'),
         this.ensureNaturePackLoaded('flowers'),
@@ -664,10 +819,42 @@ class GlbAssetManager {
         this.ensureNaturePackLoaded('trees'),
         this.ensurePropBundleLoaded('axe_battle'),
         this.ensurePropBundleLoaded('hammer_war'),
+        this.ensureStructureBundleLoaded('house_a'),
+        this.ensureStructureBundleLoaded('house_b'),
+        this.ensureStructureBundleLoaded('house_c'),
+        this.ensureStructureBundleLoaded('well'),
+        this.ensureStructureBundleLoaded('market_stand_a'),
+        this.ensureStructureBundleLoaded('market_stand_b'),
+        this.ensureStructureBundleLoaded('blacksmith'),
+        this.ensureStructureBundleLoaded('crops_wheat_a'),
+        this.ensureStructureBundleLoaded('crops_wheat_b'),
+        this.ensureStructureBundleLoaded('crop_pumpkin'),
+        this.ensureStructureBundleLoaded('fence'),
+        this.ensureStructureBundleLoaded('barrel'),
+        this.ensureStructureBundleLoaded('crate'),
+        this.ensureStructureBundleLoaded('ore_vein'),
+        this.ensureStructureBundleLoaded('mine_entrance'),
+        this.ensureStructureBundleLoaded('mana_crystal'),
       ]);
 
-      // Phase 2: Remaining biome trees, floral bushes, Tropical Ruins foliage & training mannequin
+      // Phase 2: Secondary village buildings, props, biome trees, Tropical Ruins foliage & mannequin
       await Promise.allSettled([
+        this.ensureStructureBundleLoaded('inn'),
+        this.ensureStructureBundleLoaded('barracks'),
+        this.ensureStructureBundleLoaded('sawmill'),
+        this.ensureStructureBundleLoaded('stable'),
+        this.ensureStructureBundleLoaded('mill'),
+        this.ensureStructureBundleLoaded('bell_tower'),
+        this.ensureStructureBundleLoaded('bonfire'),
+        this.ensureStructureBundleLoaded('gazebo'),
+        this.ensureStructureBundleLoaded('cart'),
+        this.ensureStructureBundleLoaded('hay'),
+        this.ensureStructureBundleLoaded('cauldron'),
+        this.ensureStructureBundleLoaded('bench'),
+        this.ensureStructureBundleLoaded('canoe'),
+        this.ensureStructureBundleLoaded('canoe_paddle'),
+        this.ensureStructureBundleLoaded('tent_open'),
+        this.ensureStructureBundleLoaded('sign'),
         this.ensureNaturePackLoaded('birch_trees'),
         this.ensureNaturePackLoaded('maple_trees'),
         this.ensureNaturePackLoaded('pine_trees'),
@@ -683,8 +870,15 @@ class GlbAssetManager {
         this.ensurePropBundleLoaded('training_mannequin'),
       ]);
 
-      // Phase 3: Tropical Ruins hero landmarks, fallen logs/branches & Wildlife GLBs
+      // Phase 3: Caves, monuments, river props, Tropical Ruins landmarks & Wildlife GLBs
       await Promise.allSettled([
+        this.ensureStructureBundleLoaded('cliff_cave_stone'),
+        this.ensureStructureBundleLoaded('log_stack'),
+        this.ensureStructureBundleLoaded('stump_round'),
+        this.ensureStructureBundleLoaded('statue_obelisk'),
+        this.ensureStructureBundleLoaded('statue_column_damaged'),
+        this.ensureStructureBundleLoaded('lily_large'),
+        this.ensureStructureBundleLoaded('bridge_wood'),
         this.ensureNaturePackLoaded('fallen_log'),
         this.ensureNaturePackLoaded('moss_draped_branch'),
         this.ensureNaturePackLoaded('vine_curtain_ruin'),

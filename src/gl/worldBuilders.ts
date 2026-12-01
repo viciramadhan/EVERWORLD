@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { selectTreeAssetForBiome } from '../assets/assetManifests';
+import { StructureAssetId, selectTreeAssetForBiome } from '../assets/assetManifests';
 import { hashString } from '../engine/prng';
 import { TerrainBiome, TerrainEngine } from '../engine/terrainEngine';
 import { WildlifeEntity, WildlifeKind } from '../model/blueprintModels';
@@ -13,7 +13,7 @@ import {
   RoadSegment,
 } from '../model/worldModels';
 import { PlantLifecycleStage } from '../model/lifeModels';
-import { glbAssetManager } from './glbAssetManager';
+import { StructureInstantiateOptions, glbAssetManager } from './glbAssetManager';
 
 // Shared geometries for pooled builders
 const GEO_BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -21,6 +21,8 @@ const GEO_CYL = new THREE.CylinderGeometry(0.5, 0.5, 1, 10);
 const GEO_OCT = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
 const GEO_CONE = new THREE.ConeGeometry(0.5, 1, 8);
 const GEO_SPHERE = new THREE.SphereGeometry(0.5, 10, 8);
+const GEO_ORE_CHUNK = new THREE.DodecahedronGeometry(0.5, 0);
+const GEO_ROCK_FACET = new THREE.DodecahedronGeometry(0.5, 1);
 
 function createGableRoofGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
@@ -94,7 +96,7 @@ function applyTintedCloneMaterial(root: THREE.Object3D, tintColorHex: number, le
       }
       mesh.material = cloned;
     }
-    mesh.userData.sharedGlbResource = false;
+    mesh.userData.sharedGlbResource = true;
     mesh.userData.ownedDisposableMaterial = true;
   });
 }
@@ -726,6 +728,23 @@ export function buildRoadOrBridgeGroup(
   return g;
 }
 
+function placeStructureProp(
+  parent: THREE.Object3D,
+  id: StructureAssetId,
+  x: number,
+  y: number,
+  z: number,
+  yawRad = 0,
+  opts?: StructureInstantiateOptions
+): THREE.Group | null {
+  const inst = glbAssetManager.instantiateStructureGlbSync(id, opts);
+  if (!inst) return null;
+  inst.position.set(x, y, z);
+  inst.rotation.y = yawRad;
+  parent.add(inst);
+  return inst;
+}
+
 export function buildBuildingGroup(
   bld: Building,
   isNight: boolean,
@@ -740,24 +759,78 @@ export function buildBuildingGroup(
   const meta = BUILDING_TYPE_META[bld.type];
   const w = meta.width;
   const d = meta.depth;
+  const seed = Math.abs(hashString(bld.id));
+  const levelScale = 1 + Math.min(2, Math.max(0, bld.level - 1)) * 0.08;
   const shadowMat = new THREE.MeshBasicMaterial({
     color: 0x0b120c,
     transparent: true,
-    opacity: 0.36,
+    opacity: 0.34,
     depthWrite: false,
   });
 
   switch (bld.type) {
     case BuildingType.FARM: {
-      addPart(g, GEO_BOX, stdMat(0x61452b, 0.92), 0, 0.1, 0, w, 0.2, d);
-      const wheatMat = stdMat(0xdbb542, 0.85);
-      for (let row = -2; row <= 2; row++) {
-        addPart(g, GEO_BOX, wheatMat, 0, 0.48, row * 0.92, w * 0.86, 0.68, 0.34);
-      }
-      const postMat = stdMat(0x6b4729, 0.85);
-      for (const fx of [-w * 0.48, w * 0.48]) {
-        for (const fz of [-d * 0.46, 0, d * 0.46]) {
-          addPart(g, GEO_CYL, postMat, fx, 0.55, fz, 0.14, 1.1, 0.14);
+      addPart(g, GEO_BOX, stdMat(0x5c4026, 0.94), 0, 0.08, 0, w, 0.16, d);
+      const hasWheatB = glbAssetManager.hasStructureBundle('crops_wheat_b');
+      const hasWheatA = glbAssetManager.hasStructureBundle('crops_wheat_a');
+      if (hasWheatB || hasWheatA) {
+        const wheatId: StructureAssetId = hasWheatB ? 'crops_wheat_b' : 'crops_wheat_a';
+        const altWheatId: StructureAssetId = hasWheatA ? 'crops_wheat_a' : 'crops_wheat_b';
+        for (let rz = -2; rz <= 2; rz++) {
+          const zPos = rz * (d * 0.17);
+          for (let cx = -2; cx <= 2; cx++) {
+            const xPos = cx * (w * 0.17);
+            const usePumpkin = rz === 2 && cx >= 1 && glbAssetManager.hasStructureBundle('crop_pumpkin');
+            if (usePumpkin) {
+              placeStructureProp(g, 'crop_pumpkin', xPos, 0.14, zPos, ((cx + rz) * 0.9) % Math.PI, {
+                fitMode: 'HEIGHT',
+                targetHeight: 0.56,
+              });
+            } else {
+              const id = (Math.abs(cx + rz + seed) % 3 === 0) ? altWheatId : wheatId;
+              placeStructureProp(g, id, xPos, 0.14, zPos, ((cx * 17 + rz * 31) % 6) * 0.45, {
+                fitMode: 'HEIGHT',
+                targetHeight: id === 'crops_wheat_b' ? 0.96 : 0.74,
+              });
+            }
+          }
+        }
+        // Wooden rural fence perimeter + hay bale
+        const fenceReady = glbAssetManager.hasStructureBundle('fence');
+        if (fenceReady) {
+          for (const fx of [-w * 0.48, w * 0.48]) {
+            placeStructureProp(g, 'fence', fx, 0.04, -d * 0.24, Math.PI * 0.5, {
+              fitMode: 'FOOTPRINT',
+              targetWidth: d * 0.46,
+            });
+            placeStructureProp(g, 'fence', fx, 0.04, d * 0.24, Math.PI * 0.5, {
+              fitMode: 'FOOTPRINT',
+              targetWidth: d * 0.46,
+            });
+          }
+          placeStructureProp(g, 'fence', -w * 0.24, 0.04, -d * 0.48, 0, {
+            fitMode: 'FOOTPRINT',
+            targetWidth: w * 0.46,
+          });
+          placeStructureProp(g, 'fence', w * 0.24, 0.04, -d * 0.48, 0, {
+            fitMode: 'FOOTPRINT',
+            targetWidth: w * 0.46,
+          });
+        }
+        placeStructureProp(g, 'hay', -w * 0.36, 0.14, d * 0.38, 0.4, {
+          fitMode: 'FOOTPRINT',
+          targetWidth: 1.3,
+        });
+      } else {
+        const wheatMat = stdMat(0xdbb542, 0.85);
+        for (let row = -2; row <= 2; row++) {
+          addPart(g, GEO_BOX, wheatMat, 0, 0.48, row * 0.92, w * 0.86, 0.68, 0.34);
+        }
+        const postMat = stdMat(0x6b4729, 0.85);
+        for (const fx of [-w * 0.48, w * 0.48]) {
+          for (const fz of [-d * 0.46, 0, d * 0.46]) {
+            addPart(g, GEO_CYL, postMat, fx, 0.55, fz, 0.14, 1.1, 0.14);
+          }
         }
       }
       break;
@@ -777,55 +850,112 @@ export function buildBuildingGroup(
       ]) {
         addPart(g, GEO_CYL, darkWood, ox, -0.6, oz, 0.32, 2.4, 0.32);
       }
-      addPart(g, GEO_BOX, wood, -1.4, 0.42, -0.7, 0.75, 0.6, 0.75);
-      const boat = addPart(
-        g,
-        GEO_BOX,
-        stdMat(0x7a4d29, 0.78),
-        3.8,
-        TerrainEngine.WATER_LEVEL - deckY + 0.25,
-        0,
-        2.4,
-        0.55,
-        1.2
-      );
-      boat.name = 'dock_boat';
+
+      const dockCrate = placeStructureProp(g, 'crate', -1.45, 0.15, -0.65, 0.25, {
+        fitMode: 'HEIGHT',
+        targetHeight: 0.82,
+      });
+      if (!dockCrate) {
+        addPart(g, GEO_BOX, wood, -1.4, 0.42, -0.7, 0.75, 0.6, 0.75);
+      }
+      placeStructureProp(g, 'barrel', -1.55, 0.15, 0.55, 0.4, {
+        fitMode: 'HEIGHT',
+        targetHeight: 0.88,
+      });
+      const paddle = placeStructureProp(g, 'canoe_paddle', 1.4, 0.16, -0.85, 0.5, {
+        fitMode: 'HEIGHT',
+        targetHeight: 1.5,
+      });
+      if (paddle) {
+        paddle.rotation.z = 0.28;
+      }
+
+      const canoeY = TerrainEngine.WATER_LEVEL - deckY + 0.06;
+      const canoe = placeStructureProp(g, 'canoe', 3.7, canoeY, 0, Math.PI * 0.48, {
+        fitMode: 'FOOTPRINT',
+        targetWidth: 3.1,
+      });
+      if (canoe) {
+        canoe.name = 'dock_boat';
+      } else {
+        const boat = addPart(
+          g,
+          GEO_BOX,
+          stdMat(0x7a4d29, 0.78),
+          3.8,
+          TerrainEngine.WATER_LEVEL - deckY + 0.25,
+          0,
+          2.4,
+          0.55,
+          1.2
+        );
+        boat.name = 'dock_boat';
+      }
       break;
     }
 
     case BuildingType.FORGE: {
       if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.2, 0.02, 0.2, w + 0.8, 0.04, d + 0.8);
-      addPart(g, GEO_BOX, stdMat(0x70757a, 0.85), 0, 1.35, 0, w, 2.7, d);
-      addPart(g, GEO_ROOF, stdMat(0x523d36, 0.85), 0, 2.7, 0, w, 1.55, d);
-      addPart(g, GEO_BOX, stdMat(0x63666b, 0.88), 1.7, 3.5, -1.1, 1.15, 2.9, 1.15);
-      addPart(
-        g,
-        GEO_SPHERE,
-        stdMat(0xff7a1f, 0.3, 0, 0xf2660f, 1.1),
-        0,
-        1.05,
-        d * 0.51,
-        0.95,
-        0.75,
-        0.28
-      );
-      addPart(g, GEO_BOX, stdMat(0x3d424a, 0.35, 0.75), -1.5, 0.5, d * 0.5 + 0.8, 0.68, 0.65, 0.42);
-      // Display War Hammer resting atop/beside anvil + Battle Axe on forge rack
+      const glbForge = placeStructureProp(g, 'blacksmith', 0, 0, 0, 0, {
+        targetWidth: w * 1.12,
+        targetDepth: d * 1.12,
+        fitMode: 'FOOTPRINT',
+        scaleMultiplier: levelScale,
+      });
+      if (glbForge) {
+        // Warm forge hearth glow + barrels & firewood outside
+        addPart(
+          g,
+          GEO_SPHERE,
+          stdMat(0xff7a1f, 0.3, 0, 0xf2660f, isNight ? 1.5 : 0.95),
+          0.35,
+          0.95,
+          d * 0.36,
+          0.48,
+          0.42,
+          0.32
+        );
+        placeStructureProp(g, 'barrel', -w * 0.44, 0, d * 0.42, 0.2, {
+          fitMode: 'HEIGHT',
+          targetHeight: 0.9,
+        });
+        placeStructureProp(g, 'log_stack', w * 0.48, 0, -d * 0.2, 0.4, {
+          fitMode: 'FOOTPRINT',
+          targetWidth: 1.65,
+        });
+      } else {
+        addPart(g, GEO_BOX, stdMat(0x70757a, 0.85), 0, 1.35, 0, w, 2.7, d);
+        addPart(g, GEO_ROOF, stdMat(0x523d36, 0.85), 0, 2.7, 0, w, 1.55, d);
+        addPart(g, GEO_BOX, stdMat(0x63666b, 0.88), 1.7, 3.5, -1.1, 1.15, 2.9, 1.15);
+        addPart(
+          g,
+          GEO_SPHERE,
+          stdMat(0xff7a1f, 0.3, 0, 0xf2660f, 1.1),
+          0,
+          1.05,
+          d * 0.51,
+          0.95,
+          0.75,
+          0.28
+        );
+        addPart(g, GEO_BOX, stdMat(0x3d424a, 0.35, 0.75), -1.5, 0.5, d * 0.5 + 0.8, 0.68, 0.65, 0.42);
+      }
+
       const forgeHammer = glbAssetManager.instantiateWeaponGlbSync('hammer_war', 0.82);
       if (forgeHammer) {
-        forgeHammer.position.set(-1.35, 0.82, d * 0.5 + 0.8);
+        forgeHammer.position.set(-1.35, 0.42, d * 0.5 + 0.45);
         forgeHammer.rotation.set(0.4, 0.2, -1.28);
         g.add(forgeHammer);
       }
       const forgeAxe = glbAssetManager.instantiateWeaponGlbSync('axe_battle', 1.0);
       if (forgeAxe) {
-        forgeAxe.position.set(w * 0.48, 0.1, d * 0.46);
+        forgeAxe.position.set(w * 0.48, 0.08, d * 0.46);
         forgeAxe.rotation.set(0.18, 0.6, -0.25);
         g.add(forgeAxe);
       }
       const smoke = new THREE.Group();
       smoke.name = 'smoke_emitter';
-      smoke.position.set(1.4, 5.1, -1.0);
+      smoke.position.set(1.2, 5.2, -0.9);
       g.add(smoke);
       break;
     }
@@ -864,33 +994,40 @@ export function buildBuildingGroup(
     }
 
     case BuildingType.AETHER_SPIRE: {
-      addPart(g, GEO_OCT, stdMat(0x525c70, 0.65, 0.25), 0, 0.5, 0, 5.2, 1.0, 5.2);
-      addPart(g, GEO_OCT, stdMat(0x42597a, 0.45, 0.45), 0, 4.2, 0, 2.6, 6.8, 2.6);
+      const glbTower = placeStructureProp(g, 'bell_tower', 0, 0, 0, 0, {
+        fitMode: 'HEIGHT',
+        targetHeight: 8.6 * levelScale,
+      });
+      if (!glbTower) {
+        addPart(g, GEO_OCT, stdMat(0x525c70, 0.65, 0.25), 0, 0.5, 0, 5.2, 1.0, 5.2);
+        addPart(g, GEO_OCT, stdMat(0x42597a, 0.45, 0.45), 0, 4.2, 0, 2.6, 6.8, 2.6);
+      }
+      // Glowing Aether crystal crown + orbiting shards
       addPart(
         g,
         GEO_CONE,
-        stdMat(0x52d9fa, 0.15, 0.4, 0x2985d9, 1.0),
+        stdMat(0x52d9fa, 0.15, 0.4, 0x2985d9, 1.1),
         0,
-        9.2,
+        glbTower ? 9.6 * levelScale : 9.2,
         0,
-        3.1,
-        3.6,
-        3.1
+        2.4,
+        3.2,
+        2.4
       );
       const orbit = new THREE.Group();
       orbit.name = 'aether_orbit';
-      const crystalMat = stdMat(0x8cebff, 0.15, 0.2, 0x40a6f2, 0.9);
+      const crystalMat = stdMat(0x8cebff, 0.15, 0.2, 0x40a6f2, 0.95);
       for (let i = 0; i < 3; i++) {
         const ang = i * 2.09;
-        addPart(orbit, GEO_CONE, crystalMat, Math.cos(ang) * 2.4, 6.5, Math.sin(ang) * 2.4, 0.45, 1.05, 0.45);
+        addPart(orbit, GEO_CONE, crystalMat, Math.cos(ang) * 2.5, 6.8, Math.sin(ang) * 2.5, 0.45, 1.05, 0.45);
       }
       g.add(orbit);
       const banner = addPart(
         g,
         GEO_BOX,
         stdMat(0x42b8eb, 0.6, 0.1, 0x1a5985, 0.5),
-        1.35,
-        5.4,
+        1.55,
+        5.6,
         0,
         0.95,
         1.6,
@@ -901,62 +1038,110 @@ export function buildBuildingGroup(
     }
 
     case BuildingType.CAMPFIRE: {
-      addPart(g, GEO_OCT, stdMat(0x70757a, 0.9), 0, 0.16, 0, 1.5, 0.36, 1.5);
-      const logMat = stdMat(0x5c381f, 0.85);
-      addPart(g, GEO_CYL, logMat, 0, 0.24, 0, 0.16, 1.1, 0.16, 0, 35, 78);
-      addPart(g, GEO_CYL, logMat, 0, 0.24, 0, 0.16, 1.1, 0.16, 0, -45, 78);
+      const glbBonfire = placeStructureProp(g, 'bonfire', 0, 0, 0, (seed % 6) * 0.5, {
+        fitMode: 'FOOTPRINT',
+        targetWidth: 1.9,
+      });
+      if (!glbBonfire) {
+        addPart(g, GEO_OCT, stdMat(0x70757a, 0.9), 0, 0.16, 0, 1.5, 0.36, 1.5);
+        const logMat = stdMat(0x5c381f, 0.85);
+        addPart(g, GEO_CYL, logMat, 0, 0.24, 0, 0.16, 1.1, 0.16, 0, 35, 78);
+        addPart(g, GEO_CYL, logMat, 0, 0.24, 0, 0.16, 1.1, 0.16, 0, -45, 78);
+      }
       const flame = addPart(
         g,
         GEO_CONE,
-        stdMat(0xff8c1f, 0.2, 0, 0xf27a14, 1.4),
-        0,
-        0.68,
+        stdMat(0xff8c1f, 0.2, 0, 0xf27a14, 1.45),
         0,
         0.65,
-        1.15,
-        0.65
+        0,
+        0.6,
+        1.1,
+        0.6
       );
       flame.name = 'campfire_flame';
       break;
     }
 
     case BuildingType.WELL: {
-      addPart(g, GEO_OCT, stdMat(0x8a9199, 0.85), 0, 0.55, 0, 2.0, 1.1, 2.0);
-      addPart(g, GEO_CYL, stdMat(0x2e7a99, 0.15, 0.2), 0, 1.1, 0, 1.45, 0.1, 1.45);
-      const post = stdMat(0x613d21, 0.85);
-      addPart(g, GEO_CYL, post, -0.82, 1.55, 0, 0.14, 1.2, 0.14);
-      addPart(g, GEO_CYL, post, 0.82, 1.55, 0, 0.14, 1.2, 0.14);
-      addPart(g, GEO_ROOF, stdMat(0x8a4a2e, 0.85), 0, 2.05, 0, 2.15, 0.92, 2.15);
+      const glbWell = placeStructureProp(g, 'well', 0, 0, 0, 0, {
+        fitMode: 'HEIGHT',
+        targetHeight: 3.1,
+      });
+      if (!glbWell) {
+        addPart(g, GEO_OCT, stdMat(0x8a9199, 0.85), 0, 0.55, 0, 2.0, 1.1, 2.0);
+        addPart(g, GEO_CYL, stdMat(0x2e7a99, 0.15, 0.2), 0, 1.1, 0, 1.45, 0.1, 1.45);
+        const post = stdMat(0x613d21, 0.85);
+        addPart(g, GEO_CYL, post, -0.82, 1.55, 0, 0.14, 1.2, 0.14);
+        addPart(g, GEO_CYL, post, 0.82, 1.55, 0, 0.14, 1.2, 0.14);
+        addPart(g, GEO_ROOF, stdMat(0x8a4a2e, 0.85), 0, 2.05, 0, 2.15, 0.92, 2.15);
+      }
       break;
     }
 
     case BuildingType.GRANARY: {
-      addPart(g, GEO_OCT, stdMat(0xc7a36b, 0.82), 0, 1.8, 0, 3.8, 3.6, 3.8);
-      addPart(g, GEO_CONE, stdMat(0x8f4730, 0.82), 0, 4.4, 0, 4.4, 2.0, 4.4);
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.2, 0.02, 0.2, w + 0.7, 0.04, d + 0.7);
+      const glbMill = placeStructureProp(g, 'mill', 0, 0, 0, 0, {
+        targetWidth: w * 1.15,
+        targetDepth: d * 1.15,
+        fitMode: 'FOOTPRINT',
+        scaleMultiplier: levelScale,
+      });
+      if (glbMill) {
+        placeStructureProp(g, 'hay', -w * 0.45, 0, d * 0.4, 0.5, {
+          fitMode: 'FOOTPRINT',
+          targetWidth: 1.45,
+        });
+        placeStructureProp(g, 'cart', w * 0.52, 0, d * 0.35, -0.45, {
+          fitMode: 'FOOTPRINT',
+          targetWidth: 2.15,
+        });
+      } else {
+        addPart(g, GEO_OCT, stdMat(0xc7a36b, 0.82), 0, 1.8, 0, 3.8, 3.6, 3.8);
+        addPart(g, GEO_CONE, stdMat(0x8f4730, 0.82), 0, 4.4, 0, 4.4, 2.0, 4.4);
+      }
       break;
     }
 
     case BuildingType.GUARDHOUSE: {
       if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.8, 0.04, d + 0.8);
-      addPart(g, GEO_BOX, stdMat(0x858c94, 0.85), 0, 1.45, 0, w, 2.9, d);
-      addPart(g, GEO_BOX, stdMat(0x78828c, 0.85), 1.1, 3.9, -0.8, 2.3, 3.4, 2.3);
-      addPart(g, GEO_CONE, stdMat(0x385475, 0.78), 1.1, 6.3, -0.8, 2.9, 1.75, 2.9);
-      addPart(g, GEO_BOX, stdMat(0x4d301c, 0.82), 0, 1.0, d * 0.5 + 0.05, 1.1, 1.8, 0.16);
-      addPart(g, GEO_CYL, stdMat(0xa3adb8, 0.35, 0.7), 1.1, 7.45, -0.8, 0.1, 1.45, 0.1);
+      const glbBarracks = placeStructureProp(g, 'barracks', 0, 0, 0, 0, {
+        targetWidth: w * 1.1,
+        targetDepth: d * 1.1,
+        fitMode: 'FOOTPRINT',
+        scaleMultiplier: levelScale,
+      });
+      if (glbBarracks) {
+        placeStructureProp(g, 'crate', w * 0.48, 0, d * 0.42, 0.2, {
+          fitMode: 'HEIGHT',
+          targetHeight: 0.86,
+        });
+        placeStructureProp(g, 'barrel', w * 0.48, 0, d * 0.14, 0.4, {
+          fitMode: 'HEIGHT',
+          targetHeight: 0.9,
+        });
+      } else {
+        addPart(g, GEO_BOX, stdMat(0x858c94, 0.85), 0, 1.45, 0, w, 2.9, d);
+        addPart(g, GEO_BOX, stdMat(0x78828c, 0.85), 1.1, 3.9, -0.8, 2.3, 3.4, 2.3);
+        addPart(g, GEO_CONE, stdMat(0x385475, 0.78), 1.1, 6.3, -0.8, 2.9, 1.75, 2.9);
+        addPart(g, GEO_BOX, stdMat(0x4d301c, 0.82), 0, 1.0, d * 0.5 + 0.05, 1.1, 1.8, 0.16);
+        addPart(g, GEO_CYL, stdMat(0xa3adb8, 0.35, 0.7), 1.1, 7.45, -0.8, 0.1, 1.45, 0.1);
+      }
+
       // Weapon rack outside guardhouse with real GLB Battle Axe & War Hammer
       const rackMat = stdMat(0x5c381f, 0.85);
-      addPart(g, GEO_BOX, rackMat, -w * 0.46, 0.55, d * 0.5 + 0.22, 1.15, 0.12, 0.26);
-      addPart(g, GEO_CYL, rackMat, -w * 0.46 - 0.5, 0.45, d * 0.5 + 0.22, 0.1, 0.9, 0.1);
-      addPart(g, GEO_CYL, rackMat, -w * 0.46 + 0.5, 0.45, d * 0.5 + 0.22, 0.1, 0.9, 0.1);
+      addPart(g, GEO_BOX, rackMat, -w * 0.46, 0.55, d * 0.5 + 0.28, 1.15, 0.12, 0.26);
+      addPart(g, GEO_CYL, rackMat, -w * 0.46 - 0.5, 0.45, d * 0.5 + 0.28, 0.1, 0.9, 0.1);
+      addPart(g, GEO_CYL, rackMat, -w * 0.46 + 0.5, 0.45, d * 0.5 + 0.28, 0.1, 0.9, 0.1);
       const guardAxe = glbAssetManager.instantiateWeaponGlbSync('axe_battle', 1.02);
       if (guardAxe) {
-        guardAxe.position.set(-w * 0.46 - 0.24, 0.08, d * 0.5 + 0.28);
+        guardAxe.position.set(-w * 0.46 - 0.24, 0.08, d * 0.5 + 0.34);
         guardAxe.rotation.set(-0.22, 0.15, 0.06);
         g.add(guardAxe);
       }
       const guardHammer = glbAssetManager.instantiateWeaponGlbSync('hammer_war', 0.9);
       if (guardHammer) {
-        guardHammer.position.set(-w * 0.46 + 0.24, 0.08, d * 0.5 + 0.28);
+        guardHammer.position.set(-w * 0.46 + 0.24, 0.08, d * 0.5 + 0.34);
         guardHammer.rotation.set(-0.2, -0.15, -0.06);
         g.add(guardHammer);
       }
@@ -964,9 +1149,9 @@ export function buildBuildingGroup(
         g,
         GEO_BOX,
         stdMat(0x2e5cad, 0.7),
-        1.65,
-        7.75,
-        -0.8,
+        glbBarracks ? w * 0.36 : 1.65,
+        glbBarracks ? 4.8 : 7.75,
+        glbBarracks ? d * 0.36 : -0.8,
         1.05,
         0.52,
         0.06
@@ -976,11 +1161,29 @@ export function buildBuildingGroup(
     }
 
     case BuildingType.QUARRY: {
-      addPart(g, GEO_BOX, stdMat(0x7a8087, 0.88), 0, 0.35, 0, w, 0.7, d);
-      addPart(g, GEO_BOX, stdMat(0xa68052, 0.82), -1.5, 1.2, 0, 1.4, 1.6, 1.4);
+      addPart(g, GEO_BOX, stdMat(0x7a8087, 0.88), 0, 0.28, 0, w, 0.56, d);
+      const glbTent = placeStructureProp(g, 'tent_open', -1.25, 0.54, -0.45, 0.45, {
+        fitMode: 'FOOTPRINT',
+        targetWidth: 3.1,
+      });
+      if (!glbTent) {
+        addPart(g, GEO_BOX, stdMat(0xa68052, 0.82), -1.5, 1.2, 0, 1.4, 1.6, 1.4);
+      }
+      placeStructureProp(g, 'cart', 1.45, 0.54, 0.75, -0.6, {
+        fitMode: 'FOOTPRINT',
+        targetWidth: 2.1,
+      });
+      placeStructureProp(g, 'crate', 1.55, 0.54, -1.1, 0.2, {
+        fitMode: 'HEIGHT',
+        targetHeight: 0.84,
+      });
+      placeStructureProp(g, 'log_stack', -1.4, 0.54, 1.45, 0.3, {
+        fitMode: 'FOOTPRINT',
+        targetWidth: 1.7,
+      });
       const quarryHammer = glbAssetManager.instantiateWeaponGlbSync('hammer_war', 0.88);
       if (quarryHammer) {
-        quarryHammer.position.set(-0.6, 0.72, 0.5);
+        quarryHammer.position.set(-0.4, 0.58, 0.65);
         quarryHammer.rotation.set(0.28, 0.45, -0.2);
         g.add(quarryHammer);
       }
@@ -989,45 +1192,261 @@ export function buildBuildingGroup(
 
     case BuildingType.CLINIC: {
       if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.8, 0.04, d + 0.8);
-      addPart(g, GEO_BOX, stdMat(0x788087, 0.88), 0, 0.3, 0, w + 0.3, 0.6, d + 0.3);
-      addPart(g, GEO_BOX, stdMat(0xf0eadc, 0.82), 0, 1.8, 0, w, 2.4, d);
-      addPart(g, GEO_ROOF, stdMat(0x2e7d5e, 0.78), 0, 3.0, 0, w + 0.2, 1.5, d + 0.2);
-      // Herbal clinic cross emblem
-      const crossMat = stdMat(0x3ba874, 0.55, 0.1, 0x1e6644, 0.45);
-      addPart(g, GEO_BOX, crossMat, 0, 2.1, d * 0.5 + 0.06, 0.26, 0.78, 0.08);
-      addPart(g, GEO_BOX, crossMat, 0, 2.1, d * 0.5 + 0.06, 0.78, 0.26, 0.08);
-      // Planter boxes outside clinic
-      addPart(g, GEO_BOX, stdMat(0x6e4a2e, 0.85), -1.4, 0.4, d * 0.5 + 0.35, 1.1, 0.4, 0.45);
-      addPart(g, GEO_BOX, stdMat(0x4f9c54, 0.8), -1.4, 0.68, d * 0.5 + 0.35, 0.95, 0.28, 0.35);
+      const glbClinic = placeStructureProp(g, 'house_c', 0, 0, 0, 0, {
+        targetWidth: w * 1.08,
+        targetDepth: d * 1.08,
+        fitMode: 'FOOTPRINT',
+        scaleMultiplier: levelScale,
+      });
+      if (glbClinic) {
+        placeStructureProp(g, 'cauldron', -w * 0.44, 0, d * 0.44, 0.3, {
+          fitMode: 'HEIGHT',
+          targetHeight: 0.92,
+        });
+        placeStructureProp(g, 'barrel', w * 0.44, 0, d * 0.42, 0.2, {
+          fitMode: 'HEIGHT',
+          targetHeight: 0.88,
+        });
+        // Glowing emerald herbal healer cross emblem
+        const crossMat = stdMat(0x3ba874, 0.5, 0.1, 0x1e6644, isNight ? 0.9 : 0.45);
+        addPart(g, GEO_BOX, crossMat, 0, 2.3, d * 0.52, 0.24, 0.72, 0.08);
+        addPart(g, GEO_BOX, crossMat, 0, 2.3, d * 0.52, 0.72, 0.24, 0.08);
+      } else {
+        addPart(g, GEO_BOX, stdMat(0x788087, 0.88), 0, 0.3, 0, w + 0.3, 0.6, d + 0.3);
+        addPart(g, GEO_BOX, stdMat(0xf0eadc, 0.82), 0, 1.8, 0, w, 2.4, d);
+        addPart(g, GEO_ROOF, stdMat(0x2e7d5e, 0.78), 0, 3.0, 0, w + 0.2, 1.5, d + 0.2);
+        const crossMat = stdMat(0x3ba874, 0.55, 0.1, 0x1e6644, 0.45);
+        addPart(g, GEO_BOX, crossMat, 0, 2.1, d * 0.5 + 0.06, 0.26, 0.78, 0.08);
+        addPart(g, GEO_BOX, crossMat, 0, 2.1, d * 0.5 + 0.06, 0.78, 0.26, 0.08);
+        addPart(g, GEO_BOX, stdMat(0x6e4a2e, 0.85), -1.4, 0.4, d * 0.5 + 0.35, 1.1, 0.4, 0.45);
+        addPart(g, GEO_BOX, stdMat(0x4f9c54, 0.8), -1.4, 0.68, d * 0.5 + 0.35, 0.95, 0.28, 0.35);
+      }
       break;
     }
 
     case BuildingType.CEMETERY: {
-      // Low perimeter stone border posts, memorial arch gate, and sanctuary ground
-      const stoneMat = stdMat(0x7e858c, 0.9);
-      const darkStone = stdMat(0x5b6269, 0.92);
       addPart(g, GEO_BOX, stdMat(0x4f6148, 0.95), 0, 0.03, 0, w, 0.06, d);
-      // Entrance stone arch on south side
-      addPart(g, GEO_BOX, stoneMat, -1.0, 1.25, d * 0.5, 0.45, 2.5, 0.45);
-      addPart(g, GEO_BOX, stoneMat, 1.0, 1.25, d * 0.5, 0.45, 2.5, 0.45);
-      addPart(g, GEO_BOX, darkStone, 0, 2.6, d * 0.5, 2.6, 0.38, 0.52);
-      // Corner stone markers
-      for (const [cx, cz] of [
-        [-w * 0.48, -d * 0.48],
-        [w * 0.48, -d * 0.48],
-        [-w * 0.48, d * 0.48],
-        [w * 0.48, d * 0.48],
-      ]) {
-        addPart(g, GEO_BOX, darkStone, cx, 0.48, cz, 0.36, 0.96, 0.36);
+      const glbObelisk = placeStructureProp(g, 'statue_obelisk', 0, 0.05, -d * 0.34, 0, {
+        fitMode: 'HEIGHT',
+        targetHeight: 3.1,
+      });
+      const glbColL = placeStructureProp(g, 'statue_column_damaged', -1.25, 0.05, d * 0.46, 0.2, {
+        fitMode: 'HEIGHT',
+        targetHeight: 2.35,
+      });
+      const glbColR = placeStructureProp(g, 'statue_column_damaged', 1.25, 0.05, d * 0.46, -0.4, {
+        fitMode: 'HEIGHT',
+        targetHeight: 2.35,
+      });
+      if (glbObelisk || glbColL || glbColR) {
+        if (glbAssetManager.hasStructureBundle('fence')) {
+          for (const fx of [-w * 0.48, w * 0.48]) {
+            placeStructureProp(g, 'fence', fx, 0.04, -d * 0.22, Math.PI * 0.5, {
+              fitMode: 'FOOTPRINT',
+              targetWidth: d * 0.44,
+            });
+            placeStructureProp(g, 'fence', fx, 0.04, d * 0.22, Math.PI * 0.5, {
+              fitMode: 'FOOTPRINT',
+              targetWidth: d * 0.44,
+            });
+          }
+          placeStructureProp(g, 'fence', 0, 0.04, -d * 0.48, 0, {
+            fitMode: 'FOOTPRINT',
+            targetWidth: w * 0.82,
+          });
+        }
+      } else {
+        const stoneMat = stdMat(0x7e858c, 0.9);
+        const darkStone = stdMat(0x5b6269, 0.92);
+        addPart(g, GEO_BOX, stoneMat, -1.0, 1.25, d * 0.5, 0.45, 2.5, 0.45);
+        addPart(g, GEO_BOX, stoneMat, 1.0, 1.25, d * 0.5, 0.45, 2.5, 0.45);
+        addPart(g, GEO_BOX, darkStone, 0, 2.6, d * 0.5, 2.6, 0.38, 0.52);
+        for (const [cx, cz] of [
+          [-w * 0.48, -d * 0.48],
+          [w * 0.48, -d * 0.48],
+          [-w * 0.48, d * 0.48],
+          [w * 0.48, d * 0.48],
+        ]) {
+          addPart(g, GEO_BOX, darkStone, cx, 0.48, cz, 0.36, 0.96, 0.36);
+        }
+        addPart(g, GEO_BOX, darkStone, 0, 0.3, -d * 0.35, 1.1, 0.6, 1.1);
+        addPart(g, GEO_BOX, stoneMat, 0, 1.3, -d * 0.35, 0.55, 1.6, 0.55);
       }
-      // Central memorial obelisk
-      addPart(g, GEO_BOX, darkStone, 0, 0.3, -d * 0.35, 1.1, 0.6, 1.1);
-      addPart(g, GEO_BOX, stoneMat, 0, 1.3, -d * 0.35, 0.55, 1.6, 0.55);
       break;
     }
 
     default: {
-      // Half-timbered house, market, workshop, inn, cabin, storage shed
+      if (bld.type === BuildingType.MARKET) {
+        const standA = placeStructureProp(g, 'market_stand_a', -w * 0.25, 0, -d * 0.14, 0.16, {
+          fitMode: 'FOOTPRINT',
+          targetWidth: w * 0.52,
+        });
+        const standB = placeStructureProp(g, 'market_stand_b', w * 0.25, 0, -d * 0.1, -0.18, {
+          fitMode: 'FOOTPRINT',
+          targetWidth: w * 0.52,
+        });
+        if (standA || standB) {
+          if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.9, 0.04, d + 0.9);
+          addPart(g, GEO_BOX, stdMat(0x8e8373, 0.92), 0, 0.04, 0, w * 0.96, 0.08, d * 0.92);
+          placeStructureProp(g, 'cart', -w * 0.36, 0.06, d * 0.34, 0.55, {
+            fitMode: 'FOOTPRINT',
+            targetWidth: 2.1,
+          });
+          placeStructureProp(g, 'barrel', w * 0.38, 0.06, d * 0.32, 0.2, {
+            fitMode: 'HEIGHT',
+            targetHeight: 0.9,
+          });
+          placeStructureProp(g, 'crate', w * 0.2, 0.06, d * 0.38, -0.3, {
+            fitMode: 'HEIGHT',
+            targetHeight: 0.84,
+          });
+          const banner = addPart(
+            g,
+            GEO_BOX,
+            stdMat(0xd9a33d, 0.72),
+            0,
+            3.15,
+            -d * 0.36,
+            0.54,
+            0.95,
+            0.06
+          );
+          banner.name = 'wind_banner';
+          break;
+        }
+      }
+
+      // Try high-detail prebuilt medieval GLB for houses, inn, workshop, cabin, storage shed
+      const houseVariants: StructureAssetId[] = ['house_a', 'house_b', 'house_c'];
+      const structureId: StructureAssetId | null =
+        bld.type === BuildingType.STARTER_HOUSE
+          ? houseVariants[seed % houseVariants.length]
+          : bld.type === BuildingType.PLAYER_CABIN
+            ? 'house_a'
+            : bld.type === BuildingType.INN
+              ? 'inn'
+              : bld.type === BuildingType.WORKSHOP
+                ? 'sawmill'
+                : bld.type === BuildingType.STORAGE_SHED
+                  ? 'stable'
+                  : null;
+
+      if (structureId) {
+        const glbBuilding = placeStructureProp(g, structureId, 0, 0, 0, 0, {
+          targetWidth: w * 1.12,
+          targetDepth: d * 1.12,
+          fitMode: 'FOOTPRINT',
+          scaleMultiplier: levelScale,
+        });
+        if (glbBuilding) {
+          if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.8, 0.04, d + 0.8);
+
+          // Contextual props & atmosphere per building role
+          if (bld.type === BuildingType.STARTER_HOUSE || bld.type === BuildingType.PLAYER_CABIN) {
+            placeStructureProp(g, 'barrel', w * 0.46, 0, d * 0.38, 0.3, {
+              fitMode: 'HEIGHT',
+              targetHeight: 0.88,
+            });
+            if (bld.type === BuildingType.PLAYER_CABIN) {
+              placeStructureProp(g, 'log_stack', -w * 0.48, 0, d * 0.32, 0.4, {
+                fitMode: 'FOOTPRINT',
+                targetWidth: 1.75,
+              });
+            } else if (seed % 2 === 0) {
+              placeStructureProp(g, 'bench', -w * 0.28, 0, d * 0.54, 0, {
+                fitMode: 'FOOTPRINT',
+                targetWidth: 1.65,
+              });
+            } else {
+              placeStructureProp(g, 'crate', -w * 0.44, 0, d * 0.42, 0.25, {
+                fitMode: 'HEIGHT',
+                targetHeight: 0.8,
+              });
+            }
+            const smoke = new THREE.Group();
+            smoke.name = 'smoke_emitter';
+            smoke.position.set(w * 0.2, 4.9 * levelScale, -d * 0.16);
+            g.add(smoke);
+          } else if (bld.type === BuildingType.INN) {
+            placeStructureProp(g, 'bench', -w * 0.3, 0, d * 0.54, 0, {
+              fitMode: 'FOOTPRINT',
+              targetWidth: 1.8,
+            });
+            placeStructureProp(g, 'barrel', w * 0.46, 0, d * 0.44, 0.5, {
+              fitMode: 'HEIGHT',
+              targetHeight: 0.92,
+            });
+            placeStructureProp(g, 'sign', -w * 0.54, 0, d * 0.48, 0.35, {
+              fitMode: 'HEIGHT',
+              targetHeight: 1.7,
+            });
+            const smoke = new THREE.Group();
+            smoke.name = 'smoke_emitter';
+            smoke.position.set(w * 0.22, 5.8 * levelScale, -d * 0.15);
+            g.add(smoke);
+            const banner = addPart(
+              g,
+              GEO_BOX,
+              stdMat(0xc7943d, 0.72),
+              -w * 0.38,
+              2.65,
+              d * 0.52,
+              0.46,
+              0.92,
+              0.06
+            );
+            banner.name = 'wind_banner';
+          } else if (bld.type === BuildingType.WORKSHOP) {
+            placeStructureProp(g, 'log_stack', -w * 0.48, 0, d * 0.38, 0.25, {
+              fitMode: 'FOOTPRINT',
+              targetWidth: 1.9,
+            });
+            placeStructureProp(g, 'stump_round', w * 0.5, 0, d * 0.36, 0.8, {
+              fitMode: 'FOOTPRINT',
+              targetWidth: 1.05,
+            });
+            placeStructureProp(g, 'crate', w * 0.36, 0, d * 0.5, -0.2, {
+              fitMode: 'HEIGHT',
+              targetHeight: 0.84,
+            });
+            const smoke = new THREE.Group();
+            smoke.name = 'smoke_emitter';
+            smoke.position.set(w * 0.18, 4.6 * levelScale, -d * 0.14);
+            g.add(smoke);
+          } else if (bld.type === BuildingType.STORAGE_SHED) {
+            placeStructureProp(g, 'hay', -w * 0.46, 0, d * 0.36, 0.35, {
+              fitMode: 'FOOTPRINT',
+              targetWidth: 1.4,
+            });
+            placeStructureProp(g, 'crate', w * 0.44, 0, d * 0.38, 0.15, {
+              fitMode: 'HEIGHT',
+              targetHeight: 0.84,
+            });
+            placeStructureProp(g, 'barrel', w * 0.24, 0, d * 0.46, 0.4, {
+              fitMode: 'HEIGHT',
+              targetHeight: 0.88,
+            });
+          }
+
+          // Subtle warm doorway lantern orb at night so village feels alive after dusk
+          if (isNight) {
+            addPart(
+              g,
+              GEO_SPHERE,
+              stdMat(0xffe07d, 0.2, 0, 0xffae33, 1.3),
+              0,
+              2.05,
+              d * 0.52,
+              0.24,
+              0.28,
+              0.24
+            );
+          }
+          break;
+        }
+      }
+
+      // Procedural fallback half-timbered house, market, workshop, inn, cabin, storage shed
       const wallH = 2.25 + (bld.level - 1) * 1.1;
       const hasOverhang =
         bld.type === BuildingType.INN || bld.type === BuildingType.MARKET || bld.level >= 2;
@@ -1210,8 +1629,13 @@ export function canBuildNodeWithGlb(node: ResourceNode): boolean {
         ) !== null
       );
     case ResourceNodeType.STONE_ROCK:
-    case ResourceNodeType.ORE_VEIN:
       return glbAssetManager.getNatureVariantPrototypeSync('rocks', Math.abs(seed) % 5) !== null;
+    case ResourceNodeType.ORE_VEIN:
+      return glbAssetManager.hasStructureBundle('ore_vein');
+    case ResourceNodeType.CAVE_ENTRANCE:
+      return glbAssetManager.hasStructureBundle('mine_entrance');
+    case ResourceNodeType.MANA_SHARD:
+      return glbAssetManager.hasStructureBundle('mana_crystal');
     default:
       return true;
   }
@@ -1436,68 +1860,148 @@ export function buildResourceNodeGroup(
 
     case ResourceNodeType.STONE_ROCK:
     case ResourceNodeType.ORE_VEIN: {
-      const glbRock = glbAssetManager.instantiateNatureVariant('rocks', seed % 5, s * 1.2);
+      const isOre = node.type === ResourceNodeType.ORE_VEIN;
+      if (isOre) {
+        const glbOre = placeStructureProp(g, 'ore_vein', 0, -0.04 * s, 0, ((seed % 360) * Math.PI) / 180, {
+          fitMode: 'FOOTPRINT',
+          targetWidth: 2.05 * s,
+        });
+        if (glbOre) {
+          g.userData.isGlb = true;
+          break;
+        }
+      }
+
+      const rockScale = isOre ? s * 1.18 : s * 1.2;
+      const glbRock = glbAssetManager.instantiateNatureVariant('rocks', seed % 5, rockScale);
       if (glbRock) {
         markSharedGlb(glbRock);
         glbRock.position.y = -0.06 * s;
         glbRock.rotation.y = ((seed % 360) * Math.PI) / 180;
+        if (isOre) {
+          applyTintedCloneMaterial(glbRock, 0x383d46, 0.46);
+        }
         g.add(glbRock);
         g.userData.isGlb = true;
       } else {
         addPart(
           g,
-          GEO_SPHERE,
-          stdMat(0x788085, 0.88, 0.08),
+          GEO_ROCK_FACET,
+          stdMat(isOre ? 0x454b54 : 0x788085, 0.88, isOre ? 0.16 : 0.08),
           0,
           0.52 * s,
           0,
-          1.75 * s,
-          1.15 * s,
-          1.55 * s,
+          1.7 * s,
+          1.12 * s,
+          1.52 * s,
           0,
           (node.x * 37) % 360,
           0
         );
       }
-      if (node.type === ResourceNodeType.ORE_VEIN) {
-        addPart(
-          g,
-          GEO_CONE,
-          stdMat(0xf0bd42, 0.3, 0.7, 0x3d2605, 0.45),
-          0.32 * s,
-          0.88 * s,
-          0.12 * s,
-          0.46 * s,
-          0.62 * s,
-          0.46 * s,
-          12,
-          35,
-          22
-        );
+
+      if (isOre) {
+        const ironMetallicMat = new THREE.MeshStandardMaterial({
+          color: 0xb6bec9,
+          roughness: 0.28,
+          metalness: 0.86,
+          emissive: 0x1e2530,
+          emissiveIntensity: 0.18,
+          flatShading: true,
+        });
+        const copperGoldVeinMat = new THREE.MeshStandardMaterial({
+          color: 0xd49b4b,
+          roughness: 0.25,
+          metalness: 0.88,
+          emissive: 0x3a2208,
+          emissiveIntensity: 0.24,
+          flatShading: true,
+        });
+        const oreGroup = new THREE.Group();
+        oreGroup.rotation.y = ((seed % 360) * Math.PI) / 180;
+        const pockets: ReadonlyArray<[number, number, number, number, number, number, number, boolean]> = [
+          [0.44, 0.56, 0.24, 0.44, 0.34, 0.36, 22, true],
+          [-0.42, 0.48, 0.3, 0.4, 0.32, 0.38, -34, false],
+          [0.14, 0.72, -0.34, 0.46, 0.3, 0.4, 48, true],
+          [-0.22, 0.32, -0.48, 0.38, 0.28, 0.34, 15, false],
+        ];
+        for (const [ox, oy, oz, sx, sy, sz, rotY, isWarmVein] of pockets) {
+          addPart(
+            oreGroup,
+            GEO_ORE_CHUNK,
+            isWarmVein ? copperGoldVeinMat : ironMetallicMat,
+            ox * s,
+            oy * s,
+            oz * s,
+            sx * s,
+            sy * s,
+            sz * s,
+            rotY * 0.45,
+            rotY,
+            rotY * 0.3
+          );
+        }
+        g.add(oreGroup);
       }
       break;
     }
 
     case ResourceNodeType.CAVE_ENTRANCE: {
-      addPart(g, GEO_SPHERE, stdMat(0x5c6169, 0.9), 0, 1.35 * s, 0, 4.6 * s, 3.2 * s, 4.2 * s);
-      addPart(g, GEO_BOX, stdMat(0x080a0f, 1.0), 0, 0.95 * s, 1.55 * s, 1.9 * s, 2.0 * s, 1.2 * s);
-      addPart(g, GEO_CYL, stdMat(0x5c381f, 0.85), 1.4 * s, 0.75, 1.6 * s, 0.14, 1.5, 0.14);
-      addPart(
-        g,
-        GEO_CONE,
-        stdMat(0xff9e29, 0.2, 0, 0xf28514, 1.2),
-        1.4 * s,
-        1.65,
-        1.6 * s,
-        0.32,
-        0.48,
-        0.32
-      );
-      g.userData.isGlb = true;
+      const glbMine = placeStructureProp(g, 'mine_entrance', 0, -0.06 * s, 0, 0, {
+        fitMode: 'FOOTPRINT',
+        targetWidth: 5.0 * s,
+      });
+      if (glbMine) {
+        g.userData.isGlb = true;
+        // Subtle glowing mine torch & crate beside the real 3D mine entrance
+        addPart(g, GEO_CYL, stdMat(0x5c381f, 0.85), 1.65 * s, 0.75 * s, 1.55 * s, 0.12, 1.45, 0.12);
+        const torchFlame = addPart(
+          g,
+          GEO_CONE,
+          stdMat(0xff9e29, 0.2, 0, 0xf28514, 1.4),
+          1.65 * s,
+          1.62 * s,
+          1.55 * s,
+          0.26,
+          0.42,
+          0.26
+        );
+        torchFlame.name = 'campfire_flame';
+        placeStructureProp(g, 'crate', -1.85 * s, 0, 1.55 * s, 0.35, {
+          fitMode: 'HEIGHT',
+          targetHeight: 0.78 * s,
+        });
+        break;
+      }
+
+      // Natural mountain mine cavern fallback when mine_entrance.glb is loading
+      const cliffMat = stdMat(0x525861, 0.92);
+      addPart(g, GEO_ROCK_FACET, cliffMat, -1.7 * s, 1.25 * s, 0.2 * s, 2.5 * s, 2.7 * s, 2.6 * s, 0, 18, 0);
+      addPart(g, GEO_ROCK_FACET, cliffMat, 1.7 * s, 1.25 * s, 0.2 * s, 2.5 * s, 2.7 * s, 2.6 * s, 0, -24, 0);
+      addPart(g, GEO_ROCK_FACET, cliffMat, 0, 2.45 * s, -0.25 * s, 4.4 * s, 1.8 * s, 2.9 * s, 0, 10, 0);
+      addPart(g, GEO_ROCK_FACET, cliffMat, 0, 1.45 * s, -1.45 * s, 4.8 * s, 3.2 * s, 2.8 * s, 0, 42, 0);
+      const caveVoidMat = new THREE.MeshBasicMaterial({ color: 0x090b10 });
+      const voidMesh = addPart(g, GEO_CYL, caveVoidMat, 0, 1.05 * s, -0.35 * s, 2.15 * s, 2.2 * s, 1.15 * s);
+      voidMesh.castShadow = false;
+      voidMesh.receiveShadow = false;
+      const timberMat = stdMat(0x5a3a21, 0.88);
+      addPart(g, GEO_BOX, timberMat, -1.08 * s, 1.05 * s, 0.92 * s, 0.26 * s, 2.15 * s, 0.26 * s);
+      addPart(g, GEO_BOX, timberMat, 1.08 * s, 1.05 * s, 0.92 * s, 0.26 * s, 2.15 * s, 0.26 * s);
+      addPart(g, GEO_BOX, timberMat, 0, 2.18 * s, 0.92 * s, 2.7 * s, 0.28 * s, 0.3 * s);
       break;
     }
 
     case ResourceNodeType.MANA_SHARD: {
+      const glbMana = placeStructureProp(g, 'mana_crystal', 0, -0.04 * s, 0, ((seed % 360) * Math.PI) / 180, {
+        fitMode: 'HEIGHT',
+        targetHeight: 2.15 * s,
+      });
+      if (glbMana) {
+        glbMana.name = 'mana_crystal';
+        g.userData.isGlb = true;
+        break;
+      }
+
       addPart(g, GEO_OCT, stdMat(0x576173, 0.85), 0, 0.18, 0, 1.45 * s, 0.45, 1.45 * s);
       const mainCrystal = addPart(
         g,
