@@ -44,6 +44,16 @@ import {
   PlantSpeciesId,
 } from '../model/lifeModels';
 import { AnimalAnimationController } from './animalAnimationController';
+import {
+  mapNpcStateToCharacterAnim,
+  mapPlayerAnimStateToCharacterAnim,
+} from './characterAnimationController';
+import {
+  GlbCharacterInstance,
+  characterAssetManager,
+  selectCharacterVariantForHero,
+  selectCharacterVariantForNpc,
+} from './characterAssetManager';
 import { NatureVariantPrototype, glbAssetManager } from './glbAssetManager';
 import { HumanoidRig, createHumanoidRig, updateHumanoidRig } from './humanoidBuilder';
 import { SafeRendererBundle, computeEffectivePixelRatio, createSafeWebGLBundle } from './webglUtils';
@@ -1035,6 +1045,9 @@ export class World3DController {
     string,
     {
       rig: HumanoidRig;
+      glbChar: GlbCharacterInstance | null;
+      glbSignature: string;
+      lodAccum: number;
       renderX: number;
       renderY: number;
       renderZ: number;
@@ -1060,6 +1073,8 @@ export class World3DController {
   private wildlifeContainer = new THREE.Group();
 
   private heroRig: HumanoidRig;
+  private heroGlbChar: GlbCharacterInstance | null = null;
+  private heroGlbSignature = '';
   private heroRenderX = Number.NaN;
   private heroRenderY = Number.NaN;
   private heroRenderZ = Number.NaN;
@@ -1161,6 +1176,7 @@ export class World3DController {
 
   private glbRevision = 0;
   private unsubscribeAssets: (() => void) | null = null;
+  private unsubscribeCharacters: (() => void) | null = null;
 
   private rainMesh: THREE.InstancedMesh | null = null;
   private rainCountBuilt = -1;
@@ -1351,13 +1367,18 @@ export class World3DController {
     this.scene.add(this.wildlifeContainer);
     this.scene.add(this.constructionGroup);
 
-    // Preload all 24 Nature & Animal GLBs asynchronously
+    // Preload Nature, Animal, Structure & Character GLBs asynchronously
     this.unsubscribeAssets = glbAssetManager.subscribe(() => {
       this.glbRevision++;
     });
     void glbAssetManager.preloadWorldEssentials();
 
-    // Hero
+    this.unsubscribeCharacters = characterAssetManager.subscribe(() => {
+      this.glbRevision++;
+    });
+    characterAssetManager.preloadCoreCharacters();
+
+    // Hero fallback rig (hidden immediately once rigged GLB human character loads)
     this.heroRig = createHumanoidRig();
     this.scene.add(this.heroRig.root);
 
@@ -3131,15 +3152,19 @@ export class World3DController {
       this.waypointPillar.visible = false;
     }
 
-    // 14. Autonomous NPCs (dt-interpolated position & facing + frustum culling)
+    // 14. Autonomous NPCs (Rigged 3D GLB Human Characters + Animation LOD + Frustum Culling; HumanoidRig fallback only)
     const maxActorRange = Math.min(MAX_CULL_DISTANCE, quality.npcRange);
     const actorPosLerp = 1 - Math.exp(-9 * dt);
     const actorRotLerp = 1 - Math.exp(-11 * dt);
     const activeNpcIds = new Set<string>();
     const selectedNpcId =
       state.selectedTarget?.kind === 'npc' ? state.selectedTarget.npcId : null;
+    let activeSkeletonCount = 0;
+    let activeControllerCount = 0;
+
     for (const npc of state.npcs) {
-      if (Math.hypot(npc.x - p.x, npc.z - p.z) > maxActorRange) continue;
+      const dist = Math.hypot(npc.x - p.x, npc.z - p.z);
+      if (dist > maxActorRange) continue;
       activeNpcIds.add(npc.id);
       let entry = this.npcCache.get(npc.id);
       if (!entry) {
@@ -3147,6 +3172,9 @@ export class World3DController {
         this.npcsContainer.add(rig.root);
         entry = {
           rig,
+          glbChar: null,
+          glbSignature: '',
+          lodAccum: 0,
           renderX: npc.x,
           renderY: npc.y,
           renderZ: npc.z,
@@ -3160,17 +3188,88 @@ export class World3DController {
         entry.renderFacingDeg = lerpAngleDeg(entry.renderFacingDeg, npc.facingDeg, actorRotLerp);
       }
 
+      const moving = Math.hypot(npc.targetX - npc.x, npc.targetZ - npc.z) > 0.25;
+      const npcSpec = selectCharacterVariantForNpc(npc);
+      const desiredSig = characterAssetManager.getReadinessSignature(npcSpec);
+
+      if (
+        characterAssetManager.isCharacterReady(npcSpec) &&
+        (!entry.glbChar || entry.glbSignature !== desiredSig)
+      ) {
+        const initialCharAnim = mapNpcStateToCharacterAnim(npc, moving, isNight);
+        const phaseOffset = Math.abs(npc.x * 0.73 + npc.z * 1.19) % 3.2;
+        const nextGlb = characterAssetManager.instantiateCharacterSync(
+          npcSpec,
+          initialCharAnim,
+          phaseOffset
+        );
+        if (nextGlb) {
+          if (entry.glbChar) {
+            this.npcsContainer.remove(entry.glbChar.root);
+            entry.glbChar.dispose();
+          }
+          entry.glbChar = nextGlb;
+          entry.glbSignature = desiredSig;
+          entry.rig.root.visible = false;
+          this.npcsContainer.add(nextGlb.root);
+        }
+      }
+
       const inFrustum = this.isSphereInFrustum(entry.renderX, entry.renderY + 1.0, entry.renderZ, 2.2);
+      const groundY = TerrainEngine.getSurfaceHeight(entry.renderX, entry.renderZ, state.roads);
+
+      if (entry.glbChar) {
+        entry.rig.root.visible = false;
+        entry.glbChar.root.visible = inFrustum;
+        activeSkeletonCount++;
+        if (!inFrustum) continue;
+
+        activeControllerCount++;
+        const charAnim = mapNpcStateToCharacterAnim(npc, moving, isNight);
+        entry.glbChar.setAnimState(charAnim, moving ? 1.05 : 1.0);
+
+        // Distance-based animation & shadow LOD (PC + Android WebView safe)
+        if (dist < 26) {
+          entry.glbChar.updateAnimation(dt);
+          entry.lodAccum = 0;
+          entry.glbChar.setShadowsEnabled(quality.enableRealShadows, quality.enableShadowDisks);
+        } else if (dist < 44) {
+          entry.lodAccum += dt;
+          if (entry.lodAccum >= 0.083) {
+            entry.glbChar.updateAnimation(entry.lodAccum);
+            entry.lodAccum = 0;
+          }
+          entry.glbChar.setShadowsEnabled(false, quality.enableShadowDisks);
+        } else {
+          entry.lodAccum += dt;
+          if (entry.lodAccum >= 0.25) {
+            entry.glbChar.updateAnimation(entry.lodAccum);
+            entry.lodAccum = 0;
+          }
+          entry.glbChar.setShadowsEnabled(false, false);
+        }
+
+        entry.glbChar.setNightMode(isNight);
+        entry.glbChar.setSelectionVisible(selectedNpcId === npc.id);
+        entry.glbChar.setTransform(
+          entry.renderX,
+          entry.renderY,
+          entry.renderZ,
+          groundY,
+          entry.renderFacingDeg
+        );
+        continue;
+      }
+
+      // Pre-load / error fallback: procedural HumanoidRig
       entry.rig.root.visible = inFrustum;
       if (!inFrustum) continue;
 
-      const moving = Math.hypot(npc.targetX - npc.x, npc.targetZ - npc.z) > 0.25;
       const anim = npc.currentAction.includes('Tidur')
         ? PlayerAnimState.IDLE
         : moving
           ? PlayerAnimState.WALK
           : PlayerAnimState.IDLE;
-      const groundY = TerrainEngine.getSurfaceHeight(entry.renderX, entry.renderZ, state.roads);
       const occMeta = OCCUPATION_INFO[npc.occupation];
       const npcWeapon: 'axe_battle' | 'hammer_war' | null =
         npc.occupation === Occupation.GUARD || npc.occupation === Occupation.WOODCUTTER
@@ -3211,14 +3310,16 @@ export class World3DController {
     for (const [id, entry] of this.npcCache) {
       if (!activeNpcIds.has(id)) {
         this.npcsContainer.remove(entry.rig.root);
+        if (entry.glbChar) {
+          this.npcsContainer.remove(entry.glbChar.root);
+          entry.glbChar.dispose();
+        }
         this.npcCache.delete(id);
       }
     }
 
     // 15. Animated GLB Wildlife (O(1) cache reuse, dt-lerped position/rotation, LOD & Frustum Culling)
     const activeWildIds = new Set<string>();
-    let activeSkeletonCount = 0;
-    let activeControllerCount = 0;
 
     for (const w of state.wildlife) {
       const dist = Math.hypot(w.x - p.x, w.z - p.z);
@@ -3459,10 +3560,11 @@ export class World3DController {
       }
     }
 
-    // 16. Hero Rig (dt-interpolated rotation & smooth sub-frame follow)
-    this.heroRig.root.visible = inGame;
+    // 16. Hero Character (Rigged 3D GLB Human Character; procedural HumanoidRig fallback only)
     if (inGame) {
       const targetFacingDeg = 90 - (p.facingAngle * 180) / Math.PI;
+      const prevRenderX = this.heroRenderX;
+      const prevRenderZ = this.heroRenderZ;
       if (Number.isNaN(this.heroRenderX)) {
         this.heroRenderX = p.x;
         this.heroRenderY = p.y;
@@ -3486,34 +3588,93 @@ export class World3DController {
         this.heroRenderZ,
         state.roads
       );
-      updateHumanoidRig(
-        this.heroRig,
-        {
-          skinHex: p.profile.skinToneHex,
-          tunicHex: p.profile.cloakColorHex,
-          accentHex: 0xd9ad5b,
-          hairHex: p.profile.hairColorHex,
-          eyeHex: p.profile.eyeColorHex,
-          bodyBuild: p.profile.bodyBuild,
-          gender: p.profile.gender,
-          attireStyle: p.profile.attireStyle,
-          hairStyle: p.profile.hairStyle,
-          facePreset: p.profile.facePreset,
-          accessory: NpcAccessory.NONE,
-          heldTool: p.equippedTool,
-          isHero: true,
-          isNight,
-          showSelectionRing: true,
-          enableShadows: quality.enableShadowDisks,
-        },
-        p.animState,
-        this.animTime,
-        this.heroRenderX,
-        this.heroRenderY,
-        this.heroRenderZ,
-        groundY,
-        this.heroRenderFacingDeg
-      );
+
+      const heroSpec = selectCharacterVariantForHero(p.profile, p.equippedTool);
+      const heroSig = characterAssetManager.getReadinessSignature(heroSpec);
+      if (
+        characterAssetManager.isCharacterReady(heroSpec) &&
+        (!this.heroGlbChar || this.heroGlbSignature !== heroSig)
+      ) {
+        const nextHero = characterAssetManager.instantiateCharacterSync(heroSpec, 'IDLE', 0);
+        if (nextHero) {
+          if (this.heroGlbChar) {
+            this.scene.remove(this.heroGlbChar.root);
+            this.heroGlbChar.dispose();
+          }
+          this.heroGlbChar = nextHero;
+          this.heroGlbSignature = heroSig;
+          this.scene.add(nextHero.root);
+        }
+      }
+
+      if (this.heroGlbChar) {
+        this.heroRig.root.visible = false;
+        this.heroGlbChar.root.visible = true;
+        activeSkeletonCount++;
+        activeControllerCount++;
+
+        const movedDist = Number.isNaN(prevRenderX)
+          ? 0
+          : Math.hypot(this.heroRenderX - prevRenderX, this.heroRenderZ - prevRenderZ);
+        const isMovingHoriz = movedDist / Math.max(dt, 0.001) > 0.35;
+        const heroAnim = mapPlayerAnimStateToCharacterAnim(
+          p.animState,
+          p.equippedTool,
+          isMovingHoriz
+        );
+        const animSpeed =
+          p.animState === PlayerAnimState.RUN
+            ? 1.15
+            : p.animState === PlayerAnimState.GATHER
+              ? 1.2
+              : 1.0;
+
+        this.heroGlbChar.setAnimState(heroAnim, animSpeed);
+        this.heroGlbChar.updateAnimation(dt);
+        this.heroGlbChar.setShadowsEnabled(quality.enableRealShadows, quality.enableShadowDisks);
+        this.heroGlbChar.setSelectionVisible(true);
+        this.heroGlbChar.setNightMode(isNight);
+        this.heroGlbChar.setTransform(
+          this.heroRenderX,
+          this.heroRenderY,
+          this.heroRenderZ,
+          groundY,
+          this.heroRenderFacingDeg
+        );
+      } else {
+        this.heroRig.root.visible = true;
+        updateHumanoidRig(
+          this.heroRig,
+          {
+            skinHex: p.profile.skinToneHex,
+            tunicHex: p.profile.cloakColorHex,
+            accentHex: 0xd9ad5b,
+            hairHex: p.profile.hairColorHex,
+            eyeHex: p.profile.eyeColorHex,
+            bodyBuild: p.profile.bodyBuild,
+            gender: p.profile.gender,
+            attireStyle: p.profile.attireStyle,
+            hairStyle: p.profile.hairStyle,
+            facePreset: p.profile.facePreset,
+            accessory: NpcAccessory.NONE,
+            heldTool: p.equippedTool,
+            isHero: true,
+            isNight,
+            showSelectionRing: true,
+            enableShadows: quality.enableShadowDisks,
+          },
+          p.animState,
+          this.animTime,
+          this.heroRenderX,
+          this.heroRenderY,
+          this.heroRenderZ,
+          groundY,
+          this.heroRenderFacingDeg
+        );
+      }
+    } else {
+      this.heroRig.root.visible = false;
+      if (this.heroGlbChar) this.heroGlbChar.root.visible = false;
     }
 
     // Render scene
@@ -3609,6 +3770,14 @@ export class World3DController {
     if (this.timeoutId !== null) window.clearTimeout(this.timeoutId);
     this.unsubscribeAssets?.();
     this.unsubscribeAssets = null;
+    this.unsubscribeCharacters?.();
+    this.unsubscribeCharacters = null;
+
+    if (this.heroGlbChar) {
+      this.scene.remove(this.heroGlbChar.root);
+      this.heroGlbChar.dispose();
+      this.heroGlbChar = null;
+    }
 
     for (const entry of this.wildlifeCache.values()) {
       entry.animController?.dispose();
@@ -3642,6 +3811,9 @@ export class World3DController {
     this.villagePropCache.clear();
     this.villagePropsContainer.clear();
     this.roadCache.clear();
+    for (const entry of this.npcCache.values()) {
+      entry.glbChar?.dispose();
+    }
     this.npcCache.clear();
 
     for (const mq of this.mannequinInstances) {

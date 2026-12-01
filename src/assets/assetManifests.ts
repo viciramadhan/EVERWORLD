@@ -1407,3 +1407,204 @@ export function getEnvironmentPreviewSpec(preset: EnvironmentPreset): {
       };
   }
 }
+
+// ============================================================================
+// PACK F: RIGGED 3D HUMAN CHARACTER MODELS, MODULAR HAIR & 24-CLIP LIBRARY
+// ============================================================================
+
+export type CharacterModelAssetId =
+  | 'human_male_peasant'
+  | 'human_female_peasant'
+  | 'human_male_ranger'
+  | 'human_female_ranger';
+
+export type CharacterHairAssetId =
+  | 'hair_parted'
+  | 'hair_buzzed'
+  | 'hair_long'
+  | 'hair_buns'
+  | 'hair_beard';
+
+export type CharacterTextureVariationId =
+  | 'peasant_alt'
+  | 'ranger_alt'
+  | 'skin_male_light'
+  | 'skin_female_light';
+
+export type CharacterAnimState =
+  | 'IDLE'
+  | 'IDLE_GUARD'
+  | 'IDLE_TORCH'
+  | 'IDLE_LANTERN'
+  | 'TALK'
+  | 'WALK'
+  | 'WALK_CARRY'
+  | 'JOG'
+  | 'RUN'
+  | 'JUMP'
+  | 'FALL'
+  | 'LAND'
+  | 'CROUCH_IDLE'
+  | 'CROUCH_WALK'
+  | 'GATHER'
+  | 'PICKUP'
+  | 'WORK_KNEEL'
+  | 'CHOP'
+  | 'FARM_HARVEST'
+  | 'FARM_WATER'
+  | 'ATTACK'
+  | 'SIT'
+  | 'DANCE'
+  | 'CONSUME';
+
+export interface CharacterModelAssetEntry {
+  id: CharacterModelAssetId;
+  name: string;
+  file: string;
+  gender: 'MALE' | 'FEMALE';
+  archetype: 'PEASANT' | 'RANGER';
+  jointCount: number;
+  targetHeightMeters: number;
+  pauldronMeshName?: string;
+  hoodMeshName?: string;
+  beltMeshNames?: string[];
+  bracerMeshName?: string;
+}
+
+export interface CharacterHairAssetEntry {
+  id: CharacterHairAssetId;
+  name: string;
+  file: string;
+  attachBone: 'Head';
+  isFacialHair?: boolean;
+}
+
+export const CHARACTER_MODEL_CATALOG: CharacterModelAssetEntry[] = [
+  {
+    id: 'human_male_peasant',
+    name: 'Manusia Pria — Rakyat & Pekerja',
+    file: '/assets/models/characters/human_male_peasant.glb',
+    gender: 'MALE',
+    archetype: 'PEASANT',
+    jointCount: 65,
+    targetHeightMeters: 1.82,
+  },
+  {
+    id: 'human_female_peasant',
+    name: 'Manusia Wanita — Rakyat & Pekerja',
+    file: '/assets/models/characters/human_female_peasant.glb',
+    gender: 'FEMALE',
+    archetype: 'PEASANT',
+    jointCount: 65,
+    targetHeightMeters: 1.75,
+  },
+  {
+    id: 'human_male_ranger',
+    name: 'Manusia Pria — Zirah Ringan & Pengelana',
+    file: '/assets/models/characters/human_male_ranger.glb',
+    gender: 'MALE',
+    archetype: 'RANGER',
+    jointCount: 65,
+    targetHeightMeters: 1.84,
+    pauldronMeshName: 'Male_Ranger_Acc_Pauldron',
+    hoodMeshName: 'Male_Ranger_Head_Hood',
+    beltMeshNames: ['Male_Ranger_Body_Belt_1', 'Male_Ranger_Body_Belt_2'],
+    bracerMeshName: 'Male_Ranger_Arms_Bracer',
+  },
+  {
+    id: 'human_female_ranger',
+    name: 'Manusia Wanita — Zirah Ringan & Pengelana',
+    file: '/assets/models/characters/human_female_ranger.glb',
+    gender: 'FEMALE',
+    archetype: 'RANGER',
+    jointCount: 65,
+    targetHeightMeters: 1.77,
+    pauldronMeshName: 'Female_Ranger_Acc_Pauldrons',
+    hoodMeshName: 'Female_Ranger_Head_Hood',
+    beltMeshNames: ['Female_Ranger_Body_Belt_1', 'Female_Ranger_Body_Belt_2'],
+    bracerMeshName: 'Female_Ranger_Arms_Bracer',
+  },
+];
+
+export const CHARACTER_HAIR_CATALOG: CharacterHairAssetEntry[] = [
+  { id: 'hair_parted', name: 'Rambut Belah Rapi', file: '/assets/models/characters/hair_parted.glb', attachBone: 'Head' },
+  { id: 'hair_buzzed', name: 'Rambut Cepak Pekerja', file: '/assets/models/characters/hair_buzzed.glb', attachBone: 'Head' },
+  { id: 'hair_long', name: 'Rambut Panjang Terurai', file: '/assets/models/characters/hair_long.glb', attachBone: 'Head' },
+  { id: 'hair_buns', name: 'Rambut Sanggul Kepang', file: '/assets/models/characters/hair_buns.glb', attachBone: 'Head' },
+  { id: 'hair_beard', name: 'Jenggot & Kumis', file: '/assets/models/characters/hair_beard.glb', attachBone: 'Head', isFacialHair: true },
+];
+
+export const CHARACTER_ANIMATION_LIBRARY = {
+  id: 'human_animations' as const,
+  file: '/assets/models/characters/human_animations.glb',
+  jointCount: 65,
+  clips: [
+    'Idle_Loop',
+    'Idle_Talking_Loop',
+    'Idle_Torch_Loop',
+    'Idle_FoldArms_Loop',
+    'Idle_Lantern_Loop',
+    'Walk_Loop',
+    'Walk_Carry_Loop',
+    'Jog_Fwd_Loop',
+    'Sprint_Loop',
+    'Jump_Start',
+    'Jump_Loop',
+    'Jump_Land',
+    'Crouch_Idle_Loop',
+    'Crouch_Fwd_Loop',
+    'Interact',
+    'PickUp_Table',
+    'Fixing_Kneeling',
+    'TreeChopping_Loop',
+    'Farm_Harvest',
+    'Farm_Watering',
+    'Sword_Attack',
+    'Sitting_Idle_Loop',
+    'Dance_Loop',
+    'Consume',
+  ] as const,
+};
+
+export const CHARACTER_TEXTURE_VARIATIONS: Record<CharacterTextureVariationId, string> = {
+  peasant_alt: '/assets/models/characters/textures/peasant_alt.jpg',
+  ranger_alt: '/assets/models/characters/textures/ranger_alt.jpg',
+  skin_male_light: '/assets/models/characters/textures/skin_male_light.jpg',
+  skin_female_light: '/assets/models/characters/textures/skin_female_light.jpg',
+};
+
+export const CHARACTER_ANIMATION_STATE_CLIPS: Record<CharacterAnimState, readonly string[]> = {
+  IDLE: ['Idle_Loop'],
+  IDLE_GUARD: ['Idle_FoldArms_Loop', 'Idle_Loop'],
+  IDLE_TORCH: ['Idle_Torch_Loop', 'Idle_Lantern_Loop', 'Idle_Loop'],
+  IDLE_LANTERN: ['Idle_Lantern_Loop', 'Idle_Loop'],
+  TALK: ['Idle_Talking_Loop', 'Idle_Loop'],
+  WALK: ['Walk_Loop'],
+  WALK_CARRY: ['Walk_Carry_Loop', 'Walk_Loop'],
+  JOG: ['Jog_Fwd_Loop', 'Walk_Loop'],
+  RUN: ['Sprint_Loop', 'Jog_Fwd_Loop'],
+  JUMP: ['Jump_Start', 'Jump_Loop'],
+  FALL: ['Jump_Loop'],
+  LAND: ['Jump_Land', 'Idle_Loop'],
+  CROUCH_IDLE: ['Crouch_Idle_Loop', 'Idle_Loop'],
+  CROUCH_WALK: ['Crouch_Fwd_Loop', 'Walk_Loop'],
+  GATHER: ['Interact', 'PickUp_Table'],
+  PICKUP: ['PickUp_Table', 'Interact'],
+  WORK_KNEEL: ['Fixing_Kneeling', 'Interact'],
+  CHOP: ['TreeChopping_Loop', 'Sword_Attack'],
+  FARM_HARVEST: ['Farm_Harvest', 'Interact'],
+  FARM_WATER: ['Farm_Watering', 'Interact'],
+  ATTACK: ['Sword_Attack', 'TreeChopping_Loop'],
+  SIT: ['Sitting_Idle_Loop', 'Idle_Loop'],
+  DANCE: ['Dance_Loop', 'Idle_Loop'],
+  CONSUME: ['Consume', 'Idle_Loop'],
+};
+
+export function getCharacterModelEntry(id: CharacterModelAssetId): CharacterModelAssetEntry {
+  return CHARACTER_MODEL_CATALOG.find((c) => c.id === id) ?? CHARACTER_MODEL_CATALOG[0];
+}
+
+export function getCharacterHairEntry(id: CharacterHairAssetId): CharacterHairAssetEntry {
+  return CHARACTER_HAIR_CATALOG.find((h) => h.id === id) ?? CHARACTER_HAIR_CATALOG[0];
+}
+

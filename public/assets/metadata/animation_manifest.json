@@ -27,6 +27,41 @@
         "DEATH": ["Death"],
         "FLEE": ["Gallop", "Gallop_Jump"]
       }
+    },
+    "HUMANOID_65BONE": {
+      "models": [
+        "human_male_peasant",
+        "human_female_peasant",
+        "human_male_ranger",
+        "human_female_ranger"
+      ],
+      "animationLibrary": "/assets/models/characters/human_animations.glb",
+      "stateMap": {
+        "IDLE": ["Idle_Loop"],
+        "IDLE_GUARD": ["Idle_FoldArms_Loop", "Idle_Loop"],
+        "IDLE_TORCH": ["Idle_Torch_Loop", "Idle_Lantern_Loop", "Idle_Loop"],
+        "IDLE_LANTERN": ["Idle_Lantern_Loop", "Idle_Loop"],
+        "TALK": ["Idle_Talking_Loop", "Idle_Loop"],
+        "WALK": ["Walk_Loop"],
+        "WALK_CARRY": ["Walk_Carry_Loop", "Walk_Loop"],
+        "JOG": ["Jog_Fwd_Loop", "Walk_Loop"],
+        "RUN": ["Sprint_Loop", "Jog_Fwd_Loop"],
+        "JUMP": ["Jump_Start", "Jump_Loop"],
+        "FALL": ["Jump_Loop"],
+        "LAND": ["Jump_Land", "Idle_Loop"],
+        "CROUCH_IDLE": ["Crouch_Idle_Loop", "Idle_Loop"],
+        "CROUCH_WALK": ["Crouch_Fwd_Loop", "Walk_Loop"],
+        "GATHER": ["Interact", "PickUp_Table"],
+        "PICKUP": ["PickUp_Table", "Interact"],
+        "WORK_KNEEL": ["Fixing_Kneeling", "Interact"],
+        "CHOP": ["TreeChopping_Loop", "Sword_Attack"],
+        "FARM_HARVEST": ["Farm_Harvest", "Interact"],
+        "FARM_WATER": ["Farm_Watering", "Interact"],
+        "ATTACK": ["Sword_Attack", "TreeChopping_Loop"],
+        "SIT": ["Sitting_Idle_Loop", "Idle_Loop"],
+        "DANCE": ["Dance_Loop", "Idle_Loop"],
+        "CONSUME": ["Consume", "Idle_Loop"]
+      }
     }
   }
 }

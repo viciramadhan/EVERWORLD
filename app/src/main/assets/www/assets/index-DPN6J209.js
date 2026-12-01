@@ -19331,6 +19331,125 @@ function getEnvironmentPreviewSpec(preset) {
       };
   }
 }
+const CHARACTER_MODEL_CATALOG = [
+  {
+    id: "human_male_peasant",
+    name: "Manusia Pria — Rakyat & Pekerja",
+    file: "/assets/models/characters/human_male_peasant.glb",
+    gender: "MALE",
+    archetype: "PEASANT",
+    jointCount: 65,
+    targetHeightMeters: 1.82
+  },
+  {
+    id: "human_female_peasant",
+    name: "Manusia Wanita — Rakyat & Pekerja",
+    file: "/assets/models/characters/human_female_peasant.glb",
+    gender: "FEMALE",
+    archetype: "PEASANT",
+    jointCount: 65,
+    targetHeightMeters: 1.75
+  },
+  {
+    id: "human_male_ranger",
+    name: "Manusia Pria — Zirah Ringan & Pengelana",
+    file: "/assets/models/characters/human_male_ranger.glb",
+    gender: "MALE",
+    archetype: "RANGER",
+    jointCount: 65,
+    targetHeightMeters: 1.84,
+    pauldronMeshName: "Male_Ranger_Acc_Pauldron",
+    hoodMeshName: "Male_Ranger_Head_Hood",
+    beltMeshNames: ["Male_Ranger_Body_Belt_1", "Male_Ranger_Body_Belt_2"],
+    bracerMeshName: "Male_Ranger_Arms_Bracer"
+  },
+  {
+    id: "human_female_ranger",
+    name: "Manusia Wanita — Zirah Ringan & Pengelana",
+    file: "/assets/models/characters/human_female_ranger.glb",
+    gender: "FEMALE",
+    archetype: "RANGER",
+    jointCount: 65,
+    targetHeightMeters: 1.77,
+    pauldronMeshName: "Female_Ranger_Acc_Pauldrons",
+    hoodMeshName: "Female_Ranger_Head_Hood",
+    beltMeshNames: ["Female_Ranger_Body_Belt_1", "Female_Ranger_Body_Belt_2"],
+    bracerMeshName: "Female_Ranger_Arms_Bracer"
+  }
+];
+const CHARACTER_HAIR_CATALOG = [
+  { id: "hair_parted", name: "Rambut Belah Rapi", file: "/assets/models/characters/hair_parted.glb", attachBone: "Head" },
+  { id: "hair_buzzed", name: "Rambut Cepak Pekerja", file: "/assets/models/characters/hair_buzzed.glb", attachBone: "Head" },
+  { id: "hair_long", name: "Rambut Panjang Terurai", file: "/assets/models/characters/hair_long.glb", attachBone: "Head" },
+  { id: "hair_buns", name: "Rambut Sanggul Kepang", file: "/assets/models/characters/hair_buns.glb", attachBone: "Head" },
+  { id: "hair_beard", name: "Jenggot & Kumis", file: "/assets/models/characters/hair_beard.glb", attachBone: "Head", isFacialHair: true }
+];
+const CHARACTER_ANIMATION_LIBRARY = {
+  id: "human_animations",
+  file: "/assets/models/characters/human_animations.glb",
+  jointCount: 65,
+  clips: [
+    "Idle_Loop",
+    "Idle_Talking_Loop",
+    "Idle_Torch_Loop",
+    "Idle_FoldArms_Loop",
+    "Idle_Lantern_Loop",
+    "Walk_Loop",
+    "Walk_Carry_Loop",
+    "Jog_Fwd_Loop",
+    "Sprint_Loop",
+    "Jump_Start",
+    "Jump_Loop",
+    "Jump_Land",
+    "Crouch_Idle_Loop",
+    "Crouch_Fwd_Loop",
+    "Interact",
+    "PickUp_Table",
+    "Fixing_Kneeling",
+    "TreeChopping_Loop",
+    "Farm_Harvest",
+    "Farm_Watering",
+    "Sword_Attack",
+    "Sitting_Idle_Loop",
+    "Dance_Loop",
+    "Consume"
+  ]
+};
+const CHARACTER_TEXTURE_VARIATIONS = {
+  peasant_alt: "/assets/models/characters/textures/peasant_alt.jpg",
+  ranger_alt: "/assets/models/characters/textures/ranger_alt.jpg",
+  skin_male_light: "/assets/models/characters/textures/skin_male_light.jpg",
+  skin_female_light: "/assets/models/characters/textures/skin_female_light.jpg"
+};
+const CHARACTER_ANIMATION_STATE_CLIPS = {
+  IDLE: ["Idle_Loop"],
+  IDLE_GUARD: ["Idle_FoldArms_Loop", "Idle_Loop"],
+  IDLE_TORCH: ["Idle_Torch_Loop", "Idle_Lantern_Loop", "Idle_Loop"],
+  IDLE_LANTERN: ["Idle_Lantern_Loop", "Idle_Loop"],
+  TALK: ["Idle_Talking_Loop", "Idle_Loop"],
+  WALK: ["Walk_Loop"],
+  WALK_CARRY: ["Walk_Carry_Loop", "Walk_Loop"],
+  JOG: ["Jog_Fwd_Loop", "Walk_Loop"],
+  RUN: ["Sprint_Loop", "Jog_Fwd_Loop"],
+  JUMP: ["Jump_Start", "Jump_Loop"],
+  FALL: ["Jump_Loop"],
+  LAND: ["Jump_Land", "Idle_Loop"],
+  CROUCH_IDLE: ["Crouch_Idle_Loop", "Idle_Loop"],
+  CROUCH_WALK: ["Crouch_Fwd_Loop", "Walk_Loop"],
+  GATHER: ["Interact", "PickUp_Table"],
+  PICKUP: ["PickUp_Table", "Interact"],
+  WORK_KNEEL: ["Fixing_Kneeling", "Interact"],
+  CHOP: ["TreeChopping_Loop", "Sword_Attack"],
+  FARM_HARVEST: ["Farm_Harvest", "Interact"],
+  FARM_WATER: ["Farm_Watering", "Interact"],
+  ATTACK: ["Sword_Attack", "TreeChopping_Loop"],
+  SIT: ["Sitting_Idle_Loop", "Idle_Loop"],
+  DANCE: ["Dance_Loop", "Idle_Loop"],
+  CONSUME: ["Consume", "Idle_Loop"]
+};
+function getCharacterModelEntry(id) {
+  return CHARACTER_MODEL_CATALOG.find((c) => c.id === id) ?? CHARACTER_MODEL_CATALOG[0];
+}
 /**
  * @license
  * Copyright 2010-2024 Three.js Authors
@@ -45026,6 +45145,186 @@ function parallelTraverse(a, b, callback) {
     parallelTraverse(a.children[i], b.children[i], callback);
   }
 }
+const ONE_SHOT_STATES = /* @__PURE__ */ new Set([
+  "JUMP",
+  "LAND",
+  "ATTACK",
+  "PICKUP",
+  "CONSUME"
+]);
+const FAST_FADE_STATES = /* @__PURE__ */ new Set([
+  "JUMP",
+  "FALL",
+  "LAND",
+  "ATTACK",
+  "RUN"
+]);
+function resolveCharacterClipName(state, availableClipNames) {
+  const candidates = CHARACTER_ANIMATION_STATE_CLIPS[state] ?? CHARACTER_ANIMATION_STATE_CLIPS.IDLE;
+  for (const name of candidates) {
+    if (availableClipNames.has(name)) return name;
+  }
+  if (availableClipNames.has("Idle_Loop")) return "Idle_Loop";
+  for (const first of availableClipNames) return first;
+  return null;
+}
+function mapPlayerAnimStateToCharacterAnim(animState, equippedTool, isMovingHorizontally = false) {
+  switch (animState) {
+    case PlayerAnimState.IDLE:
+      return "IDLE";
+    case PlayerAnimState.WALK:
+      return "WALK";
+    case PlayerAnimState.RUN:
+      return "RUN";
+    case PlayerAnimState.CROUCH:
+      return isMovingHorizontally ? "CROUCH_WALK" : "CROUCH_IDLE";
+    case PlayerAnimState.JUMP:
+      return "JUMP";
+    case PlayerAnimState.FALL:
+      return "FALL";
+    case PlayerAnimState.LAND:
+      return "LAND";
+    case PlayerAnimState.SWIM:
+      return isMovingHorizontally ? "JOG" : "IDLE";
+    case PlayerAnimState.GATHER:
+      if (equippedTool === ResourceItem.WOOD_AXE) return "CHOP";
+      if (equippedTool === ResourceItem.STONE_PICK || equippedTool === ResourceItem.IRON_TOOLS) {
+        return "ATTACK";
+      }
+      return "GATHER";
+    default:
+      return "IDLE";
+  }
+}
+function mapNpcStateToCharacterAnim(npc, isMoving, isNight) {
+  const action = (npc.currentAction || "").toLowerCase();
+  if (isMoving) {
+    if (npc.isCaravan || action.includes("angkut") || action.includes("kirim") || action.includes("bawa")) {
+      return "WALK_CARRY";
+    }
+    if (action.includes("lari") || action.includes("kejar") || action.includes("darurat")) {
+      return "JOG";
+    }
+    return "WALK";
+  }
+  if (action.includes("tidur") || action.includes("istirahat") || action.includes("duduk")) {
+    return "SIT";
+  }
+  if (action.includes("makan") || action.includes("minum") || action.includes("sarapan")) {
+    return "CONSUME";
+  }
+  if (action.includes("rayakan") || action.includes("festival") || action.includes("pesta") || action.includes("musik")) {
+    return "DANCE";
+  }
+  if (action.includes("bicara") || action.includes("ngobrol") || action.includes("sosial") || action.includes("dagang") || action.includes("jual") || action.includes("pasar") || action.includes("belajar")) {
+    return "TALK";
+  }
+  if (action.includes("tebang") || action.includes("nebang") || npc.occupation === Occupation.WOODCUTTER && (action.includes("kerja") || action.includes("kayu"))) {
+    return "CHOP";
+  }
+  if (action.includes("siram") || action.includes("nyiram")) {
+    return "FARM_WATER";
+  }
+  if (action.includes("panen") || action.includes("manen") || action.includes("tanam") || action.includes("nanam") || action.includes("ladang") || action.includes("tani")) {
+    return "FARM_HARVEST";
+  }
+  if (action.includes("bangun") || action.includes("perbaiki") || action.includes("konstruksi") || action.includes("tambang") || action.includes("nambang") || action.includes("gali")) {
+    return "WORK_KNEEL";
+  }
+  if (action.includes("tempa") || action.includes("nempa") || action.includes("besi") || action.includes("latih")) {
+    return "ATTACK";
+  }
+  if (npc.occupation === Occupation.GUARD || action.includes("jaga") || action.includes("patroli")) {
+    return isNight ? "IDLE_TORCH" : "IDLE_GUARD";
+  }
+  if (isNight) {
+    return "IDLE_LANTERN";
+  }
+  return "IDLE";
+}
+class CharacterAnimationController {
+  constructor(modelRoot, clips, initialState = "IDLE", phaseOffsetSec = 0) {
+    __publicField(this, "mixer");
+    __publicField(this, "actions", /* @__PURE__ */ new Map());
+    __publicField(this, "availableClipNames", /* @__PURE__ */ new Set());
+    __publicField(this, "currentState", null);
+    __publicField(this, "currentAction", null);
+    __publicField(this, "currentClipName", null);
+    __publicField(this, "disposed", false);
+    this.modelRoot = modelRoot;
+    this.mixer = new AnimationMixer(modelRoot);
+    for (const clip of clips) {
+      if (!clip || !clip.name) continue;
+      this.availableClipNames.add(clip.name);
+      const action = this.mixer.clipAction(clip);
+      this.actions.set(clip.name, action);
+    }
+    this.setState(initialState, 1, true);
+    if (phaseOffsetSec > 0 && this.currentAction) {
+      const dur = this.currentAction.getClip().duration;
+      if (dur > 0.05) {
+        this.currentAction.time = phaseOffsetSec % dur;
+        this.mixer.update(0);
+      }
+    }
+  }
+  getState() {
+    return this.currentState;
+  }
+  getCurrentClipName() {
+    return this.currentClipName;
+  }
+  getAvailableClipCount() {
+    return this.availableClipNames.size;
+  }
+  setState(state, speedMultiplier = 1, immediate = false) {
+    if (this.disposed) return;
+    const targetClipName = resolveCharacterClipName(state, this.availableClipNames);
+    if (!targetClipName) return;
+    const targetAction = this.actions.get(targetClipName);
+    if (!targetAction) return;
+    if (this.currentState === state && this.currentClipName === targetClipName && this.currentAction) {
+      this.currentAction.setEffectiveTimeScale(speedMultiplier);
+      return;
+    }
+    const isOneShot = ONE_SHOT_STATES.has(state);
+    targetAction.reset();
+    targetAction.enabled = true;
+    targetAction.setEffectiveWeight(1);
+    targetAction.setEffectiveTimeScale(speedMultiplier);
+    if (isOneShot) {
+      targetAction.setLoop(LoopOnce, 1);
+      targetAction.clampWhenFinished = true;
+    } else {
+      targetAction.setLoop(LoopRepeat, Infinity);
+      targetAction.clampWhenFinished = false;
+    }
+    targetAction.play();
+    if (this.currentAction && this.currentAction !== targetAction) {
+      if (immediate) {
+        this.currentAction.stop();
+      } else {
+        const fadeSec = FAST_FADE_STATES.has(state) ? 0.14 : 0.24;
+        this.currentAction.crossFadeTo(targetAction, fadeSec, false);
+      }
+    }
+    this.currentState = state;
+    this.currentAction = targetAction;
+    this.currentClipName = targetClipName;
+  }
+  update(dt) {
+    if (this.disposed || dt <= 0) return;
+    this.mixer.update(Math.min(dt, 0.15));
+  }
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.mixer.stopAllAction();
+    this.mixer.uncacheRoot(this.modelRoot);
+    this.actions.clear();
+    this.currentAction = null;
+  }
+}
 const STAGE_ORDER = {
   DISCOVERED: 0,
   PARSED: 1,
@@ -45748,6 +46047,950 @@ class GlbAssetManager {
   }
 }
 const glbAssetManager = new GlbAssetManager();
+const GEO_SHADOW_DISK = new CylinderGeometry(0.42, 0.42, 0.03, 14);
+const GEO_SELECTION_RING = new RingGeometry(0.46, 0.64, 24);
+GEO_SELECTION_RING.rotateX(-Math.PI / 2);
+const GEO_HAT_BRIM = new CylinderGeometry(0.28, 0.3, 0.03, 14);
+const GEO_HAT_CROWN = new CylinderGeometry(0.13, 0.16, 0.12, 12);
+const GEO_HELM_DOME = new SphereGeometry(0.145, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.62);
+const GEO_HELM_CREST = new BoxGeometry(0.035, 0.11, 0.2);
+const GEO_LAMP_BOX = new BoxGeometry(0.06, 0.05, 0.05);
+const GEO_SATCHEL = new BoxGeometry(0.24, 0.28, 0.12);
+const GEO_PACK = new BoxGeometry(0.3, 0.36, 0.16);
+const GEO_BEDROLL = new CylinderGeometry(0.065, 0.065, 0.34, 10);
+GEO_BEDROLL.rotateZ(Math.PI / 2);
+const GEO_STAFF = new CylinderGeometry(0.018, 0.022, 1.45, 8);
+const GEO_HANDLE = new CylinderGeometry(0.016, 0.018, 0.78, 8);
+const GEO_HOE_BLADE = new BoxGeometry(0.16, 0.04, 0.05);
+const GEO_PICK_HEAD = new BoxGeometry(0.26, 0.045, 0.045);
+const GEO_SHIELD = new CylinderGeometry(0.26, 0.24, 0.045, 12);
+GEO_SHIELD.rotateX(Math.PI / 2);
+const GEO_SHIELD_BOSS = new SphereGeometry(0.065, 8, 6);
+const GEO_LANTERN_BODY = new CylinderGeometry(0.055, 0.045, 0.14, 8);
+const GEO_LANTERN_CAP = new ConeGeometry(0.075, 0.05, 8);
+const STAGE_RANK = {
+  DISCOVERED: 0,
+  PARSED: 1,
+  MESH_LOADED: 2,
+  MATERIAL_LOADED: 3,
+  RENDERED: 4,
+  ANIMATED: 5
+};
+function hashString$1(input) {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+function getHexLuminance(hex) {
+  const r = (hex >> 16 & 255) / 255;
+  const g = (hex >> 8 & 255) / 255;
+  const b = (hex & 255) / 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function buildSoftTintColor(hex, strength) {
+  const c = new Color(hex);
+  const white = new Color(16777215);
+  return white.lerp(c, Math.max(0, Math.min(1, strength)));
+}
+function resolveHeroGender(gender, name) {
+  if (gender === HeroGender.FEMALE) return "FEMALE";
+  if (gender === HeroGender.MALE) return "MALE";
+  return hashString$1(name || "Hero") % 2 === 0 ? "FEMALE" : "MALE";
+}
+function resolveNpcGender(genderPresentation, id) {
+  const g = (genderPresentation || "").toLowerCase();
+  if (g.includes("wanita") || g.includes("perempuan") || g.includes("female") || g === "f" || g === "w") {
+    return "FEMALE";
+  }
+  if (g.includes("pria") || g.includes("laki") || g.includes("male") || g === "m" || g === "p") {
+    return "MALE";
+  }
+  return hashString$1(id) % 2 === 0 ? "FEMALE" : "MALE";
+}
+function selectCharacterVariantForHero(profile, equippedTool) {
+  const gender = resolveHeroGender(profile.gender, profile.name);
+  const isRangerModel = profile.attireStyle === HeroAttireStyle.RANGER_LEATHER || profile.attireStyle === HeroAttireStyle.MILITIA_CHAIN || profile.attireStyle === HeroAttireStyle.ARCANE_ROBE || profile.hairStyle === HeroHairStyle.HOODED;
+  const modelId = gender === "FEMALE" ? isRangerModel ? "human_female_ranger" : "human_female_peasant" : isRangerModel ? "human_male_ranger" : "human_male_peasant";
+  const useAltOutfitTexture = profile.attireStyle === HeroAttireStyle.MILITIA_CHAIN || profile.attireStyle === HeroAttireStyle.ARCANE_ROBE;
+  const useLightSkinTexture = getHexLuminance(profile.skinToneHex) >= 0.56;
+  const showHood = profile.hairStyle === HeroHairStyle.HOODED && isRangerModel;
+  const showPauldrons = isRangerModel && (profile.attireStyle === HeroAttireStyle.MILITIA_CHAIN || profile.attireStyle === HeroAttireStyle.RANGER_LEATHER);
+  let hairAssetId = "hair_parted";
+  switch (profile.hairStyle) {
+    case HeroHairStyle.SHORT_CROP:
+      hairAssetId = "hair_buzzed";
+      break;
+    case HeroHairStyle.SWEEPING:
+      hairAssetId = "hair_parted";
+      break;
+    case HeroHairStyle.LONG_FLOW:
+      hairAssetId = "hair_long";
+      break;
+    case HeroHairStyle.BRAIDED:
+      hairAssetId = "hair_buns";
+      break;
+    case HeroHairStyle.HOODED:
+      hairAssetId = showHood ? null : "hair_parted";
+      break;
+    default:
+      hairAssetId = "hair_parted";
+  }
+  const hasBeard = gender === "MALE" && (profile.facePreset === HeroFacePreset.RUGGED || profile.facePreset === HeroFacePreset.MYSTIC);
+  let rightHandProp = "NONE";
+  if (equippedTool === ResourceItem.WOOD_AXE) rightHandProp = "AXE_BATTLE";
+  else if (equippedTool === ResourceItem.STONE_PICK) rightHandProp = "PICKAXE";
+  else if (equippedTool === ResourceItem.IRON_TOOLS) rightHandProp = "HAMMER_WAR";
+  const bodyMeta = HERO_BODY_META[profile.bodyBuild] ?? HERO_BODY_META[HeroBodyBuild.BALANCED];
+  const variantKey = [
+    "hero",
+    modelId,
+    useAltOutfitTexture ? "alt" : "base",
+    useLightSkinTexture ? "lskin" : "dskin",
+    profile.skinToneHex.toString(16),
+    profile.cloakColorHex.toString(16),
+    profile.hairColorHex.toString(16),
+    hairAssetId ?? "nohair",
+    hasBeard ? "beard" : "nobeard",
+    showPauldrons ? "p1" : "p0",
+    showHood ? "h1" : "h0",
+    rightHandProp,
+    profile.bodyBuild
+  ].join(":");
+  return {
+    variantKey,
+    modelId,
+    useAltOutfitTexture,
+    useLightSkinTexture,
+    skinTintHex: profile.skinToneHex,
+    outfitTintHex: profile.cloakColorHex,
+    accentHex: 14265691,
+    hairAssetId,
+    hairColorHex: profile.hairColorHex,
+    hasBeard,
+    showPauldrons,
+    showHood,
+    showBelts: isRangerModel,
+    showBracers: isRangerModel,
+    headgear: NpcAccessory.NONE,
+    rightHandProp,
+    leftHandProp: "NONE",
+    backProp: "ADVENTURER_PACK",
+    heightScale: bodyMeta.heightScale,
+    widthScale: bodyMeta.widthScale,
+    isHero: true
+  };
+}
+function selectCharacterVariantForNpc(npc) {
+  var _a, _b, _c, _d, _e;
+  const h = hashString$1(npc.id);
+  const gender = resolveNpcGender(npc.genderPresentation, npc.id);
+  const occ = npc.occupation;
+  const occMeta = OCCUPATION_INFO[occ] ?? OCCUPATION_INFO[Occupation.UNEMPLOYED];
+  const isChild = npc.lifeStage === LifeStage.CHILD;
+  const isStudent = npc.lifeStage === LifeStage.STUDENT || occ === Occupation.STUDENT;
+  const isElder = npc.lifeStage === LifeStage.ELDER;
+  let useRanger = false;
+  let useAltOutfitTexture = false;
+  let showPauldrons = false;
+  let showHood = false;
+  let showBelts = false;
+  let showBracers = false;
+  let headgear = ((_a = npc.appearance) == null ? void 0 : _a.accessory) ?? NpcAccessory.NONE;
+  let rightHandProp = "NONE";
+  let leftHandProp = "NONE";
+  let backProp = "NONE";
+  if (isChild || isStudent) {
+    useRanger = false;
+    useAltOutfitTexture = h % 2 === 1;
+    headgear = NpcAccessory.NONE;
+    backProp = "STUDENT_SATCHEL";
+  } else {
+    switch (occ) {
+      case Occupation.GUARD:
+        useRanger = true;
+        useAltOutfitTexture = h % 2 === 0;
+        showPauldrons = true;
+        showBelts = true;
+        showBracers = true;
+        headgear = NpcAccessory.GUARD_CREST;
+        rightHandProp = "AXE_BATTLE";
+        leftHandProp = "WOOD_SHIELD";
+        break;
+      case Occupation.BLACKSMITH:
+        useRanger = true;
+        useAltOutfitTexture = true;
+        showPauldrons = false;
+        showBelts = true;
+        showBracers = true;
+        headgear = NpcAccessory.NONE;
+        rightHandProp = "HAMMER_WAR";
+        break;
+      case Occupation.MINER:
+        useRanger = true;
+        useAltOutfitTexture = false;
+        showPauldrons = false;
+        showBelts = true;
+        showBracers = true;
+        headgear = NpcAccessory.MINER_LAMP_HELMET;
+        rightHandProp = "HAMMER_WAR";
+        leftHandProp = "LANTERN";
+        break;
+      case Occupation.WOODCUTTER:
+        useRanger = false;
+        useAltOutfitTexture = true;
+        headgear = NpcAccessory.WORK_HAT;
+        rightHandProp = "AXE_BATTLE";
+        break;
+      case Occupation.FARMER:
+        useRanger = false;
+        useAltOutfitTexture = h % 2 === 1;
+        headgear = NpcAccessory.STRAW_HAT;
+        rightHandProp = "FARM_HOE";
+        break;
+      case Occupation.MERCHANT:
+        useRanger = npc.isCaravan || h % 2 === 0;
+        useAltOutfitTexture = true;
+        showPauldrons = false;
+        showHood = useRanger && (npc.isCaravan || h % 3 === 0);
+        showBelts = useRanger;
+        showBracers = false;
+        headgear = showHood ? NpcAccessory.NONE : NpcAccessory.MERCHANT_SASH;
+        leftHandProp = "LANTERN";
+        backProp = "MERCHANT_SATCHEL";
+        break;
+      case Occupation.BUILDER:
+        useRanger = false;
+        useAltOutfitTexture = true;
+        headgear = NpcAccessory.BUILDER_HARD_HAT;
+        rightHandProp = "HAMMER_WAR";
+        break;
+      case Occupation.UNEMPLOYED:
+      default:
+        useRanger = false;
+        useAltOutfitTexture = h % 2 === 1;
+        headgear = NpcAccessory.NONE;
+        if (isElder) {
+          rightHandProp = "WALKING_STAFF";
+        }
+        break;
+    }
+  }
+  const modelId = gender === "FEMALE" ? useRanger ? "human_female_ranger" : "human_female_peasant" : useRanger ? "human_male_ranger" : "human_male_peasant";
+  const maleHairs = ["hair_parted", "hair_buzzed", "hair_long"];
+  const femaleHairs = ["hair_long", "hair_buns", "hair_parted"];
+  let hairAssetId = gender === "FEMALE" ? femaleHairs[h % femaleHairs.length] : occ === Occupation.BLACKSMITH || occ === Occupation.MINER ? h % 2 === 0 ? "hair_buzzed" : "hair_parted" : maleHairs[h % maleHairs.length];
+  if (showHood) {
+    hairAssetId = null;
+  }
+  const hasBeard = gender === "MALE" && !isChild && !isStudent && (isElder || occ === Occupation.BLACKSMITH || occ === Occupation.WOODCUTTER || h % 3 === 0);
+  const skinHex = ((_b = npc.appearance) == null ? void 0 : _b.skinColorHex) ?? 14857357;
+  const useLightSkinTexture = getHexLuminance(skinHex) >= 0.54;
+  const outfitTintHex = ((_c = npc.appearance) == null ? void 0 : _c.outfitPrimaryHex) ?? occMeta.primaryColorHex;
+  const accentHex = ((_d = npc.appearance) == null ? void 0 : _d.outfitAccentHex) ?? occMeta.accentColorHex;
+  const hairColorHex = isElder ? h % 2 === 0 ? 13291734 : 10134445 : ((_e = npc.appearance) == null ? void 0 : _e.hairColorHex) ?? 3877920;
+  let heightScale = 0.97 + h % 7 * 0.01;
+  let widthScale = 0.96 + (h >> 3) % 5 * 0.02;
+  if (isChild) {
+    heightScale = 0.76 + h % 4 * 0.02;
+    widthScale = 0.84;
+  } else if (isStudent) {
+    heightScale = 0.86 + h % 4 * 0.015;
+    widthScale = 0.9;
+  } else if (isElder) {
+    heightScale = 0.94;
+    widthScale = 0.95;
+  } else if (occ === Occupation.BLACKSMITH || occ === Occupation.GUARD) {
+    heightScale = Math.max(heightScale, 1.02);
+    widthScale = Math.max(widthScale, 1.06);
+  }
+  const variantKey = [
+    "npc",
+    npc.id,
+    modelId,
+    occ,
+    npc.lifeStage,
+    useAltOutfitTexture ? "alt" : "base",
+    useLightSkinTexture ? "lskin" : "dskin",
+    hairAssetId ?? "nohair",
+    hasBeard ? "b1" : "b0",
+    showPauldrons ? "p1" : "p0",
+    showHood ? "h1" : "h0",
+    headgear,
+    rightHandProp,
+    leftHandProp,
+    backProp
+  ].join(":");
+  return {
+    variantKey,
+    modelId,
+    useAltOutfitTexture,
+    useLightSkinTexture,
+    skinTintHex: skinHex,
+    outfitTintHex,
+    accentHex,
+    hairAssetId,
+    hairColorHex,
+    hasBeard,
+    showPauldrons,
+    showHood,
+    showBelts,
+    showBracers,
+    headgear,
+    rightHandProp,
+    leftHandProp,
+    backProp,
+    heightScale,
+    widthScale,
+    isHero: false
+  };
+}
+class CharacterAssetManager {
+  constructor() {
+    __publicField(this, "loader", new GLTFLoader());
+    __publicField(this, "textureLoader", new TextureLoader());
+    __publicField(this, "modelBundles", /* @__PURE__ */ new Map());
+    __publicField(this, "modelPromises", /* @__PURE__ */ new Map());
+    __publicField(this, "hairBundles", /* @__PURE__ */ new Map());
+    __publicField(this, "hairPromises", /* @__PURE__ */ new Map());
+    __publicField(this, "variationTextures", /* @__PURE__ */ new Map());
+    __publicField(this, "texturePromises", /* @__PURE__ */ new Map());
+    __publicField(this, "animationClips", null);
+    __publicField(this, "animationPromise", null);
+    __publicField(this, "stages", /* @__PURE__ */ new Map());
+    __publicField(this, "listeners", /* @__PURE__ */ new Set());
+    __publicField(this, "preloadStarted", false);
+    __publicField(this, "activeInstanceCount", 0);
+    for (const m of CHARACTER_MODEL_CATALOG) this.stages.set(m.id, "DISCOVERED");
+    for (const h of CHARACTER_HAIR_CATALOG) this.stages.set(h.id, "DISCOVERED");
+    this.stages.set(CHARACTER_ANIMATION_LIBRARY.id, "DISCOVERED");
+  }
+  subscribe(listener) {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+  emitChange() {
+    for (const cb of this.listeners) {
+      try {
+        cb();
+      } catch {
+      }
+    }
+  }
+  setStage(id, stage) {
+    const prev = this.stages.get(id);
+    if (!prev || STAGE_RANK[stage] > STAGE_RANK[prev]) {
+      this.stages.set(id, stage);
+    }
+  }
+  loadGltf(url) {
+    return new Promise((resolve, reject) => {
+      this.loader.load(url, resolve, void 0, reject);
+    });
+  }
+  ensureAnimationsLoaded() {
+    if (this.animationClips) return Promise.resolve(this.animationClips);
+    if (this.animationPromise) return this.animationPromise;
+    this.animationPromise = (async () => {
+      try {
+        const gltf = await this.loadGltf(CHARACTER_ANIMATION_LIBRARY.file);
+        this.setStage(CHARACTER_ANIMATION_LIBRARY.id, "PARSED");
+        this.animationClips = gltf.animations ?? [];
+        if (this.animationClips.length > 0) {
+          this.setStage(CHARACTER_ANIMATION_LIBRARY.id, "MESH_LOADED");
+        }
+        this.emitChange();
+        return this.animationClips;
+      } catch (err) {
+        console.warn(`[CharacterAssetManager] Failed to load ${CHARACTER_ANIMATION_LIBRARY.file}:`, err);
+        return null;
+      } finally {
+        this.animationPromise = null;
+      }
+    })();
+    return this.animationPromise;
+  }
+  ensureModelLoaded(id) {
+    const cached = this.modelBundles.get(id);
+    if (cached) return Promise.resolve(cached);
+    const existing = this.modelPromises.get(id);
+    if (existing) return existing;
+    const entry = getCharacterModelEntry(id);
+    const promise = (async () => {
+      try {
+        const gltf = await this.loadGltf(entry.file);
+        this.setStage(id, "PARSED");
+        gltf.scene.updateMatrixWorld(true);
+        const box = new Box3().setFromObject(gltf.scene);
+        const size = new Vector3();
+        box.getSize(size);
+        let hasMesh = false;
+        gltf.scene.traverse((obj) => {
+          const mesh = obj;
+          if (mesh.isMesh) {
+            hasMesh = true;
+            mesh.frustumCulled = false;
+            const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+            for (const m of mats) {
+              if (!m) continue;
+              const std = m;
+              if (typeof std.roughness === "number") {
+                std.roughness = Math.max(0.45, Math.min(0.92, std.roughness));
+              }
+              if (typeof std.metalness === "number") {
+                std.metalness = Math.min(0.35, std.metalness);
+              }
+            }
+          }
+        });
+        if (hasMesh) this.setStage(id, "MATERIAL_LOADED");
+        const bundle = {
+          entry,
+          scene: gltf.scene,
+          rawHeight: Math.max(0.5, size.y),
+          restMinY: Number.isFinite(box.min.y) ? box.min.y : 0
+        };
+        this.modelBundles.set(id, bundle);
+        this.emitChange();
+        return bundle;
+      } catch (err) {
+        console.warn(`[CharacterAssetManager] Failed to load character model ${entry.file}:`, err);
+        return null;
+      } finally {
+        this.modelPromises.delete(id);
+      }
+    })();
+    this.modelPromises.set(id, promise);
+    return promise;
+  }
+  ensureHairLoaded(id) {
+    const cached = this.hairBundles.get(id);
+    if (cached) return Promise.resolve(cached);
+    const existing = this.hairPromises.get(id);
+    if (existing) return existing;
+    const entry = CHARACTER_HAIR_CATALOG.find((h) => h.id === id);
+    if (!entry) return Promise.resolve(null);
+    const promise = (async () => {
+      try {
+        const gltf = await this.loadGltf(entry.file);
+        this.setStage(id, "MATERIAL_LOADED");
+        const bundle = { id, scene: gltf.scene };
+        this.hairBundles.set(id, bundle);
+        this.emitChange();
+        return bundle;
+      } catch (err) {
+        console.warn(`[CharacterAssetManager] Failed to load hair GLB ${entry.file}:`, err);
+        return null;
+      } finally {
+        this.hairPromises.delete(id);
+      }
+    })();
+    this.hairPromises.set(id, promise);
+    return promise;
+  }
+  ensureVariationTextureLoaded(id) {
+    const cached = this.variationTextures.get(id);
+    if (cached) return Promise.resolve(cached);
+    const existing = this.texturePromises.get(id);
+    if (existing) return existing;
+    const url = CHARACTER_TEXTURE_VARIATIONS[id];
+    const promise = new Promise((resolve) => {
+      this.textureLoader.load(
+        url,
+        (tex) => {
+          tex.colorSpace = SRGBColorSpace;
+          tex.flipY = false;
+          tex.wrapS = RepeatWrapping;
+          tex.wrapT = RepeatWrapping;
+          tex.needsUpdate = true;
+          this.variationTextures.set(id, tex);
+          this.texturePromises.delete(id);
+          this.emitChange();
+          resolve(tex);
+        },
+        void 0,
+        (err) => {
+          console.warn(`[CharacterAssetManager] Failed to load variation texture ${url}:`, err);
+          this.texturePromises.delete(id);
+          resolve(null);
+        }
+      );
+    });
+    this.texturePromises.set(id, promise);
+    return promise;
+  }
+  /**
+   * Non-blocking progressive preload of all 10 character GLBs + 4 variation textures.
+   * Animations + body models load first so Hero & NPCs appear immediately.
+   */
+  preloadCoreCharacters() {
+    if (this.preloadStarted) return;
+    this.preloadStarted = true;
+    void (async () => {
+      await Promise.all([
+        this.ensureAnimationsLoaded(),
+        ...CHARACTER_MODEL_CATALOG.map((m) => this.ensureModelLoaded(m.id))
+      ]);
+      await Promise.all([
+        ...CHARACTER_HAIR_CATALOG.map((h) => this.ensureHairLoaded(h.id)),
+        ...Object.keys(CHARACTER_TEXTURE_VARIATIONS).map(
+          (t) => this.ensureVariationTextureLoaded(t)
+        )
+      ]);
+    })();
+  }
+  isCharacterReady(spec) {
+    if (!this.animationClips || !this.modelBundles.has(spec.modelId)) return false;
+    return true;
+  }
+  /**
+   * Returns a compact signature reflecting the spec PLUS whether its optional hair/textures/weapons
+   * are loaded, so renderers automatically hot-upgrade as secondary assets arrive.
+   */
+  getReadinessSignature(spec) {
+    const hairLoaded = !spec.hairAssetId || this.hairBundles.has(spec.hairAssetId);
+    const beardLoaded = !spec.hasBeard || this.hairBundles.has("hair_beard");
+    const altTexId = spec.useAltOutfitTexture ? spec.modelId.includes("ranger") ? "ranger_alt" : "peasant_alt" : null;
+    const altTexLoaded = !altTexId || this.variationTextures.has(altTexId);
+    const lightSkinId = spec.useLightSkinTexture ? spec.modelId.includes("female") ? "skin_female_light" : "skin_male_light" : null;
+    const lightSkinLoaded = !lightSkinId || this.variationTextures.has(lightSkinId);
+    const weaponLoaded = spec.rightHandProp === "AXE_BATTLE" ? glbAssetManager.hasPropBundle("axe_battle") : spec.rightHandProp === "HAMMER_WAR" ? glbAssetManager.hasPropBundle("hammer_war") : true;
+    return `${spec.variantKey}|${hairLoaded ? 1 : 0}${beardLoaded ? 1 : 0}${altTexLoaded ? 1 : 0}${lightSkinLoaded ? 1 : 0}${weaponLoaded ? 1 : 0}`;
+  }
+  instantiateCharacterSync(spec, initialAnim = "IDLE", phaseOffsetSec = 0) {
+    const bodyBundle = this.modelBundles.get(spec.modelId);
+    const clips = this.animationClips;
+    if (!bodyBundle || !clips || clips.length === 0) return null;
+    const ownedMaterials = [];
+    const root = new Group();
+    root.name = spec.isHero ? "hero_glb_character" : `npc_glb_${spec.modelId}`;
+    const shadowMat = new MeshBasicMaterial({
+      color: 528393,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false
+    });
+    ownedMaterials.push(shadowMat);
+    const shadowDisk = new Mesh(GEO_SHADOW_DISK, shadowMat);
+    shadowDisk.position.y = 0.025;
+    shadowDisk.scale.set(spec.widthScale, 1, spec.widthScale);
+    root.add(shadowDisk);
+    const selectionMat = new MeshBasicMaterial({
+      color: 14725719,
+      transparent: true,
+      opacity: 0.72,
+      side: DoubleSide,
+      depthWrite: false
+    });
+    ownedMaterials.push(selectionMat);
+    const selectionRing = new Mesh(GEO_SELECTION_RING, selectionMat);
+    selectionRing.position.y = 0.035;
+    selectionRing.visible = false;
+    root.add(selectionRing);
+    const modelRoot = clone(bodyBundle.scene);
+    const normalizedScale = bodyBundle.entry.targetHeightMeters / bodyBundle.rawHeight * spec.heightScale;
+    const widthFactor = spec.widthScale / Math.max(0.5, spec.heightScale);
+    modelRoot.scale.set(
+      normalizedScale * (0.5 + 0.5 * widthFactor),
+      normalizedScale,
+      normalizedScale * (0.5 + 0.5 * widthFactor)
+    );
+    modelRoot.position.set(0, -bodyBundle.restMinY * normalizedScale + 0.02, 0);
+    const altOutfitTexId = spec.useAltOutfitTexture ? bodyBundle.entry.archetype === "RANGER" ? "ranger_alt" : "peasant_alt" : null;
+    const altOutfitTex = altOutfitTexId ? this.variationTextures.get(altOutfitTexId) ?? null : null;
+    const lightSkinTexId = spec.useLightSkinTexture ? bodyBundle.entry.gender === "FEMALE" ? "skin_female_light" : "skin_male_light" : null;
+    const lightSkinTex = lightSkinTexId ? this.variationTextures.get(lightSkinTexId) ?? null : null;
+    const outfitTint = buildSoftTintColor(spec.outfitTintHex, spec.isHero ? 0.52 : 0.46);
+    const skinTint = buildSoftTintColor(spec.skinTintHex, 0.24);
+    const hairTint = buildSoftTintColor(spec.hairColorHex, 0.82);
+    const skinnedMeshes = [];
+    const entryMeta = bodyBundle.entry;
+    modelRoot.traverse((child) => {
+      child.userData.sharedGlbResource = true;
+      if (entryMeta.pauldronMeshName && child.name === entryMeta.pauldronMeshName) {
+        child.visible = spec.showPauldrons;
+      } else if (entryMeta.hoodMeshName && child.name === entryMeta.hoodMeshName) {
+        child.visible = spec.showHood;
+      } else if (entryMeta.beltMeshNames && entryMeta.beltMeshNames.includes(child.name)) {
+        child.visible = spec.showBelts;
+      } else if (entryMeta.bracerMeshName && child.name === entryMeta.bracerMeshName) {
+        child.visible = spec.showBracers;
+      }
+      const mesh = child;
+      if (!mesh.isMesh) return;
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      skinnedMeshes.push(mesh);
+      const cloneMat = (orig) => {
+        const cloned = orig.clone();
+        ownedMaterials.push(cloned);
+        const std = cloned;
+        const mName = orig.name || "";
+        if (mName === "MAT_OUTFIT") {
+          if (altOutfitTex) {
+            std.map = altOutfitTex;
+          }
+          std.color.copy(outfitTint);
+          std.needsUpdate = true;
+        } else if (mName === "MAT_SKIN") {
+          if (lightSkinTex) {
+            std.map = lightSkinTex;
+          }
+          std.color.copy(skinTint);
+          std.needsUpdate = true;
+        } else if (mName === "MAT_EYEBROWS") {
+          std.color.copy(hairTint);
+          std.needsUpdate = true;
+        }
+        return cloned;
+      };
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map(cloneMat);
+      } else if (mesh.material) {
+        mesh.material = cloneMat(mesh.material);
+      }
+    });
+    root.add(modelRoot);
+    const headBone = modelRoot.getObjectByName("Head");
+    const spineBone = modelRoot.getObjectByName("spine_02") ?? modelRoot.getObjectByName("spine_03");
+    const rightHandBone = modelRoot.getObjectByName("hand_r");
+    const leftHandBone = modelRoot.getObjectByName("hand_l");
+    let lampMaterial = null;
+    if (headBone) {
+      if (spec.hairAssetId) {
+        const hairBundle = this.hairBundles.get(spec.hairAssetId);
+        if (hairBundle) {
+          const hairClone = this.cloneHairAttachment(hairBundle.scene, hairTint, ownedMaterials);
+          headBone.add(hairClone);
+          this.setStage(spec.hairAssetId, "RENDERED");
+        }
+      }
+      if (spec.hasBeard) {
+        const beardBundle = this.hairBundles.get("hair_beard");
+        if (beardBundle) {
+          const beardClone = this.cloneHairAttachment(beardBundle.scene, hairTint, ownedMaterials);
+          headBone.add(beardClone);
+          this.setStage("hair_beard", "RENDERED");
+        }
+      }
+      const headgearResult = this.buildHeadgearAttachment(spec.headgear, spec.accentHex, ownedMaterials);
+      if (headgearResult) {
+        headBone.add(headgearResult.group);
+        if (headgearResult.lampMat) lampMaterial = headgearResult.lampMat;
+      }
+    }
+    if (spineBone && spec.backProp !== "NONE") {
+      const backGroup = this.buildBackAttachment(spec.backProp, spec.accentHex, ownedMaterials);
+      if (backGroup) spineBone.add(backGroup);
+    }
+    if (rightHandBone && spec.rightHandProp !== "NONE") {
+      const rhGroup = this.buildRightHandAttachment(spec.rightHandProp, ownedMaterials);
+      if (rhGroup) rightHandBone.add(rhGroup);
+    }
+    if (leftHandBone && spec.leftHandProp !== "NONE") {
+      const lhResult = this.buildLeftHandAttachment(spec.leftHandProp, spec.accentHex, ownedMaterials);
+      if (lhResult) {
+        leftHandBone.add(lhResult.group);
+        if (lhResult.lampMat) lampMaterial = lhResult.lampMat;
+      }
+    }
+    const controller = new CharacterAnimationController(modelRoot, clips, initialAnim, phaseOffsetSec);
+    this.setStage(spec.modelId, "ANIMATED");
+    this.setStage(CHARACTER_ANIMATION_LIBRARY.id, "ANIMATED");
+    this.activeInstanceCount++;
+    let disposed = false;
+    return {
+      spec,
+      root,
+      modelRoot,
+      controller,
+      shadowDisk,
+      selectionRing,
+      lampMaterial,
+      setShadowsEnabled: (castShadow, showShadowDisk) => {
+        shadowDisk.visible = showShadowDisk;
+        for (const m of skinnedMeshes) {
+          m.castShadow = castShadow;
+        }
+      },
+      setSelectionVisible: (visible) => {
+        selectionRing.visible = visible;
+      },
+      setNightMode: (isNight) => {
+        if (lampMaterial) {
+          lampMaterial.emissiveIntensity = isNight ? 2.1 : 0.45;
+        }
+      },
+      setTransform: (x, y, z, groundY, facingDeg) => {
+        root.position.set(x, y, z);
+        root.rotation.y = facingDeg * Math.PI / 180;
+        const elevOffset = groundY - y;
+        shadowDisk.position.y = elevOffset + 0.025;
+        selectionRing.position.y = elevOffset + 0.035;
+      },
+      setAnimState: (state, speedMultiplier = 1) => {
+        controller.setState(state, speedMultiplier);
+      },
+      updateAnimation: (dt) => {
+        controller.update(dt);
+      },
+      dispose: () => {
+        if (disposed) return;
+        disposed = true;
+        this.activeInstanceCount = Math.max(0, this.activeInstanceCount - 1);
+        controller.dispose();
+        for (const mat of ownedMaterials) {
+          mat.dispose();
+        }
+        ownedMaterials.length = 0;
+      }
+    };
+  }
+  cloneHairAttachment(source, hairTint, ownedMaterials) {
+    const clone2 = source.clone(true);
+    clone2.traverse((child) => {
+      child.userData.sharedGlbResource = true;
+      const mesh = child;
+      if (!mesh.isMesh) return;
+      mesh.frustumCulled = false;
+      mesh.castShadow = true;
+      const applyHairMat = (orig) => {
+        const mat = orig.clone();
+        ownedMaterials.push(mat);
+        const std = mat;
+        std.color.copy(hairTint);
+        std.roughness = 0.86;
+        std.metalness = 0.04;
+        std.needsUpdate = true;
+        return mat;
+      };
+      if (Array.isArray(mesh.material)) {
+        mesh.material = mesh.material.map(applyHairMat);
+      } else if (mesh.material) {
+        mesh.material = applyHairMat(mesh.material);
+      }
+    });
+    return clone2;
+  }
+  buildHeadgearAttachment(accessory, accentHex, ownedMaterials) {
+    if (accessory === NpcAccessory.NONE || accessory === NpcAccessory.STUDENT_SATCHEL || accessory === NpcAccessory.MERCHANT_SASH) {
+      return null;
+    }
+    const group = new Group();
+    group.name = `headgear_${accessory}`;
+    group.userData.sharedGlbResource = true;
+    let lampMat = null;
+    const addPart2 = (mesh) => {
+      mesh.userData.sharedGlbResource = true;
+      mesh.castShadow = true;
+      group.add(mesh);
+    };
+    if (accessory === NpcAccessory.STRAW_HAT) {
+      const mat = new MeshStandardMaterial({ color: 14465130, roughness: 0.9 });
+      const bandMat = new MeshStandardMaterial({ color: 8012072, roughness: 0.85 });
+      ownedMaterials.push(mat, bandMat);
+      const brim = new Mesh(GEO_HAT_BRIM, mat);
+      brim.position.set(0, 0.16, 0.01);
+      const crown = new Mesh(GEO_HAT_CROWN, mat);
+      crown.position.set(0, 0.22, 0.01);
+      const band = new Mesh(GEO_HAT_CROWN, bandMat);
+      band.scale.set(1.03, 0.28, 1.03);
+      band.position.set(0, 0.185, 0.01);
+      addPart2(brim);
+      addPart2(crown);
+      addPart2(band);
+    } else if (accessory === NpcAccessory.WORK_HAT) {
+      const mat = new MeshStandardMaterial({ color: 7030573, roughness: 0.88 });
+      ownedMaterials.push(mat);
+      const cap = new Mesh(GEO_HELM_DOME, mat);
+      cap.position.set(0, 0.12, 0);
+      cap.scale.set(1.05, 0.9, 1.08);
+      addPart2(cap);
+    } else if (accessory === NpcAccessory.BUILDER_HARD_HAT) {
+      const mat = new MeshStandardMaterial({ color: 15119415, roughness: 0.52, metalness: 0.12 });
+      ownedMaterials.push(mat);
+      const dome = new Mesh(GEO_HELM_DOME, mat);
+      dome.position.set(0, 0.12, 0);
+      dome.scale.set(1.08, 1, 1.12);
+      const brim = new Mesh(GEO_HAT_BRIM, mat);
+      brim.scale.set(0.66, 0.7, 0.72);
+      brim.position.set(0, 0.14, 0.03);
+      addPart2(dome);
+      addPart2(brim);
+    } else if (accessory === NpcAccessory.MINER_LAMP_HELMET) {
+      const mat = new MeshStandardMaterial({ color: 4937059, roughness: 0.45, metalness: 0.55 });
+      lampMat = new MeshStandardMaterial({
+        color: 16773798,
+        emissive: 16764736,
+        emissiveIntensity: 0.9,
+        roughness: 0.25
+      });
+      ownedMaterials.push(mat, lampMat);
+      const dome = new Mesh(GEO_HELM_DOME, mat);
+      dome.position.set(0, 0.12, 0);
+      dome.scale.set(1.1, 1.02, 1.14);
+      const lamp = new Mesh(GEO_LAMP_BOX, lampMat);
+      lamp.position.set(0, 0.18, 0.145);
+      addPart2(dome);
+      addPart2(lamp);
+    } else if (accessory === NpcAccessory.GUARD_CREST) {
+      const steelMat = new MeshStandardMaterial({ color: 9082792, roughness: 0.36, metalness: 0.72 });
+      const crestMat = new MeshStandardMaterial({ color: accentHex || 14265691, roughness: 0.45, metalness: 0.25 });
+      ownedMaterials.push(steelMat, crestMat);
+      const dome = new Mesh(GEO_HELM_DOME, steelMat);
+      dome.position.set(0, 0.12, 0);
+      dome.scale.set(1.12, 1.08, 1.16);
+      const crest = new Mesh(GEO_HELM_CREST, crestMat);
+      crest.position.set(0, 0.27, -0.01);
+      addPart2(dome);
+      addPart2(crest);
+    }
+    return { group, lampMat };
+  }
+  buildBackAttachment(backProp, accentHex, ownedMaterials) {
+    const group = new Group();
+    group.name = `back_${backProp}`;
+    group.userData.sharedGlbResource = true;
+    if (backProp === "ADVENTURER_PACK") {
+      const leatherMat = new MeshStandardMaterial({ color: 6044708, roughness: 0.82 });
+      const rollMat = new MeshStandardMaterial({ color: 3892053, roughness: 0.88 });
+      ownedMaterials.push(leatherMat, rollMat);
+      const pack = new Mesh(GEO_PACK, leatherMat);
+      pack.position.set(0, 0.04, -0.17);
+      pack.userData.sharedGlbResource = true;
+      pack.castShadow = true;
+      const roll = new Mesh(GEO_BEDROLL, rollMat);
+      roll.position.set(0, 0.24, -0.17);
+      roll.userData.sharedGlbResource = true;
+      roll.castShadow = true;
+      group.add(pack, roll);
+      return group;
+    }
+    const mat = new MeshStandardMaterial({
+      color: backProp === "MERCHANT_SATCHEL" ? 7553574 : accentHex || 5012088,
+      roughness: 0.82
+    });
+    ownedMaterials.push(mat);
+    const satchel = new Mesh(GEO_SATCHEL, mat);
+    satchel.position.set(0.06, -0.02, -0.15);
+    satchel.rotation.z = -0.12;
+    satchel.userData.sharedGlbResource = true;
+    satchel.castShadow = true;
+    group.add(satchel);
+    return group;
+  }
+  buildRightHandAttachment(prop, ownedMaterials) {
+    const group = new Group();
+    group.name = `right_hand_${prop}`;
+    group.userData.sharedGlbResource = true;
+    group.position.set(0, 0.08, 0.03);
+    group.rotation.set(Math.PI * 0.5, 0, 0);
+    if (prop === "AXE_BATTLE") {
+      const glb = glbAssetManager.instantiateWeaponGlbSync("axe_battle", 0.92);
+      if (glb) {
+        glb.position.set(0, -0.22, 0);
+        group.add(glb);
+        return group;
+      }
+    } else if (prop === "HAMMER_WAR") {
+      const glb = glbAssetManager.instantiateWeaponGlbSync("hammer_war", 0.82);
+      if (glb) {
+        glb.position.set(0, -0.18, 0);
+        group.add(glb);
+        return group;
+      }
+    }
+    const woodMat = new MeshStandardMaterial({ color: 7030056, roughness: 0.85 });
+    const metalMat = new MeshStandardMaterial({ color: 9345190, roughness: 0.35, metalness: 0.72 });
+    ownedMaterials.push(woodMat, metalMat);
+    if (prop === "WALKING_STAFF") {
+      const staff = new Mesh(GEO_STAFF, woodMat);
+      staff.position.set(0, -0.08, 0);
+      staff.userData.sharedGlbResource = true;
+      staff.castShadow = true;
+      group.add(staff);
+      return group;
+    }
+    const handle = new Mesh(GEO_HANDLE, woodMat);
+    handle.position.set(0, 0.22, 0);
+    handle.userData.sharedGlbResource = true;
+    handle.castShadow = true;
+    group.add(handle);
+    const headGeo = prop === "PICKAXE" || prop === "HAMMER_WAR" ? GEO_PICK_HEAD : GEO_HOE_BLADE;
+    const head = new Mesh(headGeo, metalMat);
+    head.position.set(0, 0.56, prop === "FARM_HOE" ? 0.06 : 0);
+    head.userData.sharedGlbResource = true;
+    head.castShadow = true;
+    group.add(head);
+    return group;
+  }
+  buildLeftHandAttachment(prop, accentHex, ownedMaterials) {
+    const group = new Group();
+    group.name = `left_hand_${prop}`;
+    group.userData.sharedGlbResource = true;
+    if (prop === "WOOD_SHIELD") {
+      const woodMat = new MeshStandardMaterial({ color: 6044708, roughness: 0.82 });
+      const bossMat = new MeshStandardMaterial({ color: accentHex || 12964062, roughness: 0.35, metalness: 0.75 });
+      ownedMaterials.push(woodMat, bossMat);
+      const shield = new Mesh(GEO_SHIELD, woodMat);
+      shield.position.set(0.06, 0.02, 0.04);
+      shield.rotation.y = Math.PI * 0.5;
+      shield.userData.sharedGlbResource = true;
+      shield.castShadow = true;
+      const boss = new Mesh(GEO_SHIELD_BOSS, bossMat);
+      boss.position.set(0.09, 0.02, 0.04);
+      boss.userData.sharedGlbResource = true;
+      group.add(shield, boss);
+      return { group, lampMat: null };
+    }
+    if (prop === "LANTERN") {
+      const frameMat = new MeshStandardMaterial({ color: 3093821, roughness: 0.5, metalness: 0.6 });
+      const lampMat = new MeshStandardMaterial({
+        color: 16771481,
+        emissive: 16758835,
+        emissiveIntensity: 0.85,
+        roughness: 0.25
+      });
+      ownedMaterials.push(frameMat, lampMat);
+      group.position.set(0, 0.12, 0.02);
+      group.rotation.set(Math.PI * 0.5, 0, 0);
+      const body = new Mesh(GEO_LANTERN_BODY, lampMat);
+      body.position.y = -0.1;
+      body.userData.sharedGlbResource = true;
+      const cap = new Mesh(GEO_LANTERN_CAP, frameMat);
+      cap.position.y = -0.02;
+      cap.userData.sharedGlbResource = true;
+      group.add(body, cap);
+      return { group, lampMat };
+    }
+    return null;
+  }
+  getCharacterIntegrationReport() {
+    var _a;
+    const stagesObj = {};
+    for (const [k, v] of this.stages.entries()) {
+      stagesObj[k] = v;
+    }
+    return {
+      modelsRegistered: CHARACTER_MODEL_CATALOG.length,
+      modelsLoaded: this.modelBundles.size,
+      hairAssetsRegistered: CHARACTER_HAIR_CATALOG.length,
+      hairAssetsLoaded: this.hairBundles.size,
+      animationLibraryLoaded: Boolean(this.animationClips && this.animationClips.length > 0),
+      animationClipCount: ((_a = this.animationClips) == null ? void 0 : _a.length) ?? 0,
+      texturesRegistered: Object.keys(CHARACTER_TEXTURE_VARIATIONS).length,
+      texturesLoaded: this.variationTextures.size,
+      activeInstances: this.activeInstanceCount,
+      stages: stagesObj
+    };
+  }
+}
+const characterAssetManager = new CharacterAssetManager();
 const GEO_BOX$1 = new BoxGeometry(1, 1, 1);
 const GEO_CYL$1 = new CylinderGeometry(0.5, 0.5, 1, 10);
 const GEO_SPHERE$1 = new SphereGeometry(0.5, 12, 10);
@@ -46359,6 +47602,8 @@ const HeroPreviewViewport = ({
       setFallback(true);
       return;
     }
+    characterAssetManager.preloadCoreCharacters();
+    void glbAssetManager.preloadWorldEssentials();
     const scene = new Scene();
     scene.background = new Color(988958);
     scene.environment = bundle.envTexture;
@@ -46385,6 +47630,8 @@ const HeroPreviewViewport = ({
     scene.add(pedestal);
     const rig = createHumanoidRig();
     scene.add(rig.root);
+    let glbHero = null;
+    let glbHeroSig = "";
     el.appendChild(bundle.renderer.domElement);
     const ro = new ResizeObserver(() => {
       const cw = Math.max(1, el.clientWidth);
@@ -46405,36 +47652,61 @@ const HeroPreviewViewport = ({
       lastMs = now;
       animTime += dt;
       const cur = profileRef.current;
-      const profTool = HERO_PROFESSION_META[cur.profession].starterTool;
+      const profTool = toolRef.current ?? HERO_PROFESSION_META[cur.profession].starterTool;
       pedestal.rotation.y = yawDegRef.current * Math.PI / 180;
-      updateHumanoidRig(
-        rig,
-        {
-          skinHex: cur.skinToneHex,
-          tunicHex: cur.cloakColorHex,
-          accentHex: 14265691,
-          hairHex: cur.hairColorHex,
-          eyeHex: cur.eyeColorHex,
-          bodyBuild: cur.bodyBuild,
-          gender: cur.gender,
-          attireStyle: cur.attireStyle,
-          hairStyle: cur.hairStyle,
-          facePreset: cur.facePreset,
-          accessory: NpcAccessory.NONE,
-          heldTool: toolRef.current ?? profTool,
-          isHero: true,
-          isNight: false,
-          showSelectionRing: false,
-          enableShadows: true
-        },
-        PlayerAnimState.IDLE,
-        animTime,
-        0,
-        0,
-        0,
-        0,
-        yawDegRef.current
-      );
+      const heroSpec = selectCharacterVariantForHero(cur, profTool);
+      const desiredSig = characterAssetManager.getReadinessSignature(heroSpec);
+      if (characterAssetManager.isCharacterReady(heroSpec) && (!glbHero || glbHeroSig !== desiredSig)) {
+        const nextHero = characterAssetManager.instantiateCharacterSync(heroSpec, "IDLE", 0);
+        if (nextHero) {
+          if (glbHero) {
+            scene.remove(glbHero.root);
+            glbHero.dispose();
+          }
+          glbHero = nextHero;
+          glbHeroSig = desiredSig;
+          scene.add(nextHero.root);
+        }
+      }
+      if (glbHero) {
+        rig.root.visible = false;
+        glbHero.root.visible = true;
+        glbHero.setSelectionVisible(false);
+        glbHero.setShadowsEnabled(false, true);
+        glbHero.setTransform(0, 0, 0, 0, yawDegRef.current);
+        glbHero.setAnimState("IDLE", 1);
+        glbHero.updateAnimation(dt);
+      } else {
+        rig.root.visible = true;
+        updateHumanoidRig(
+          rig,
+          {
+            skinHex: cur.skinToneHex,
+            tunicHex: cur.cloakColorHex,
+            accentHex: 14265691,
+            hairHex: cur.hairColorHex,
+            eyeHex: cur.eyeColorHex,
+            bodyBuild: cur.bodyBuild,
+            gender: cur.gender,
+            attireStyle: cur.attireStyle,
+            hairStyle: cur.hairStyle,
+            facePreset: cur.facePreset,
+            accessory: NpcAccessory.NONE,
+            heldTool: profTool,
+            isHero: true,
+            isNight: false,
+            showSelectionRing: false,
+            enableShadows: true
+          },
+          PlayerAnimState.IDLE,
+          animTime,
+          0,
+          0,
+          0,
+          0,
+          yawDegRef.current
+        );
+      }
       bundle.renderer.render(scene, camera);
       if (bundle.isSoftwareGl) {
         timerId = window.setTimeout(() => {
@@ -46450,10 +47722,16 @@ const HeroPreviewViewport = ({
       cancelAnimationFrame(rafId);
       if (timerId !== null) window.clearTimeout(timerId);
       ro.disconnect();
+      if (glbHero) {
+        scene.remove(glbHero.root);
+        glbHero.dispose();
+        glbHero = null;
+      }
       pedestalGeo.dispose();
       pedestalMat.dispose();
       scene.traverse((obj) => {
         var _a;
+        if (obj.userData.sharedGlbResource) return;
         if (obj.isMesh) {
           const m = obj;
           if (Array.isArray(m.material)) m.material.forEach((mm) => mm.dispose());
@@ -65060,6 +66338,8 @@ class World3DController {
     __publicField(this, "wildlifeCache", /* @__PURE__ */ new Map());
     __publicField(this, "wildlifeContainer", new Group());
     __publicField(this, "heroRig");
+    __publicField(this, "heroGlbChar", null);
+    __publicField(this, "heroGlbSignature", "");
     __publicField(this, "heroRenderX", Number.NaN);
     __publicField(this, "heroRenderY", Number.NaN);
     __publicField(this, "heroRenderZ", Number.NaN);
@@ -65114,6 +66394,7 @@ class World3DController {
     __publicField(this, "mannequinsBuilt", false);
     __publicField(this, "glbRevision", 0);
     __publicField(this, "unsubscribeAssets", null);
+    __publicField(this, "unsubscribeCharacters", null);
     __publicField(this, "rainMesh", null);
     __publicField(this, "rainCountBuilt", -1);
     // Smoke puff pool
@@ -65306,6 +66587,10 @@ class World3DController {
       this.glbRevision++;
     });
     void glbAssetManager.preloadWorldEssentials();
+    this.unsubscribeCharacters = characterAssetManager.subscribe(() => {
+      this.glbRevision++;
+    });
+    characterAssetManager.preloadCoreCharacters();
     this.heroRig = createHumanoidRig();
     this.scene.add(this.heroRig.root);
     this.placementHolo = new Mesh(
@@ -66738,8 +68023,11 @@ class World3DController {
     const actorRotLerp = 1 - Math.exp(-11 * dt);
     const activeNpcIds = /* @__PURE__ */ new Set();
     const selectedNpcId = ((_c = state.selectedTarget) == null ? void 0 : _c.kind) === "npc" ? state.selectedTarget.npcId : null;
+    let activeSkeletonCount = 0;
+    let activeControllerCount = 0;
     for (const npc of state.npcs) {
-      if (Math.hypot(npc.x - p.x, npc.z - p.z) > maxActorRange) continue;
+      const dist = Math.hypot(npc.x - p.x, npc.z - p.z);
+      if (dist > maxActorRange) continue;
       activeNpcIds.add(npc.id);
       let entry = this.npcCache.get(npc.id);
       if (!entry) {
@@ -66747,6 +68035,9 @@ class World3DController {
         this.npcsContainer.add(rig.root);
         entry = {
           rig,
+          glbChar: null,
+          glbSignature: "",
+          lodAccum: 0,
           renderX: npc.x,
           renderY: npc.y,
           renderZ: npc.z,
@@ -66759,12 +68050,71 @@ class World3DController {
         entry.renderZ = lerp(entry.renderZ, npc.z, actorPosLerp);
         entry.renderFacingDeg = lerpAngleDeg(entry.renderFacingDeg, npc.facingDeg, actorRotLerp);
       }
+      const moving = Math.hypot(npc.targetX - npc.x, npc.targetZ - npc.z) > 0.25;
+      const npcSpec = selectCharacterVariantForNpc(npc);
+      const desiredSig = characterAssetManager.getReadinessSignature(npcSpec);
+      if (characterAssetManager.isCharacterReady(npcSpec) && (!entry.glbChar || entry.glbSignature !== desiredSig)) {
+        const initialCharAnim = mapNpcStateToCharacterAnim(npc, moving, isNight);
+        const phaseOffset = Math.abs(npc.x * 0.73 + npc.z * 1.19) % 3.2;
+        const nextGlb = characterAssetManager.instantiateCharacterSync(
+          npcSpec,
+          initialCharAnim,
+          phaseOffset
+        );
+        if (nextGlb) {
+          if (entry.glbChar) {
+            this.npcsContainer.remove(entry.glbChar.root);
+            entry.glbChar.dispose();
+          }
+          entry.glbChar = nextGlb;
+          entry.glbSignature = desiredSig;
+          entry.rig.root.visible = false;
+          this.npcsContainer.add(nextGlb.root);
+        }
+      }
       const inFrustum = this.isSphereInFrustum(entry.renderX, entry.renderY + 1, entry.renderZ, 2.2);
+      const groundY = TerrainEngine.getSurfaceHeight(entry.renderX, entry.renderZ, state.roads);
+      if (entry.glbChar) {
+        entry.rig.root.visible = false;
+        entry.glbChar.root.visible = inFrustum;
+        activeSkeletonCount++;
+        if (!inFrustum) continue;
+        activeControllerCount++;
+        const charAnim = mapNpcStateToCharacterAnim(npc, moving, isNight);
+        entry.glbChar.setAnimState(charAnim, moving ? 1.05 : 1);
+        if (dist < 26) {
+          entry.glbChar.updateAnimation(dt);
+          entry.lodAccum = 0;
+          entry.glbChar.setShadowsEnabled(quality.enableRealShadows, quality.enableShadowDisks);
+        } else if (dist < 44) {
+          entry.lodAccum += dt;
+          if (entry.lodAccum >= 0.083) {
+            entry.glbChar.updateAnimation(entry.lodAccum);
+            entry.lodAccum = 0;
+          }
+          entry.glbChar.setShadowsEnabled(false, quality.enableShadowDisks);
+        } else {
+          entry.lodAccum += dt;
+          if (entry.lodAccum >= 0.25) {
+            entry.glbChar.updateAnimation(entry.lodAccum);
+            entry.lodAccum = 0;
+          }
+          entry.glbChar.setShadowsEnabled(false, false);
+        }
+        entry.glbChar.setNightMode(isNight);
+        entry.glbChar.setSelectionVisible(selectedNpcId === npc.id);
+        entry.glbChar.setTransform(
+          entry.renderX,
+          entry.renderY,
+          entry.renderZ,
+          groundY,
+          entry.renderFacingDeg
+        );
+        continue;
+      }
       entry.rig.root.visible = inFrustum;
       if (!inFrustum) continue;
-      const moving = Math.hypot(npc.targetX - npc.x, npc.targetZ - npc.z) > 0.25;
       const anim = npc.currentAction.includes("Tidur") ? PlayerAnimState.IDLE : moving ? PlayerAnimState.WALK : PlayerAnimState.IDLE;
-      const groundY = TerrainEngine.getSurfaceHeight(entry.renderX, entry.renderZ, state.roads);
       const occMeta = OCCUPATION_INFO[npc.occupation];
       const npcWeapon = npc.occupation === Occupation.GUARD || npc.occupation === Occupation.WOODCUTTER ? "axe_battle" : npc.occupation === Occupation.BLACKSMITH || npc.occupation === Occupation.MINER ? "hammer_war" : null;
       updateHumanoidRig(
@@ -66800,12 +68150,14 @@ class World3DController {
     for (const [id, entry] of this.npcCache) {
       if (!activeNpcIds.has(id)) {
         this.npcsContainer.remove(entry.rig.root);
+        if (entry.glbChar) {
+          this.npcsContainer.remove(entry.glbChar.root);
+          entry.glbChar.dispose();
+        }
         this.npcCache.delete(id);
       }
     }
     const activeWildIds = /* @__PURE__ */ new Set();
-    let activeSkeletonCount = 0;
-    let activeControllerCount = 0;
     for (const w of state.wildlife) {
       const dist = Math.hypot(w.x - p.x, w.z - p.z);
       if (dist > maxActorRange) continue;
@@ -67012,9 +68364,10 @@ class World3DController {
         }
       }
     }
-    this.heroRig.root.visible = inGame;
     if (inGame) {
       const targetFacingDeg = 90 - p.facingAngle * 180 / Math.PI;
+      const prevRenderX = this.heroRenderX;
+      const prevRenderZ = this.heroRenderZ;
       if (Number.isNaN(this.heroRenderX)) {
         this.heroRenderX = p.x;
         this.heroRenderY = p.y;
@@ -67037,34 +68390,79 @@ class World3DController {
         this.heroRenderZ,
         state.roads
       );
-      updateHumanoidRig(
-        this.heroRig,
-        {
-          skinHex: p.profile.skinToneHex,
-          tunicHex: p.profile.cloakColorHex,
-          accentHex: 14265691,
-          hairHex: p.profile.hairColorHex,
-          eyeHex: p.profile.eyeColorHex,
-          bodyBuild: p.profile.bodyBuild,
-          gender: p.profile.gender,
-          attireStyle: p.profile.attireStyle,
-          hairStyle: p.profile.hairStyle,
-          facePreset: p.profile.facePreset,
-          accessory: NpcAccessory.NONE,
-          heldTool: p.equippedTool,
-          isHero: true,
-          isNight,
-          showSelectionRing: true,
-          enableShadows: quality.enableShadowDisks
-        },
-        p.animState,
-        this.animTime,
-        this.heroRenderX,
-        this.heroRenderY,
-        this.heroRenderZ,
-        groundY,
-        this.heroRenderFacingDeg
-      );
+      const heroSpec = selectCharacterVariantForHero(p.profile, p.equippedTool);
+      const heroSig = characterAssetManager.getReadinessSignature(heroSpec);
+      if (characterAssetManager.isCharacterReady(heroSpec) && (!this.heroGlbChar || this.heroGlbSignature !== heroSig)) {
+        const nextHero = characterAssetManager.instantiateCharacterSync(heroSpec, "IDLE", 0);
+        if (nextHero) {
+          if (this.heroGlbChar) {
+            this.scene.remove(this.heroGlbChar.root);
+            this.heroGlbChar.dispose();
+          }
+          this.heroGlbChar = nextHero;
+          this.heroGlbSignature = heroSig;
+          this.scene.add(nextHero.root);
+        }
+      }
+      if (this.heroGlbChar) {
+        this.heroRig.root.visible = false;
+        this.heroGlbChar.root.visible = true;
+        activeSkeletonCount++;
+        activeControllerCount++;
+        const movedDist = Number.isNaN(prevRenderX) ? 0 : Math.hypot(this.heroRenderX - prevRenderX, this.heroRenderZ - prevRenderZ);
+        const isMovingHoriz = movedDist / Math.max(dt, 1e-3) > 0.35;
+        const heroAnim = mapPlayerAnimStateToCharacterAnim(
+          p.animState,
+          p.equippedTool,
+          isMovingHoriz
+        );
+        const animSpeed = p.animState === PlayerAnimState.RUN ? 1.15 : p.animState === PlayerAnimState.GATHER ? 1.2 : 1;
+        this.heroGlbChar.setAnimState(heroAnim, animSpeed);
+        this.heroGlbChar.updateAnimation(dt);
+        this.heroGlbChar.setShadowsEnabled(quality.enableRealShadows, quality.enableShadowDisks);
+        this.heroGlbChar.setSelectionVisible(true);
+        this.heroGlbChar.setNightMode(isNight);
+        this.heroGlbChar.setTransform(
+          this.heroRenderX,
+          this.heroRenderY,
+          this.heroRenderZ,
+          groundY,
+          this.heroRenderFacingDeg
+        );
+      } else {
+        this.heroRig.root.visible = true;
+        updateHumanoidRig(
+          this.heroRig,
+          {
+            skinHex: p.profile.skinToneHex,
+            tunicHex: p.profile.cloakColorHex,
+            accentHex: 14265691,
+            hairHex: p.profile.hairColorHex,
+            eyeHex: p.profile.eyeColorHex,
+            bodyBuild: p.profile.bodyBuild,
+            gender: p.profile.gender,
+            attireStyle: p.profile.attireStyle,
+            hairStyle: p.profile.hairStyle,
+            facePreset: p.profile.facePreset,
+            accessory: NpcAccessory.NONE,
+            heldTool: p.equippedTool,
+            isHero: true,
+            isNight,
+            showSelectionRing: true,
+            enableShadows: quality.enableShadowDisks
+          },
+          p.animState,
+          this.animTime,
+          this.heroRenderX,
+          this.heroRenderY,
+          this.heroRenderZ,
+          groundY,
+          this.heroRenderFacingDeg
+        );
+      }
+    } else {
+      this.heroRig.root.visible = false;
+      if (this.heroGlbChar) this.heroGlbChar.root.visible = false;
     }
     this.bundle.renderer.render(this.scene, this.camera);
     if (nowMs - this.lastMarkerEmitMs >= 32) {
@@ -67143,15 +68541,22 @@ class World3DController {
     }
   }
   dispose() {
-    var _a, _b;
+    var _a, _b, _c, _d;
     if (this.disposed) return;
     this.disposed = true;
     if (this.rafId !== null) cancelAnimationFrame(this.rafId);
     if (this.timeoutId !== null) window.clearTimeout(this.timeoutId);
     (_a = this.unsubscribeAssets) == null ? void 0 : _a.call(this);
     this.unsubscribeAssets = null;
+    (_b = this.unsubscribeCharacters) == null ? void 0 : _b.call(this);
+    this.unsubscribeCharacters = null;
+    if (this.heroGlbChar) {
+      this.scene.remove(this.heroGlbChar.root);
+      this.heroGlbChar.dispose();
+      this.heroGlbChar = null;
+    }
     for (const entry of this.wildlifeCache.values()) {
-      (_b = entry.animController) == null ? void 0 : _b.dispose();
+      (_c = entry.animController) == null ? void 0 : _c.dispose();
     }
     this.wildlifeCache.clear();
     this.vegChunkCache.clear();
@@ -67182,6 +68587,9 @@ class World3DController {
     this.villagePropCache.clear();
     this.villagePropsContainer.clear();
     this.roadCache.clear();
+    for (const entry of this.npcCache.values()) {
+      (_d = entry.glbChar) == null ? void 0 : _d.dispose();
+    }
     this.npcCache.clear();
     for (const mq of this.mannequinInstances) {
       mq.mixer.stopAllAction();

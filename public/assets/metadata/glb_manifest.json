@@ -330,5 +330,120 @@
     { "id": "ore_vein", "name": "Bongkah Bijih Besi & Mineral", "file": "/assets/models/envkit/ore_vein.glb", "sourceFile": "envkit/ore_vein.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 1.95 },
     { "id": "mine_entrance", "name": "Mulut Gua Tambang Ironcrest", "file": "/assets/models/envkit/mine_entrance.glb", "sourceFile": "envkit/mine_entrance.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 4.8 },
     { "id": "mana_crystal", "name": "Kristal Mana & Batu Aether", "file": "/assets/models/envkit/mana_crystal.glb", "sourceFile": "envkit/mana_crystal.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 2.1 }
+  ],
+  "packF_characters": [
+    {
+      "id": "human_male_peasant",
+      "name": "Manusia Pria — Pakaian Rakyat & Pekerja",
+      "file": "/assets/models/characters/human_male_peasant.glb",
+      "sourceFile": "characters/base_characters/Superhero_Male_FullBody.gltf + modular_outfits/Male_Peasant.gltf",
+      "category": "CHARACTER_BODY",
+      "gender": "MALE",
+      "archetype": "PEASANT",
+      "joints": 65,
+      "targetHeightMeters": 1.82
+    },
+    {
+      "id": "human_female_peasant",
+      "name": "Manusia Wanita — Pakaian Rakyat & Pekerja",
+      "file": "/assets/models/characters/human_female_peasant.glb",
+      "sourceFile": "characters/base_characters/Superhero_Female_FullBody.gltf + modular_outfits/Female_Peasant.gltf",
+      "category": "CHARACTER_BODY",
+      "gender": "FEMALE",
+      "archetype": "PEASANT",
+      "joints": 65,
+      "targetHeightMeters": 1.75
+    },
+    {
+      "id": "human_male_ranger",
+      "name": "Manusia Pria — Zirah Ringan & Pengelana",
+      "file": "/assets/models/characters/human_male_ranger.glb",
+      "sourceFile": "characters/base_characters/Superhero_Male_FullBody.gltf + modular_outfits/Male_Ranger.gltf",
+      "category": "CHARACTER_BODY",
+      "gender": "MALE",
+      "archetype": "RANGER",
+      "joints": 65,
+      "targetHeightMeters": 1.84,
+      "modularMeshes": [
+        "Male_Ranger_Acc_Pauldron",
+        "Male_Ranger_Head_Hood",
+        "Male_Ranger_Body_Belt_1",
+        "Male_Ranger_Body_Belt_2",
+        "Male_Ranger_Arms_Bracer"
+      ]
+    },
+    {
+      "id": "human_female_ranger",
+      "name": "Manusia Wanita — Zirah Ringan & Pengelana",
+      "file": "/assets/models/characters/human_female_ranger.glb",
+      "sourceFile": "characters/base_characters/Superhero_Female_FullBody.gltf + modular_outfits/Female_Ranger.gltf",
+      "category": "CHARACTER_BODY",
+      "gender": "FEMALE",
+      "archetype": "RANGER",
+      "joints": 65,
+      "targetHeightMeters": 1.77,
+      "modularMeshes": [
+        "Female_Ranger_Acc_Pauldrons",
+        "Female_Ranger_Head_Hood",
+        "Female_Ranger_Body_Belt_1",
+        "Female_Ranger_Body_Belt_2",
+        "Female_Ranger_Arms_Bracer"
+      ]
+    },
+    {
+      "id": "hair_parted",
+      "name": "Rambut Belah Rapi",
+      "file": "/assets/models/characters/hair_parted.glb",
+      "sourceFile": "characters/modular_outfits/Hair_SimpleParted.gltf",
+      "category": "CHARACTER_HAIR",
+      "attachBone": "Head"
+    },
+    {
+      "id": "hair_buzzed",
+      "name": "Rambut Cepak Pekerja",
+      "file": "/assets/models/characters/hair_buzzed.glb",
+      "sourceFile": "characters/modular_outfits/Hair_Buzzed.gltf",
+      "category": "CHARACTER_HAIR",
+      "attachBone": "Head"
+    },
+    {
+      "id": "hair_long",
+      "name": "Rambut Panjang Terurai",
+      "file": "/assets/models/characters/hair_long.glb",
+      "sourceFile": "characters/modular_outfits/Hair_Long.gltf",
+      "category": "CHARACTER_HAIR",
+      "attachBone": "Head"
+    },
+    {
+      "id": "hair_buns",
+      "name": "Rambut Sanggul Kepang",
+      "file": "/assets/models/characters/hair_buns.glb",
+      "sourceFile": "characters/modular_outfits/Hair_Buns.gltf",
+      "category": "CHARACTER_HAIR",
+      "attachBone": "Head"
+    },
+    {
+      "id": "hair_beard",
+      "name": "Jenggot & Kumis",
+      "file": "/assets/models/characters/hair_beard.glb",
+      "sourceFile": "characters/modular_outfits/Beard.gltf",
+      "category": "CHARACTER_HAIR",
+      "attachBone": "Head"
+    },
+    {
+      "id": "human_animations",
+      "name": "Pustaka 24 Animasi Manusia 65-Bone",
+      "file": "/assets/models/characters/human_animations.glb",
+      "sourceFile": "characters/animations/UAL1_Standard.glb + UAL2_Standard.glb",
+      "category": "CHARACTER_ANIMATION_LIB",
+      "joints": 65,
+      "clipCount": 24
+    }
+  ],
+  "characterTextures": [
+    { "id": "peasant_alt", "file": "/assets/models/characters/textures/peasant_alt.jpg", "targetMaterial": "MAT_OUTFIT" },
+    { "id": "ranger_alt", "file": "/assets/models/characters/textures/ranger_alt.jpg", "targetMaterial": "MAT_OUTFIT" },
+    { "id": "skin_male_light", "file": "/assets/models/characters/textures/skin_male_light.jpg", "targetMaterial": "MAT_SKIN" },
+    { "id": "skin_female_light", "file": "/assets/models/characters/textures/skin_female_light.jpg", "targetMaterial": "MAT_SKIN" }
   ]
 }

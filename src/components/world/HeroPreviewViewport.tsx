@@ -1,5 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
+import {
+  GlbCharacterInstance,
+  characterAssetManager,
+  selectCharacterVariantForHero,
+} from '../../gl/characterAssetManager';
+import { glbAssetManager } from '../../gl/glbAssetManager';
 import { createHumanoidRig, updateHumanoidRig } from '../../gl/humanoidBuilder';
 import { createSafeWebGLBundle } from '../../gl/webglUtils';
 import { HERO_PROFESSION_META, HeroProfile } from '../../model/blueprintModels';
@@ -35,6 +41,9 @@ export const HeroPreviewViewport: React.FC<HeroPreviewViewportProps> = ({
       return;
     }
 
+    characterAssetManager.preloadCoreCharacters();
+    void glbAssetManager.preloadWorldEssentials();
+
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0f171e);
     scene.environment = bundle.envTexture;
@@ -66,6 +75,9 @@ export const HeroPreviewViewport: React.FC<HeroPreviewViewportProps> = ({
     const rig = createHumanoidRig();
     scene.add(rig.root);
 
+    let glbHero: GlbCharacterInstance | null = null;
+    let glbHeroSig = '';
+
     el.appendChild(bundle.renderer.domElement);
 
     const ro = new ResizeObserver(() => {
@@ -90,37 +102,63 @@ export const HeroPreviewViewport: React.FC<HeroPreviewViewportProps> = ({
       animTime += dt;
 
       const cur = profileRef.current;
-      const profTool = HERO_PROFESSION_META[cur.profession].starterTool;
+      const profTool = toolRef.current ?? HERO_PROFESSION_META[cur.profession].starterTool;
       pedestal.rotation.y = (yawDegRef.current * Math.PI) / 180;
 
-      updateHumanoidRig(
-        rig,
-        {
-          skinHex: cur.skinToneHex,
-          tunicHex: cur.cloakColorHex,
-          accentHex: 0xd9ad5b,
-          hairHex: cur.hairColorHex,
-          eyeHex: cur.eyeColorHex,
-          bodyBuild: cur.bodyBuild,
-          gender: cur.gender,
-          attireStyle: cur.attireStyle,
-          hairStyle: cur.hairStyle,
-          facePreset: cur.facePreset,
-          accessory: NpcAccessory.NONE,
-          heldTool: toolRef.current ?? profTool,
-          isHero: true,
-          isNight: false,
-          showSelectionRing: false,
-          enableShadows: true,
-        },
-        PlayerAnimState.IDLE,
-        animTime,
-        0,
-        0,
-        0,
-        0,
-        yawDegRef.current
-      );
+      const heroSpec = selectCharacterVariantForHero(cur, profTool);
+      const desiredSig = characterAssetManager.getReadinessSignature(heroSpec);
+      if (characterAssetManager.isCharacterReady(heroSpec) && (!glbHero || glbHeroSig !== desiredSig)) {
+        const nextHero = characterAssetManager.instantiateCharacterSync(heroSpec, 'IDLE', 0);
+        if (nextHero) {
+          if (glbHero) {
+            scene.remove(glbHero.root);
+            glbHero.dispose();
+          }
+          glbHero = nextHero;
+          glbHeroSig = desiredSig;
+          scene.add(nextHero.root);
+        }
+      }
+
+      if (glbHero) {
+        rig.root.visible = false;
+        glbHero.root.visible = true;
+        glbHero.setSelectionVisible(false);
+        glbHero.setShadowsEnabled(false, true);
+        glbHero.setTransform(0, 0, 0, 0, yawDegRef.current);
+        glbHero.setAnimState('IDLE', 1.0);
+        glbHero.updateAnimation(dt);
+      } else {
+        rig.root.visible = true;
+        updateHumanoidRig(
+          rig,
+          {
+            skinHex: cur.skinToneHex,
+            tunicHex: cur.cloakColorHex,
+            accentHex: 0xd9ad5b,
+            hairHex: cur.hairColorHex,
+            eyeHex: cur.eyeColorHex,
+            bodyBuild: cur.bodyBuild,
+            gender: cur.gender,
+            attireStyle: cur.attireStyle,
+            hairStyle: cur.hairStyle,
+            facePreset: cur.facePreset,
+            accessory: NpcAccessory.NONE,
+            heldTool: profTool,
+            isHero: true,
+            isNight: false,
+            showSelectionRing: false,
+            enableShadows: true,
+          },
+          PlayerAnimState.IDLE,
+          animTime,
+          0,
+          0,
+          0,
+          0,
+          yawDegRef.current
+        );
+      }
 
       bundle.renderer.render(scene, camera);
 
@@ -140,9 +178,15 @@ export const HeroPreviewViewport: React.FC<HeroPreviewViewportProps> = ({
       cancelAnimationFrame(rafId);
       if (timerId !== null) window.clearTimeout(timerId);
       ro.disconnect();
+      if (glbHero) {
+        scene.remove(glbHero.root);
+        glbHero.dispose();
+        glbHero = null;
+      }
       pedestalGeo.dispose();
       pedestalMat.dispose();
       scene.traverse((obj) => {
+        if (obj.userData.sharedGlbResource) return;
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;
           if (Array.isArray(m.material)) m.material.forEach((mm) => mm.dispose());
