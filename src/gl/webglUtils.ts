@@ -22,19 +22,34 @@ export function detectSoftwareGl(canvas?: HTMLCanvasElement): boolean {
   }
 }
 
+export function computeEffectivePixelRatio(
+  isSoftwareGl: boolean,
+  presetCap = 1.5
+): number {
+  if (isSoftwareGl) return 1;
+  const rawDpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isAndroidOrMobile = /Android|Mobile|wv\)/i.test(ua);
+  const platformCap = isAndroidOrMobile ? Math.min(presetCap, 1.5) : presetCap;
+  return Math.max(0.75, Math.min(rawDpr, platformCap));
+}
+
 export interface SafeRendererBundle {
   renderer: THREE.WebGLRenderer;
   pmrem: THREE.PMREMGenerator;
   envTexture: THREE.Texture;
   isSoftwareGl: boolean;
+  isAndroidOrMobile: boolean;
   dispose: () => void;
 }
 
 export function createSafeWebGLBundle(
   container: HTMLElement,
-  opts?: { alpha?: boolean }
+  opts?: { alpha?: boolean; pixelRatioCap?: number; enableShadows?: boolean }
 ): SafeRendererBundle | null {
   const isSoftwareGl = detectSoftwareGl();
+  const ua = typeof navigator !== 'undefined' ? navigator.userAgent : '';
+  const isAndroidOrMobile = /Android|Mobile|wv\)/i.test(ua);
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({
@@ -48,8 +63,11 @@ export function createSafeWebGLBundle(
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.toneMappingExposure = 1.06;
+  renderer.shadowMap.enabled = !isSoftwareGl && (opts?.enableShadows ?? true);
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.autoUpdate = true;
+  renderer.setPixelRatio(computeEffectivePixelRatio(isSoftwareGl, opts?.pixelRatioCap ?? 1.5));
   renderer.setSize(
     Math.max(1, container.clientWidth),
     Math.max(1, container.clientHeight),
@@ -74,6 +92,7 @@ export function createSafeWebGLBundle(
     pmrem,
     envTexture: envRT.texture,
     isSoftwareGl,
+    isAndroidOrMobile,
     dispose: () => {
       envRT.dispose();
       pmrem.dispose();

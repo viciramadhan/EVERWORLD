@@ -13,9 +13,19 @@ export type NatureAssetId =
   | 'flower_bushes'
   | 'flowers'
   | 'grass'
-  | 'rocks';
+  | 'rocks'
+  | 'undergrowth_patch'
+  | 'fallen_log'
+  | 'palm_sapling'
+  | 'moss_draped_branch'
+  | 'fern_cluster'
+  | 'vine_curtain_ruin'
+  | 'strangler_fig_on_ruin'
+  | 'buttress_root_tree'
+  | 'jungle_canopy_tree'
+  | 'jungle_floor_tile';
 
-export type NatureCategory = 'TREE' | 'BUSH' | 'FLOWER' | 'GRASS' | 'ROCK';
+export type NatureCategory = 'TREE' | 'BUSH' | 'FLOWER' | 'GRASS' | 'ROCK' | 'RUIN';
 
 export type AnimalAnimState =
   | 'IDLE'
@@ -51,6 +61,8 @@ export interface NatureAssetEntry {
   biomes: TerrainBiome[];
   resourceRole: string | null;
   targetHeightMeters: number;
+  scaleMode?: 'HEIGHT' | 'FOOTPRINT';
+  targetFootprintMeters?: number;
   placementNotes: string;
 }
 
@@ -280,6 +292,134 @@ export const NATURE_ASSET_CATALOG: NatureAssetEntry[] = [
     targetHeightMeters: 1.35,
     placementNotes: 'Mengikuti kontur tebing, pantai, dan pos tambang Ironcrest.',
   },
+  {
+    id: 'undergrowth_patch',
+    name: 'Semak & Pakis Lantai Hutan',
+    file: '/assets/everworld/environment/undergrowth_patch.glb',
+    sourceFile: 'undergrowth_patch.glb',
+    category: 'BUSH',
+    variants: ['undergrowth-patch'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.BEACH, TerrainBiome.VALLEY],
+    resourceRole: 'Vegetasi Lantai Hutan Instanced',
+    targetHeightMeters: 0.95,
+    placementNotes: 'Moss, pakis, dan semak rendah untuk lantai hutan rimba dan area reruntuhan.',
+  },
+  {
+    id: 'fallen_log',
+    name: 'Batang Pohon Tumbang Berlumut',
+    file: '/assets/everworld/environment/fallen_log.glb',
+    sourceFile: 'fallen_log.glb',
+    category: 'BUSH',
+    variants: ['fallen-log'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.HIGHLAND],
+    resourceRole: 'Detail Lantai Hutan',
+    targetHeightMeters: 1.05,
+    scaleMode: 'FOOTPRINT',
+    targetFootprintMeters: 4.8,
+    placementNotes: 'Batang pohon tumbang berlumut dengan pakis di kedalaman hutan.',
+  },
+  {
+    id: 'palm_sapling',
+    name: 'Palem Muda Tropis',
+    file: '/assets/everworld/environment/palm_sapling.glb',
+    sourceFile: 'palm_sapling.glb',
+    category: 'TREE',
+    variants: ['palm-sapling'],
+    biomes: [TerrainBiome.BEACH, TerrainBiome.FOREST],
+    resourceRole: 'Kayu (Vegetasi Tropis)',
+    targetHeightMeters: 2.8,
+    placementNotes: 'Palem muda untuk variasi tepi sungai, pantai berpasir, dan hutan lembap.',
+  },
+  {
+    id: 'moss_draped_branch',
+    name: 'Cabang Tumbang Berlumut',
+    file: '/assets/everworld/environment/moss_draped_branch.glb',
+    sourceFile: 'moss_draped_branch.glb',
+    category: 'BUSH',
+    variants: ['moss-draped-branch'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.HIGHLAND],
+    resourceRole: 'Detail Permukaan Hutan',
+    targetHeightMeters: 1.15,
+    scaleMode: 'FOOTPRINT',
+    targetFootprintMeters: 2.8,
+    placementNotes: 'Cabang berlumut di permukaan tanah hutan dan sekitar reruntuhan.',
+  },
+  {
+    id: 'fern_cluster',
+    name: 'Kelompok Pakis Tropis',
+    file: '/assets/everworld/environment/fern_cluster.glb',
+    sourceFile: 'fern_cluster.glb',
+    category: 'GRASS',
+    variants: ['fern-cluster'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.BEACH, TerrainBiome.VALLEY],
+    resourceRole: 'Penutup Tanah Instanced',
+    targetHeightMeters: 0.42,
+    scaleMode: 'FOOTPRINT',
+    targetFootprintMeters: 1.65,
+    placementNotes: 'Kelompok pakis rendah yang mengisi lantai hutan tropis dan tepi sungai.',
+  },
+  {
+    id: 'vine_curtain_ruin',
+    name: 'Gerbang Reruntuhan Sulur',
+    file: '/assets/everworld/environment/vine_curtain_ruin.glb',
+    sourceFile: 'vine_curtain_ruin.glb',
+    category: 'RUIN',
+    variants: ['vine-curtain'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.BEACH],
+    resourceRole: 'Landmark Reruntuhan Kuno',
+    targetHeightMeters: 3.6,
+    placementNotes: 'Pintu reruntuhan batu kuno dengan tirai sulur tanaman di situs hutan dan air terjun.',
+  },
+  {
+    id: 'strangler_fig_on_ruin',
+    name: 'Pohon Ara Reruntuhan Kuno',
+    file: '/assets/everworld/environment/strangler_fig_on_ruin.glb',
+    sourceFile: 'strangler_fig_on_ruin.glb',
+    category: 'RUIN',
+    variants: ['strangler-fig-on-ruin'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY],
+    resourceRole: 'Landmark Reruntuhan Kuno',
+    targetHeightMeters: 8.4,
+    placementNotes: 'Pohon ara raksasa yang memeluk reruntuhan batu suci sebagai landmark hutan.',
+  },
+  {
+    id: 'buttress_root_tree',
+    name: 'Pohon Akar Papan Tropis',
+    file: '/assets/everworld/environment/buttress_root_tree.glb',
+    sourceFile: 'buttress_root_tree.glb',
+    category: 'TREE',
+    variants: ['buttress-root-tree'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY],
+    resourceRole: 'Kayu (Pohon Rimba Tropis)',
+    targetHeightMeters: 8.6,
+    placementNotes: 'Pohon hutan berakar papan lebar dan sulur di rimba selatan dan tepi sungai.',
+  },
+  {
+    id: 'jungle_canopy_tree',
+    name: 'Pohon Kanopi Rimba',
+    file: '/assets/everworld/environment/jungle_canopy_tree.glb',
+    sourceFile: 'jungle_canopy_tree.glb',
+    category: 'TREE',
+    variants: ['jungle-canopy-tree'],
+    biomes: [TerrainBiome.FOREST],
+    resourceRole: 'Kayu (Kanopi Tinggi)',
+    targetHeightMeters: 11.2,
+    placementNotes: 'Pohon kanopi tinggi untuk siluet cakrawala hutan rimba.',
+  },
+  {
+    id: 'jungle_floor_tile',
+    name: 'Ubin Batu Lantai Rimba',
+    file: '/assets/everworld/environment/jungle_floor_tile.glb',
+    sourceFile: 'jungle_floor_tile.glb',
+    category: 'RUIN',
+    variants: ['jungle-floor-tile'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.BEACH],
+    resourceRole: 'Modul Lantai Reruntuhan',
+    targetHeightMeters: 0.31,
+    scaleMode: 'FOOTPRINT',
+    targetFootprintMeters: 3.1,
+    placementNotes: 'Modul lantai batu 3 meter berlumut dengan akar untuk pelataran situs reruntuhan.',
+  },
 ];
 
 const HERBIVORE_CLIPS: Record<AnimalAnimState, string[]> = {
@@ -485,13 +625,18 @@ export function getNatureAssetEntry(id: NatureAssetId): NatureAssetEntry {
   return NATURE_ASSET_CATALOG.find((n) => n.id === id) ?? NATURE_ASSET_CATALOG[0];
 }
 
-export function selectTreeAssetForBiome(biome: TerrainBiome, seed: number): {
+export function selectTreeAssetForBiome(
+  biome: TerrainBiome,
+  seed: number,
+  environmentPreset?: EnvironmentPreset
+): {
   assetId: NatureAssetId;
   variantIndex: number;
 } {
   const s = Math.abs(Math.trunc(seed));
   switch (biome) {
     case TerrainBiome.BEACH:
+      if (s % 3 === 0) return { assetId: 'palm_sapling', variantIndex: 0 };
       return { assetId: 'palm_trees', variantIndex: s % 5 };
     case TerrainBiome.HIGHLAND:
       if (s % 5 === 0) return { assetId: 'dead_trees_a', variantIndex: s % 5 };
@@ -502,11 +647,23 @@ export function selectTreeAssetForBiome(biome: TerrainBiome, seed: number): {
       if (s % 3 === 1) return { assetId: 'dead_trees_a', variantIndex: s % 5 };
       return { assetId: 'pine_trees', variantIndex: s % 5 };
     case TerrainBiome.FOREST: {
-      const mod = s % 4;
+      if (environmentPreset === EnvironmentPreset.RIVER_ARCHIPELAGO) {
+        const mod = s % 6;
+        if (mod === 0) return { assetId: 'buttress_root_tree', variantIndex: 0 };
+        if (mod === 1) return { assetId: 'jungle_canopy_tree', variantIndex: 0 };
+        if (mod === 2) return { assetId: 'palm_sapling', variantIndex: 0 };
+        if (mod === 3) return { assetId: 'trees', variantIndex: s % 5 };
+        if (mod === 4) return { assetId: 'birch_trees', variantIndex: s % 5 };
+        return { assetId: 'maple_trees', variantIndex: s % 5 };
+      }
+      const mod = s % 7;
       if (mod === 0) return { assetId: 'birch_trees', variantIndex: s % 5 };
       if (mod === 1) return { assetId: 'maple_trees', variantIndex: s % 5 };
       if (mod === 2) return { assetId: 'trees', variantIndex: s % 5 };
-      return { assetId: 'pine_trees', variantIndex: s % 5 };
+      if (mod === 3) return { assetId: 'pine_trees', variantIndex: s % 5 };
+      if (mod === 4) return { assetId: 'buttress_root_tree', variantIndex: 0 };
+      if (mod === 5) return { assetId: 'jungle_canopy_tree', variantIndex: 0 };
+      return { assetId: 'trees', variantIndex: s % 5 };
     }
     default: {
       const mod = s % 3;
@@ -515,6 +672,127 @@ export function selectTreeAssetForBiome(biome: TerrainBiome, seed: number): {
       return { assetId: 'maple_trees', variantIndex: s % 5 };
     }
   }
+}
+
+export interface TropicalRuinLandmarkPlacement {
+  id: string;
+  assetId: NatureAssetId;
+  x: number;
+  z: number;
+  yawRad: number;
+  scale: number;
+  yOffset: number;
+  /** Solid pillar collision circles in local space (lx, lz, radius) before yaw/scale */
+  colliders?: ReadonlyArray<{ lx: number; lz: number; radius: number }>;
+}
+
+/**
+ * Curated Tropical Ruins hero landmark placements sited on verified flat forest/riverbank ground,
+ * kept clear of starter village buildings, roads, and player spawn.
+ */
+export const TROPICAL_RUIN_LANDMARKS: ReadonlyArray<TropicalRuinLandmarkPlacement> = [
+  // Southern Forest Sanctuary Grove (z ≈ 25..28, lush FOREST biome)
+  {
+    id: 'ruin_grove_strangler_fig',
+    assetId: 'strangler_fig_on_ruin',
+    x: 2.5,
+    z: 26.5,
+    yawRad: 0.45,
+    scale: 1.0,
+    yOffset: -0.06,
+    colliders: [{ lx: 0, lz: 0, radius: 1.5 }],
+  },
+  {
+    id: 'ruin_grove_vine_gate',
+    assetId: 'vine_curtain_ruin',
+    x: -2.2,
+    z: 24.0,
+    yawRad: 0.35,
+    scale: 1.05,
+    yOffset: -0.05,
+    colliders: [
+      { lx: -1.65, lz: 0, radius: 0.58 },
+      { lx: 1.65, lz: 0, radius: 0.58 },
+    ],
+  },
+  {
+    id: 'ruin_grove_floor_1',
+    assetId: 'jungle_floor_tile',
+    x: -1.4,
+    z: 24.8,
+    yawRad: 0.35,
+    scale: 1.0,
+    yOffset: -0.04,
+  },
+  {
+    id: 'ruin_grove_floor_2',
+    assetId: 'jungle_floor_tile',
+    x: 1.6,
+    z: 24.4,
+    yawRad: 1.9,
+    scale: 0.96,
+    yOffset: -0.04,
+  },
+  {
+    id: 'ruin_grove_floor_3',
+    assetId: 'jungle_floor_tile',
+    x: -2.8,
+    z: 26.9,
+    yawRad: -0.45,
+    scale: 0.95,
+    yOffset: -0.05,
+  },
+  // Northern Stone Arch & Waterfall Overlook Ruins (near ARCH_X=-15, ARCH_Z=-33)
+  {
+    id: 'ruin_arch_vine_gate',
+    assetId: 'vine_curtain_ruin',
+    x: -10.8,
+    z: -28.5,
+    yawRad: -0.55,
+    scale: 1.0,
+    yOffset: -0.05,
+    colliders: [
+      { lx: -1.65, lz: 0, radius: 0.58 },
+      { lx: 1.65, lz: 0, radius: 0.58 },
+    ],
+  },
+  {
+    id: 'ruin_arch_strangler_fig',
+    assetId: 'strangler_fig_on_ruin',
+    x: -6.0,
+    z: -34.0,
+    yawRad: -1.1,
+    scale: 0.95,
+    yOffset: -0.06,
+    colliders: [{ lx: 0, lz: 0, radius: 1.45 }],
+  },
+  {
+    id: 'ruin_arch_floor_1',
+    assetId: 'jungle_floor_tile',
+    x: -9.5,
+    z: -30.5,
+    yawRad: 0.72,
+    scale: 1.0,
+    yOffset: -0.04,
+  },
+];
+
+export function isPointBlockedByTropicalRuin(px: number, pz: number, padding = 0): boolean {
+  for (const ruin of TROPICAL_RUIN_LANDMARKS) {
+    if (!ruin.colliders || ruin.colliders.length === 0) continue;
+    // Quick outer reject before trigonometric projection
+    if (Math.abs(px - ruin.x) > 5.5 || Math.abs(pz - ruin.z) > 5.5) continue;
+    const c = Math.cos(ruin.yawRad);
+    const s = Math.sin(ruin.yawRad);
+    for (const col of ruin.colliders) {
+      const wx = ruin.x + (col.lx * c + col.lz * s) * ruin.scale;
+      const wz = ruin.z + (-col.lx * s + col.lz * c) * ruin.scale;
+      if (Math.hypot(px - wx, pz - wz) < col.radius * ruin.scale + padding) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 export function getEnvironmentPreviewSpec(preset: EnvironmentPreset): {
@@ -531,9 +809,9 @@ export function getEnvironmentPreviewSpec(preset: EnvironmentPreset): {
       };
     case EnvironmentPreset.RIVER_ARCHIPELAGO:
       return {
-        natureIds: ['palm_trees', 'trees', 'bushes', 'grass'],
+        natureIds: ['palm_sapling', 'buttress_root_tree', 'fern_cluster', 'strangler_fig_on_ruin'],
         animalKinds: [WildlifeKind.DONKEY, WildlifeKind.HORSE, WildlifeKind.FOX],
-        summary: 'Pesisir palem tepi sungai, padang rumput lembah, & jalur niaga Oakhaven.',
+        summary: 'Palem pesisir, akar papan rimba, pakis lantai hutan, & reruntuhan pohon ara tropis.',
       };
     case EnvironmentPreset.TEMPERATE_VALLEY:
     default:

@@ -1,0 +1,78 @@
+{
+  "pack": "EVERWORLD Tropical Ruins Environment Starter Pack",
+  "format": "glTF 2.0 Binary (.glb)",
+  "license": "CC0 as stated by 3DAssets.dev asset library",
+  "source": "https://3dassets.dev/assets?category=nature&sort=newest&style=realistic&theme=fantasy",
+  "assets": [
+    {
+      "file": "undergrowth_patch.glb",
+      "name": "Undergrowth Patch",
+      "description": "Moss, pakis dan semak rendah untuk lantai hutan/area reruntuhan",
+      "approx_triangles": 1700,
+      "download_url": "https://cdn.3dassets.dev/assets/36145/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-undergrowth-patch-dc35043c.glb%22"
+    },
+    {
+      "file": "fallen_log.glb",
+      "name": "Fallen Log",
+      "description": "Batang pohon tumbang berlumut dengan pakis dan fungi",
+      "approx_triangles": 1800,
+      "download_url": "https://cdn.3dassets.dev/assets/36143/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-fallen-log-b1bcdf2f.glb%22"
+    },
+    {
+      "file": "palm_sapling.glb",
+      "name": "Palm Sapling",
+      "description": "Palem muda untuk variasi vegetasi tropis",
+      "approx_triangles": 1100,
+      "download_url": "https://cdn.3dassets.dev/assets/36142/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-palm-sapling-6702b25c.glb%22"
+    },
+    {
+      "file": "moss_draped_branch.glb",
+      "name": "Moss Draped Branch",
+      "description": "Cabang tumbang berlumut untuk detail permukaan tanah",
+      "approx_triangles": 1800,
+      "download_url": "https://cdn.3dassets.dev/assets/36141/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-moss-draped-branch-70ab570e.glb%22"
+    },
+    {
+      "file": "fern_cluster.glb",
+      "name": "Fern Cluster",
+      "description": "Kelompok pakis untuk mengisi area hutan",
+      "approx_triangles": 984,
+      "download_url": "https://cdn.3dassets.dev/assets/36140/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-fern-cluster-e75d8284.glb%22"
+    },
+    {
+      "file": "vine_curtain_ruin.glb",
+      "name": "Vine Curtain",
+      "description": "Pintu reruntuhan batu dengan sulur tanaman menjuntai",
+      "approx_triangles": 4000,
+      "download_url": "https://cdn.3dassets.dev/assets/36139/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-vine-curtain-d3bcbabf.glb%22"
+    },
+    {
+      "file": "strangler_fig_on_ruin.glb",
+      "name": "Strangler Fig on Ruin",
+      "description": "Pohon ara besar yang tumbuh di reruntuhan batu",
+      "approx_triangles": 6100,
+      "download_url": "https://cdn.3dassets.dev/assets/36138/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-strangler-fig-on-ruin-b624982e.glb%22"
+    },
+    {
+      "file": "buttress_root_tree.glb",
+      "name": "Buttress Root Tree",
+      "description": "Pohon hutan besar dengan akar papan dan sulur",
+      "approx_triangles": 5000,
+      "download_url": "https://cdn.3dassets.dev/assets/36137/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-buttress-root-tree-44607ba7.glb%22"
+    },
+    {
+      "file": "jungle_canopy_tree.glb",
+      "name": "Jungle Canopy Tree",
+      "description": "Pohon kanopi tinggi untuk siluet hutan",
+      "approx_triangles": 5300,
+      "download_url": "https://cdn.3dassets.dev/assets/36136/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-jungle-canopy-tree-6e668f41.glb%22"
+    },
+    {
+      "file": "jungle_floor_tile.glb",
+      "name": "Jungle Floor Tile",
+      "description": "Modul lantai hutan 3 meter dengan dedaunan dan akar",
+      "approx_triangles": 3000,
+      "download_url": "https://cdn.3dassets.dev/assets/36112/v1/model.glb?response-content-disposition=attachment%3B+filename%3D%22jungle-temple-and-stone-city-jungle-floor-tile-d6b0a326.glb%22"
+    }
+  ]
+}

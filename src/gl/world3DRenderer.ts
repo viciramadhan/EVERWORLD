@@ -1,8 +1,13 @@
 import * as THREE from 'three';
-import { NatureAssetId, selectTreeAssetForBiome } from '../assets/assetManifests';
+import {
+  NatureAssetId,
+  TROPICAL_RUIN_LANDMARKS,
+  selectTreeAssetForBiome,
+} from '../assets/assetManifests';
 import { SeededRandom, hashString } from '../engine/prng';
 import { TerrainBiome, TerrainEngine } from '../engine/terrainEngine';
 import {
+  EnvironmentPreset,
   GRAPHICS_QUALITY_META,
   GameFlowStage,
   GraphicsQualityPreset,
@@ -40,7 +45,7 @@ import {
 import { AnimalAnimationController } from './animalAnimationController';
 import { NatureVariantPrototype, glbAssetManager } from './glbAssetManager';
 import { HumanoidRig, createHumanoidRig, updateHumanoidRig } from './humanoidBuilder';
-import { SafeRendererBundle, createSafeWebGLBundle } from './webglUtils';
+import { SafeRendererBundle, computeEffectivePixelRatio, createSafeWebGLBundle } from './webglUtils';
 import {
   buildBuildingGroup,
   buildLandmarksGroup,
@@ -49,6 +54,8 @@ import {
   buildTerrainGeometry,
   buildWildlifeGroup,
   canBuildNodeWithGlb,
+  getTerrainDetailTextures,
+  getWaterNormalTexture,
   updateConstructionGroup,
 } from './worldBuilders';
 
@@ -87,6 +94,13 @@ export interface ChunkPlacementItem {
   z: number;
   yaw: number;
   scale: number;
+  scaleYMult?: number;
+  tiltX?: number;
+  tiltZ?: number;
+  tintHex?: number;
+  castShadow?: boolean;
+  assetId?: NatureAssetId;
+  variantIndex?: number;
   treeAssetId?: NatureAssetId;
   treeVariantIndex?: number;
 }
@@ -405,6 +419,39 @@ export function computeObjectBoundingSphere(
   return { centerOffsetY, radius };
 }
 
+function computeBiomeFoliageTint(
+  biome: TerrainBiome,
+  kind: ChunkPlacementItem['kind'],
+  roll: number
+): number {
+  if (kind === 'ROCK') {
+    const shade = 0.88 + roll * 0.2;
+    const c = Math.round(Math.min(255, shade * 255));
+    return (c << 16) | (c << 8) | c;
+  }
+  const v = 0.88 + roll * 0.2;
+  let rMult = 1.0;
+  let gMult = 1.0;
+  let bMult = 0.96;
+  if (biome === TerrainBiome.FOREST) {
+    rMult = 0.86;
+    gMult = 1.02;
+    bMult = 0.88;
+  } else if (biome === TerrainBiome.HIGHLAND) {
+    rMult = 1.02;
+    gMult = 0.96;
+    bMult = 0.84;
+  } else if (biome === TerrainBiome.BEACH) {
+    rMult = 1.04;
+    gMult = 1.02;
+    bMult = 0.88;
+  }
+  const r = Math.min(255, Math.round(255 * v * rMult));
+  const g = Math.min(255, Math.round(255 * v * gMult));
+  const b = Math.min(255, Math.round(255 * v * bMult));
+  return (r << 16) | (g << 8) | b;
+}
+
 export function generateChunkVegetationPlacements(
   cx: number,
   cz: number,
@@ -412,14 +459,15 @@ export function generateChunkVegetationPlacements(
   grassClusters: number,
   roads: RoadSegment[],
   buildings: Building[],
-  regions: SettlementRegion[]
+  regions: SettlementRegion[],
+  environmentPreset?: EnvironmentPreset
 ): ChunkPlacementItem[] {
   const minX = cx * chunkSize;
   const minZ = cz * chunkSize;
   const rng = new SeededRandom((hashString(`glbveg_${cx}_${cz}`) + 1337) >>> 0);
   const items: ChunkPlacementItem[] = [];
 
-  const groundSlots = Math.max(6, Math.round(grassClusters * 0.45));
+  const groundSlots = Math.max(10, Math.round(grassClusters * 0.92));
   for (let i = 0; i < groundSlots; i++) {
     // Always advance PRNG identically regardless of road/building exclusions so positions stay deterministic
     const gx = minX + rng.nextFloat() * chunkSize;
@@ -427,9 +475,11 @@ export function generateChunkVegetationPlacements(
     const yaw = rng.nextFloat() * Math.PI * 2;
     const rRoll = rng.nextFloat();
     const sRoll = rng.nextFloat();
+    const vRoll = rng.nextFloat();
+    const tiltRoll = rng.nextFloat();
 
     const gy = TerrainEngine.getHeight(gx, gz);
-    if (gy < TerrainEngine.WATER_LEVEL + 0.5) continue;
+    if (gy < TerrainEngine.WATER_LEVEL + 0.45) continue;
     if (
       TerrainEngine.isOnRoad(gx, gz, roads, 0.9) ||
       TerrainEngine.getRoadProximity(gx, gz, roads) < 1.35
@@ -447,30 +497,146 @@ export function generateChunkVegetationPlacements(
     }
 
     const biome = TerrainEngine.getBiome(gx, gz);
-    if (i % 9 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND)) {
-      items.push({ kind: 'ROCK', x: gx, y: gy - 0.04, z: gz, yaw, scale: 0.7 + sRoll * 0.5 });
-    } else if (i % 7 === 0 && biome !== TerrainBiome.MOUNTAIN) {
-      items.push({ kind: 'BUSH', x: gx, y: gy - 0.02, z: gz, yaw, scale: 0.72 + sRoll * 0.32 });
-    } else if (i % 5 === 0 && (biome === TerrainBiome.VALLEY || biome === TerrainBiome.FOREST)) {
+    const slope = TerrainEngine.getSlope(gx, gz);
+    const slopeSink = Math.min(0.12, slope * 0.16);
+    const nearRuin = TROPICAL_RUIN_LANDMARKS.some(
+      (ruin) => Math.hypot(gx - ruin.x, gz - ruin.z) < 3.6
+    );
+    const tiltX = (tiltRoll - 0.5) * 0.09;
+    const tiltZ = (vRoll - 0.5) * 0.09;
+
+    if (
+      (i % 9 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND)) ||
+      (i % 13 === 0 && (biome === TerrainBiome.BEACH || biome === TerrainBiome.FOREST) && gy < TerrainEngine.WATER_LEVEL + 1.35)
+    ) {
+      const rockVar = Math.floor(vRoll * 5) % 5;
       items.push({
-        kind: rRoll < 0.5 ? 'FLOWER_A' : 'FLOWER_B',
+        kind: 'ROCK',
         x: gx,
-        y: gy,
+        y: gy - 0.06 - slopeSink,
         z: gz,
         yaw,
-        scale: 0.85 + sRoll * 0.3,
+        scale: 0.68 + sRoll * 0.58,
+        scaleYMult: 0.88 + rRoll * 0.24,
+        tiltX: tiltX * 1.4,
+        tiltZ: tiltZ * 1.4,
+        tintHex: computeBiomeFoliageTint(biome, 'ROCK', sRoll),
+        castShadow: true,
+        assetId: 'rocks',
+        variantIndex: rockVar,
+      });
+    } else if (i % 7 === 0 && biome !== TerrainBiome.MOUNTAIN) {
+      let bushAssetId: NatureAssetId = 'bushes';
+      let bushVariant = Math.floor(vRoll * 3) % 3;
+      let bushScale = 0.72 + sRoll * 0.36;
+      if (!nearRuin && biome === TerrainBiome.FOREST && i % 21 === 0) {
+        bushAssetId = 'fallen_log';
+        bushVariant = 0;
+        bushScale = 0.78 + sRoll * 0.26;
+      } else if (
+        !nearRuin &&
+        (biome === TerrainBiome.FOREST || biome === TerrainBiome.HIGHLAND) &&
+        i % 14 === 0
+      ) {
+        bushAssetId = 'moss_draped_branch';
+        bushVariant = 0;
+        bushScale = 0.8 + sRoll * 0.28;
+      } else if (
+        (biome === TerrainBiome.FOREST || biome === TerrainBiome.BEACH) &&
+        rRoll < 0.55
+      ) {
+        bushAssetId = 'undergrowth_patch';
+        bushVariant = 0;
+        bushScale = 0.8 + sRoll * 0.36;
+      }
+      items.push({
+        kind: 'BUSH',
+        x: gx,
+        y: gy - 0.03 - slopeSink,
+        z: gz,
+        yaw,
+        scale: bushScale,
+        scaleYMult: 0.9 + rRoll * 0.22,
+        tiltX,
+        tiltZ,
+        tintHex: computeBiomeFoliageTint(biome, 'BUSH', vRoll),
+        castShadow: false,
+        assetId: bushAssetId,
+        variantIndex: bushVariant,
+      });
+    } else if (i % 5 === 0 && (biome === TerrainBiome.VALLEY || biome === TerrainBiome.FOREST)) {
+      const useBushFlower = i % 15 === 0;
+      const isKindA = rRoll < 0.5;
+      const flowerAsset: NatureAssetId = useBushFlower ? 'flower_bushes' : 'flowers';
+      const flowerVar = useBushFlower
+        ? Math.floor(vRoll * 3) % 3
+        : isKindA
+          ? Math.floor(vRoll * 4) % 4
+          : 4 + (Math.floor(vRoll * 3) % 3);
+      items.push({
+        kind: isKindA ? 'FLOWER_A' : 'FLOWER_B',
+        x: gx,
+        y: gy - 0.01 - slopeSink * 0.6,
+        z: gz,
+        yaw,
+        scale: (useBushFlower ? 0.76 : 0.82) + sRoll * 0.34,
+        scaleYMult: 0.9 + tiltRoll * 0.2,
+        tintHex: computeBiomeFoliageTint(biome, 'FLOWER_A', vRoll),
+        castShadow: false,
+        assetId: flowerAsset,
+        variantIndex: flowerVar,
       });
     } else if (biome !== TerrainBiome.MOUNTAIN) {
-      items.push({ kind: 'GRASS', x: gx, y: gy - 0.02, z: gz, yaw, scale: 0.85 + sRoll * 0.55 });
+      let grassAssetId: NatureAssetId = 'grass';
+      let grassVariant = vRoll < 0.45 ? 0 : 1;
+      let grassScale = 0.84 + sRoll * 0.54;
+      if (biome === TerrainBiome.FOREST) {
+        const fernCutoff = environmentPreset === EnvironmentPreset.RIVER_ARCHIPELAGO ? 0.65 : 0.45;
+        if (rRoll < fernCutoff) {
+          grassAssetId = 'fern_cluster';
+          grassVariant = 0;
+          grassScale = 0.78 + sRoll * 0.44;
+        } else if (rRoll < fernCutoff + 0.18) {
+          grassAssetId = 'undergrowth_patch';
+          grassVariant = 0;
+          grassScale = 0.72 + sRoll * 0.36;
+        }
+      } else if (biome === TerrainBiome.BEACH && rRoll < 0.55) {
+        grassAssetId = 'fern_cluster';
+        grassVariant = 0;
+        grassScale = 0.75 + sRoll * 0.38;
+      } else if (biome === TerrainBiome.HIGHLAND) {
+        grassVariant = 1;
+        grassScale = 0.72 + sRoll * 0.42;
+      }
+      items.push({
+        kind: 'GRASS',
+        x: gx,
+        y: gy - 0.025 - slopeSink * 0.5,
+        z: gz,
+        yaw,
+        scale: grassScale,
+        scaleYMult: 0.86 + tiltRoll * 0.28,
+        tiltX,
+        tiltZ,
+        tintHex: computeBiomeFoliageTint(biome, 'GRASS', vRoll),
+        castShadow: false,
+        assetId: grassAssetId,
+        variantIndex: grassVariant,
+      });
     }
   }
 
-  const treeSlots = Math.max(1, Math.round(grassClusters / 22));
+  const treeSlots = Math.max(2, Math.round(grassClusters / 14));
   for (let t = 0; t < treeSlots; t++) {
+    // Always advance PRNG identically regardless of exclusions
     const tx = minX + rng.nextFloat() * chunkSize;
     const tz = minZ + rng.nextFloat() * chunkSize;
     const yaw = rng.nextFloat() * Math.PI * 2;
-    const scale = 0.85 + rng.nextFloat() * 0.42;
+    const scale = 0.84 + rng.nextFloat() * 0.44;
+    const yMult = 0.92 + rng.nextFloat() * 0.18;
+    const tiltRoll = rng.nextFloat();
+    const tintRoll = rng.nextFloat();
 
     const ty = TerrainEngine.getHeight(tx, tz);
     if (ty < TerrainEngine.WATER_LEVEL + 0.75) continue;
@@ -482,16 +648,30 @@ export function generateChunkVegetationPlacements(
     }
     if (buildings.some((b) => Math.hypot(tx - b.x, tz - b.z) < 7.5)) continue;
     if (regions.some((r) => Math.hypot(tx - r.centerX, tz - r.centerZ) < 12)) continue;
+    if (TROPICAL_RUIN_LANDMARKS.some((ruin) => Math.hypot(tx - ruin.x, tz - ruin.z) < 5.5)) {
+      continue;
+    }
 
     const biome = TerrainEngine.getBiome(tx, tz);
-    const pick = selectTreeAssetForBiome(biome, Math.round(tx * 13 + tz * 7 + t));
+    const slope = TerrainEngine.getSlope(tx, tz);
+    if (slope > 0.72) continue;
+    const pick = selectTreeAssetForBiome(
+      biome,
+      Math.round(tx * 13 + tz * 7 + t),
+      environmentPreset
+    );
     items.push({
       kind: 'TREE',
       x: tx,
-      y: ty - 0.06,
+      y: ty - 0.06 - Math.min(0.18, slope * 0.24),
       z: tz,
       yaw,
       scale,
+      scaleYMult: yMult,
+      tiltX: (tiltRoll - 0.5) * 0.06,
+      tiltZ: (tintRoll - 0.5) * 0.06,
+      tintHex: computeBiomeFoliageTint(biome, 'TREE', tintRoll),
+      castShadow: true,
       treeAssetId: pick.assetId as NatureAssetId,
       treeVariantIndex: pick.variantIndex,
     });
@@ -548,52 +728,103 @@ function lerpAngleDeg(a: number, b: number, t: number): number {
   return a + diff * Math.max(0, Math.min(1, t));
 }
 
-function computeSkyColor(
+interface AtmospherePalette {
+  horizon: [number, number, number];
+  mid: [number, number, number];
+  zenith: [number, number, number];
+  sunColor: [number, number, number];
+  fillColor: [number, number, number];
+  hemiSky: [number, number, number];
+  hemiGround: [number, number, number];
+  exposure: number;
+}
+
+function computeAtmospherePalette(
   hour: number,
   weather: WeatherType,
   flashAlpha: number
-): [number, number, number] {
-  let r: number;
-  let g: number;
-  let b: number;
+): AtmospherePalette {
+  let horizon: [number, number, number];
+  let mid: [number, number, number];
+  let zenith: [number, number, number];
+  let sunColor: [number, number, number];
+  let fillColor: [number, number, number];
+  let hemiSky: [number, number, number];
+  let hemiGround: [number, number, number];
+  let exposure = 1.06;
 
   if (hour < 5.5 || hour >= 20.5) {
-    r = 0.04;
-    g = 0.08;
-    b = 0.16;
+    horizon = [0.07, 0.12, 0.22];
+    mid = [0.04, 0.08, 0.16];
+    zenith = [0.02, 0.04, 0.1];
+    sunColor = [0.6, 0.74, 1.04];
+    fillColor = [0.18, 0.28, 0.48];
+    hemiSky = [0.18, 0.28, 0.48];
+    hemiGround = [0.08, 0.11, 0.1];
+    exposure = 0.96;
   } else if (hour < 7.5) {
     const t = (hour - 5.5) / 2;
-    r = 0.04 + t * 0.56;
-    g = 0.08 + t * 0.46;
-    b = 0.16 + t * 0.58;
-  } else if (hour < 17) {
-    r = 0.34;
-    g = 0.65;
-    b = 0.88;
+    const bell = Math.sin(t * Math.PI);
+    horizon = [lerp(0.14, 0.72, t) + bell * 0.2, lerp(0.18, 0.64, t), lerp(0.3, 0.74, t)];
+    mid = [lerp(0.08, 0.46, t), lerp(0.14, 0.62, t), lerp(0.28, 0.86, t)];
+    zenith = [lerp(0.04, 0.22, t), lerp(0.09, 0.46, t), lerp(0.2, 0.78, t)];
+    sunColor = [1.06, lerp(0.68, 0.96, t), lerp(0.46, 0.84, t)];
+    fillColor = [0.42, 0.56, 0.82];
+    hemiSky = [lerp(0.48, 0.68, t), lerp(0.48, 0.84, t), lerp(0.64, 0.98, t)];
+    hemiGround = [0.26, 0.24, 0.18];
+    exposure = 1.05;
+  } else if (hour < 16.5) {
+    horizon = [0.56, 0.78, 0.92];
+    mid = [0.34, 0.65, 0.9];
+    zenith = [0.17, 0.44, 0.78];
+    sunColor = [1.05, 0.98, 0.88];
+    fillColor = [0.52, 0.72, 0.96];
+    hemiSky = [0.66, 0.85, 1.0];
+    hemiGround = [0.26, 0.34, 0.21];
+    exposure = 1.08;
   } else {
-    const t = Math.max(0, Math.min(1, (hour - 17) / 3.5));
-    r = 0.34 + (1 - t) * 0.34 - t * 0.24;
-    g = 0.65 - t * 0.48;
-    b = 0.88 - t * 0.64;
+    const t = Math.max(0, Math.min(1, (hour - 16.5) / 4.0));
+    const golden = Math.sin(Math.min(1, t * 1.35) * Math.PI);
+    horizon = [
+      lerp(0.56, 0.1, t) + golden * 0.34,
+      lerp(0.74, 0.14, t) + golden * 0.08,
+      lerp(0.88, 0.24, t) - golden * 0.18,
+    ];
+    mid = [lerp(0.36, 0.06, t) + golden * 0.18, lerp(0.6, 0.1, t), lerp(0.84, 0.2, t)];
+    zenith = [lerp(0.18, 0.03, t), lerp(0.42, 0.05, t), lerp(0.74, 0.12, t)];
+    sunColor = [
+      lerp(1.12, 0.62, t),
+      lerp(0.74, 0.7, t),
+      lerp(0.42, 1.0, t),
+    ];
+    fillColor = [0.38, 0.44, 0.76];
+    hemiSky = [lerp(0.82, 0.2, t), lerp(0.58, 0.28, t), lerp(0.56, 0.48, t)];
+    hemiGround = [lerp(0.24, 0.09, t), lerp(0.22, 0.11, t), lerp(0.17, 0.1, t)];
+    exposure = lerp(1.08, 0.96, t);
   }
 
   if (weather === WeatherType.HUJAN || weather === WeatherType.BADAI_PETIR) {
-    r *= 0.68;
-    g *= 0.72;
-    b *= 0.78;
+    const dim = weather === WeatherType.BADAI_PETIR ? 0.56 : 0.68;
+    horizon = [horizon[0] * dim + 0.08, horizon[1] * dim + 0.1, horizon[2] * dim + 0.13];
+    mid = [mid[0] * dim + 0.05, mid[1] * dim + 0.07, mid[2] * dim + 0.1];
+    zenith = [zenith[0] * dim + 0.03, zenith[1] * dim + 0.05, zenith[2] * dim + 0.08];
+    sunColor = [sunColor[0] * 0.74, sunColor[1] * 0.78, sunColor[2] * 0.86];
+    exposure *= 0.95;
   } else if (weather === WeatherType.KABUT) {
-    r = r * 0.5 + 0.38;
-    g = g * 0.5 + 0.41;
-    b = b * 0.5 + 0.43;
+    horizon = [horizon[0] * 0.45 + 0.4, horizon[1] * 0.45 + 0.43, horizon[2] * 0.45 + 0.45];
+    mid = [mid[0] * 0.45 + 0.36, mid[1] * 0.45 + 0.4, mid[2] * 0.45 + 0.43];
+    zenith = [zenith[0] * 0.5 + 0.28, zenith[1] * 0.5 + 0.33, zenith[2] * 0.5 + 0.38];
+    sunColor = [sunColor[0] * 0.82, sunColor[1] * 0.84, sunColor[2] * 0.86];
   }
 
   if (flashAlpha > 0.01) {
-    r = Math.min(1, r + flashAlpha);
-    g = Math.min(1, g + flashAlpha);
-    b = Math.min(1, b + flashAlpha);
+    const f = Math.min(0.85, flashAlpha);
+    horizon = [Math.min(1, horizon[0] + f), Math.min(1, horizon[1] + f), Math.min(1, horizon[2] + f)];
+    mid = [Math.min(1, mid[0] + f), Math.min(1, mid[1] + f), Math.min(1, mid[2] + f)];
+    zenith = [Math.min(1, zenith[0] + f), Math.min(1, zenith[1] + f), Math.min(1, zenith[2] + f)];
   }
 
-  return [r, g, b];
+  return { horizon, mid, zenith, sunColor, fillColor, hemiSky, hemiGround, exposure };
 }
 
 function resolveCameraCollision(
@@ -649,9 +880,13 @@ export class World3DController {
 
   private hemiLight: THREE.HemisphereLight;
   private sunLight: THREE.DirectionalLight;
+  private fillLight: THREE.DirectionalLight;
   private lanternLight: THREE.PointLight;
   private fog: THREE.FogExp2;
   private skyColor = new THREE.Color(0x57a6e0);
+  private skyDomeMesh: THREE.Mesh;
+  private skyDomeColorsAttr: THREE.BufferAttribute;
+  private appliedQualityPreset: GraphicsQualityPreset | null = null;
 
   // World static/dynamic groups
   private terrainMesh: THREE.Mesh | null = null;
@@ -662,11 +897,25 @@ export class World3DController {
   private terrainRoadCount = -1;
 
   private waterMesh: THREE.Mesh;
+  private waterNormalMap: THREE.DataTexture;
   private sunMoonOrb: THREE.Mesh;
   private cloudsGroup = new THREE.Group();
   private cloudCountBuilt = -1;
   private landmarksGroup: THREE.Group;
+  private ruinsContainer = new THREE.Group();
+  private ruinLandmarkCache = new Map<
+    string,
+    {
+      key: string;
+      group: THREE.Group;
+      centerOffsetY: number;
+      boundingRadius: number;
+      inRange: boolean;
+      wasInFrustum: boolean;
+    }
+  >();
   private plazaDisk: THREE.Mesh;
+  private plazaRing: THREE.Mesh;
 
   // Pooled caches
   private roadCache = new Map<string, { key: string; group: THREE.Group }>();
@@ -869,6 +1118,7 @@ export class World3DController {
   private readonly _projVec = new THREE.Vector3();
   private readonly _smokeVec = new THREE.Vector3();
   private readonly _dummyObj = new THREE.Object3D();
+  private readonly _tempColor = new THREE.Color();
   private readonly _frustum = new THREE.Frustum();
   private readonly _projScreenMatrix = new THREE.Matrix4();
   private readonly _cullSphere = new THREE.Sphere();
@@ -886,68 +1136,128 @@ export class World3DController {
 
     this.scene = new THREE.Scene();
     this.scene.environment = bundle.envTexture;
-    this.scene.environmentIntensity = 0.45;
+    this.scene.environmentIntensity = 0.48;
     this.scene.background = this.skyColor;
-    this.fog = new THREE.FogExp2(0x57a6e0, 0.0078);
+    this.fog = new THREE.FogExp2(0x57a6e0, 0.0072);
     this.scene.fog = this.fog;
 
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(50, w / h, 0.35, 190);
+    this.camera = new THREE.PerspectiveCamera(50, w / h, 0.35, 220);
 
-    this.hemiLight = new THREE.HemisphereLight(0xa3d4f7, 0x3b4d38, 0.85);
+    // Lightweight atmospheric sky dome (horizon -> mid -> zenith vertex gradient, WebGL ES safe)
+    const skyGeo = new THREE.SphereGeometry(165, 24, 14);
+    const skyPos = skyGeo.getAttribute('position');
+    const skyColors = new Float32Array(skyPos.count * 3);
+    skyGeo.setAttribute('color', new THREE.BufferAttribute(skyColors, 3));
+    this.skyDomeColorsAttr = skyGeo.getAttribute('color') as THREE.BufferAttribute;
+    this.skyDomeMesh = new THREE.Mesh(
+      skyGeo,
+      new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+      })
+    );
+    this.skyDomeMesh.renderOrder = -10;
+    this.skyDomeMesh.frustumCulled = false;
+    this.scene.add(this.skyDomeMesh);
+
+    this.hemiLight = new THREE.HemisphereLight(0xa8d8ff, 0x3f5435, 0.85);
     this.scene.add(this.hemiLight);
 
-    this.sunLight = new THREE.DirectionalLight(0xfff3d9, 1.45);
+    this.sunLight = new THREE.DirectionalLight(0xfff4de, 1.5);
     this.sunLight.position.set(28, 42, 16);
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 140;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.035;
     this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+
+    this.fillLight = new THREE.DirectionalLight(0x88b8f0, 0.38);
+    this.fillLight.position.set(-24, 18, -18);
+    this.fillLight.castShadow = false;
+    this.scene.add(this.fillLight);
 
     this.lanternLight = new THREE.PointLight(0xffad47, 0, 26, 1.5);
     this.scene.add(this.lanternLight);
 
+    const terrainDetail = getTerrainDetailTextures();
     this.terrainMat = new THREE.MeshStandardMaterial({
+      map: terrainDetail.albedoMap,
+      bumpMap: terrainDetail.bumpMap,
+      bumpScale: 0.14,
       vertexColors: true,
-      roughness: 0.9,
+      roughness: 0.91,
       metalness: 0.02,
     });
 
-    // Translucent river/lake plane
+    // Translucent river/lake plane with procedural normal ripples
     const waterGeo = new THREE.PlaneGeometry(180, 180, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
+    this.waterNormalMap = getWaterNormalTexture();
+    this.waterNormalMap.repeat.set(22, 22);
     const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x226e8a,
-      emissive: 0x05141c,
-      emissiveIntensity: 0.4,
-      roughness: 0.14,
-      metalness: 0.35,
+      color: 0x227694,
+      emissive: 0x061a24,
+      emissiveIntensity: 0.32,
+      normalMap: this.waterNormalMap,
+      normalScale: new THREE.Vector2(0.42, 0.42),
+      roughness: 0.16,
+      metalness: 0.28,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.8,
     });
     this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
     this.waterMesh.position.y = TerrainEngine.WATER_LEVEL;
+    this.waterMesh.receiveShadow = true;
     this.scene.add(this.waterMesh);
 
     // Sun/Moon orb
     this.sunMoonOrb = new THREE.Mesh(
       new THREE.SphereGeometry(4.4, 16, 12),
-      new THREE.MeshBasicMaterial({ color: 0xfff5bd })
+      new THREE.MeshBasicMaterial({ color: 0xfff5bd, fog: false })
     );
     this.scene.add(this.sunMoonOrb);
 
     this.scene.add(this.cloudsGroup);
 
-    // Natural landmarks (stone arch + waterfall)
+    // Natural landmarks (stone arch + waterfall) & Tropical Ruins landmarks
     this.landmarksGroup = buildLandmarksGroup();
     this.scene.add(this.landmarksGroup);
+    this.scene.add(this.ruinsContainer);
 
-    // Village Plaza
-    const plazaGeo = new THREE.CylinderGeometry(1, 1, 0.1, 28);
+    // Village Plaza + stone curb ring
+    const plazaGeo = new THREE.CylinderGeometry(1, 1, 0.1, 32);
     this.plazaDisk = new THREE.Mesh(
       plazaGeo,
-      new THREE.MeshStandardMaterial({ color: 0x9e998f, roughness: 0.9 })
+      new THREE.MeshStandardMaterial({
+        map: terrainDetail.albedoMap,
+        bumpMap: terrainDetail.bumpMap,
+        bumpScale: 0.08,
+        color: 0xa69f92,
+        roughness: 0.88,
+      })
     );
+    this.plazaDisk.receiveShadow = true;
     this.plazaDisk.visible = false;
     this.scene.add(this.plazaDisk);
+
+    const plazaRingGeo = new THREE.RingGeometry(0.92, 1.04, 32);
+    plazaRingGeo.rotateX(-Math.PI / 2);
+    this.plazaRing = new THREE.Mesh(
+      plazaRingGeo,
+      new THREE.MeshStandardMaterial({
+        color: 0x767a7e,
+        roughness: 0.9,
+        metalness: 0.04,
+      })
+    );
+    this.plazaRing.receiveShadow = true;
+    this.plazaRing.visible = false;
+    this.scene.add(this.plazaRing);
 
     this.scene.add(this.roadsContainer);
     this.scene.add(this.buildingsContainer);
@@ -1018,6 +1328,7 @@ export class World3DController {
     canvas.addEventListener('webglcontextlost', this.handleContextLost);
     canvas.addEventListener('webglcontextrestored', this.handleContextRestored);
 
+    this.applyGraphicsQuality(initialState.graphicsQuality);
     this.resize();
     this.scheduleNextFrame();
   }
@@ -1032,6 +1343,74 @@ export class World3DController {
     return new World3DController(container, bundle, initialState, callbacks);
   }
 
+  private applyGraphicsQuality(preset: GraphicsQualityPreset): void {
+    if (this.appliedQualityPreset === preset) return;
+    this.appliedQualityPreset = preset;
+    const quality = GRAPHICS_QUALITY_META[preset];
+
+    const effectiveDpr = computeEffectivePixelRatio(
+      this.bundle.isSoftwareGl,
+      quality.pixelRatioCap
+    );
+    this.bundle.renderer.setPixelRatio(effectiveDpr);
+
+    const realShadows = quality.enableRealShadows && !this.bundle.isSoftwareGl;
+    this.bundle.renderer.shadowMap.enabled = realShadows;
+    this.sunLight.castShadow = realShadows;
+
+    if (realShadows) {
+      const range = quality.shadowRange;
+      const cam = this.sunLight.shadow.camera;
+      cam.left = -range;
+      cam.right = range;
+      cam.top = range;
+      cam.bottom = -range;
+      cam.updateProjectionMatrix();
+
+      const targetMapSize = this.bundle.isAndroidOrMobile
+        ? Math.min(quality.shadowMapSize, 1024)
+        : quality.shadowMapSize;
+      if (
+        this.sunLight.shadow.mapSize.width !== targetMapSize ||
+        this.sunLight.shadow.mapSize.height !== targetMapSize
+      ) {
+        this.sunLight.shadow.mapSize.set(targetMapSize, targetMapSize);
+        if (this.sunLight.shadow.map) {
+          this.sunLight.shadow.map.dispose();
+          this.sunLight.shadow.map = null;
+        }
+      }
+      this.bundle.renderer.shadowMap.needsUpdate = true;
+    }
+
+    this.resize();
+  }
+
+  private updateSkyDomeColors(palette: AtmospherePalette): void {
+    const pos = this.skyDomeMesh.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const col = this.skyDomeColorsAttr;
+    const invRadius = 1 / 165;
+    for (let i = 0; i < pos.count; i++) {
+      const ny = Math.max(0, Math.min(1, pos.getY(i) * invRadius));
+      let r: number;
+      let g: number;
+      let b: number;
+      if (ny < 0.38) {
+        const k = ny / 0.38;
+        r = lerp(palette.horizon[0], palette.mid[0], k);
+        g = lerp(palette.horizon[1], palette.mid[1], k);
+        b = lerp(palette.horizon[2], palette.mid[2], k);
+      } else {
+        const k = (ny - 0.38) / 0.62;
+        r = lerp(palette.mid[0], palette.zenith[0], k);
+        g = lerp(palette.mid[1], palette.zenith[1], k);
+        b = lerp(palette.mid[2], palette.zenith[2], k);
+      }
+      col.setXYZ(i, r, g, b);
+    }
+    col.needsUpdate = true;
+  }
+
   private handleContextLost = (e: Event) => {
     e.preventDefault();
     this.contextLost = true;
@@ -1042,6 +1421,8 @@ export class World3DController {
     this.contextLost = false;
     this.callbacks.onContextLostChange?.(false);
     this.terrainCenterX = Number.NaN;
+    this.appliedQualityPreset = null;
+    this.bundle.renderer.shadowMap.needsUpdate = true;
   };
 
   public updateState(state: EverworldUiState): void {
@@ -1335,11 +1716,7 @@ export class World3DController {
       }
     }
 
-    const grassProto = glbAssetManager.getNatureVariantPrototypeSync('grass', 0);
-    const flowerProtoA = glbAssetManager.getNatureVariantPrototypeSync('flowers', 0);
-    const flowerProtoB = glbAssetManager.getNatureVariantPrototypeSync('flowers', 2);
-    const bushProto = glbAssetManager.getNatureVariantPrototypeSync('bushes', 0);
-    const rockProto = glbAssetManager.getNatureVariantPrototypeSync('rocks', 1);
+    const realShadows = quality.enableRealShadows && !this.bundle.isSoftwareGl;
 
     // 2. Load/refresh only missing or locally invalidated chunks inside loadChunkRadius
     for (let cz = pcz - loadChunkRadius; cz <= pcz + loadChunkRadius; cz++) {
@@ -1389,10 +1766,19 @@ export class World3DController {
           clusterCap,
           state.roads,
           state.buildings,
-          state.regions
+          state.regions,
+          state.worldConfig.environmentPreset
         );
 
-        const batches = new Map<string, { proto: NatureVariantPrototype; matrices: THREE.Matrix4[] }>();
+        const batches = new Map<
+          string,
+          {
+            proto: NatureVariantPrototype;
+            matrices: THREE.Matrix4[];
+            tints: number[];
+            castShadow: boolean;
+          }
+        >();
         let minY = Number.POSITIVE_INFINITY;
         let maxY = Number.NEGATIVE_INFINITY;
         let instanceCount = 0;
@@ -1401,26 +1787,45 @@ export class World3DController {
           let proto: NatureVariantPrototype | null = null;
           switch (item.kind) {
             case 'ROCK':
-              proto = rockProto;
+              proto =
+                glbAssetManager.getNatureVariantPrototypeSync('rocks', item.variantIndex ?? 1) ??
+                glbAssetManager.getNatureVariantPrototypeSync('rocks', 1);
               break;
             case 'BUSH':
-              proto = bushProto;
+              proto =
+                glbAssetManager.getNatureVariantPrototypeSync(
+                  item.assetId ?? 'bushes',
+                  item.variantIndex ?? 0
+                ) ?? glbAssetManager.getNatureVariantPrototypeSync('bushes', 0);
               break;
             case 'FLOWER_A':
-              proto = flowerProtoA;
+              proto =
+                glbAssetManager.getNatureVariantPrototypeSync(
+                  item.assetId ?? 'flowers',
+                  item.variantIndex ?? 0
+                ) ?? glbAssetManager.getNatureVariantPrototypeSync('flowers', 0);
               break;
             case 'FLOWER_B':
-              proto = flowerProtoB;
+              proto =
+                glbAssetManager.getNatureVariantPrototypeSync(
+                  item.assetId ?? 'flowers',
+                  item.variantIndex ?? 2
+                ) ?? glbAssetManager.getNatureVariantPrototypeSync('flowers', 2);
               break;
             case 'GRASS':
-              proto = grassProto;
+              proto =
+                glbAssetManager.getNatureVariantPrototypeSync(
+                  item.assetId ?? 'grass',
+                  item.variantIndex ?? 0
+                ) ?? glbAssetManager.getNatureVariantPrototypeSync('grass', 0);
               break;
             case 'TREE':
               if (item.treeAssetId && item.treeVariantIndex !== undefined) {
-                proto = glbAssetManager.getNatureVariantPrototypeSync(
-                  item.treeAssetId,
-                  item.treeVariantIndex
-                );
+                proto =
+                  glbAssetManager.getNatureVariantPrototypeSync(
+                    item.treeAssetId,
+                    item.treeVariantIndex
+                  ) ?? glbAssetManager.getNatureVariantPrototypeSync('trees', 0);
               }
               break;
           }
@@ -1429,31 +1834,43 @@ export class World3DController {
           const batchKey = `${proto.assetId}::${proto.variantName}`;
           let entry = batches.get(batchKey);
           if (!entry) {
-            entry = { proto, matrices: [] };
+            entry = {
+              proto,
+              matrices: [],
+              tints: [],
+              castShadow: Boolean(item.castShadow),
+            };
             batches.set(batchKey, entry);
           }
           this._dummyObj.position.set(item.x, item.y, item.z);
-          this._dummyObj.rotation.set(0, item.yaw, 0);
-          this._dummyObj.scale.setScalar(item.scale);
+          this._dummyObj.rotation.set(item.tiltX ?? 0, item.yaw, item.tiltZ ?? 0);
+          const sY = item.scale * (item.scaleYMult ?? 1);
+          this._dummyObj.scale.set(item.scale, sY, item.scale);
           this._dummyObj.updateMatrix();
           entry.matrices.push(this._dummyObj.matrix.clone());
+          entry.tints.push(item.tintHex ?? 0xffffff);
           minY = Math.min(minY, item.y);
-          maxY = Math.max(maxY, item.y + proto.boundingSize.y * item.scale);
+          maxY = Math.max(maxY, item.y + proto.boundingSize.y * sY);
           instanceCount++;
         }
 
         const chunkGroup = new THREE.Group();
         chunkGroup.name = `veg_chunk_${cx}_${cz}`;
-        for (const { proto, matrices } of batches.values()) {
+        for (const { proto, matrices, tints, castShadow } of batches.values()) {
           if (matrices.length === 0) continue;
           for (const part of proto.parts) {
             const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
             inst.userData.sharedGlbResource = true;
             inst.frustumCulled = true;
+            inst.castShadow = realShadows && castShadow;
+            inst.receiveShadow = false;
             for (let i = 0; i < matrices.length; i++) {
               inst.setMatrixAt(i, matrices[i]);
+              this._tempColor.setHex(tints[i]);
+              inst.setColorAt(i, this._tempColor);
             }
             inst.instanceMatrix.needsUpdate = true;
+            if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
             inst.computeBoundingSphere();
             if (inst.boundingSphere) {
               inst.boundingSphere.radius += 2.0;
@@ -1812,6 +2229,84 @@ export class World3DController {
     return this._frustum.intersectsSphere(this._cullSphere);
   }
 
+  private updateTropicalRuinLandmarks(
+    playerX: number,
+    playerZ: number,
+    maxDrawRange: number
+  ): void {
+    const enterDist = maxDrawRange;
+    const exitDist = maxDrawRange + CULL_DISTANCE_HYSTERESIS;
+    const evictDist = maxDrawRange + CULL_CACHE_EVICT_BUFFER;
+    const activeIds = new Set<string>();
+
+    for (const ruin of TROPICAL_RUIN_LANDMARKS) {
+      const dist = Math.hypot(ruin.x - playerX, ruin.z - playerZ);
+      let entry = this.ruinLandmarkCache.get(ruin.id);
+      if (entry && dist > evictDist) continue;
+      if (!entry && dist > enterDist) continue;
+
+      const proto = glbAssetManager.getNatureVariantPrototypeSync(ruin.assetId, 0);
+      if (!proto) continue;
+
+      activeIds.add(ruin.id);
+      const key = `${ruin.id}|${this.glbRevision}`;
+      if (!entry || entry.key !== key) {
+        if (entry) {
+          this.ruinsContainer.remove(entry.group);
+        }
+        const grp = glbAssetManager.instantiateNatureVariant(ruin.assetId, 0, ruin.scale);
+        if (!grp) continue;
+        const y = TerrainEngine.getHeight(ruin.x, ruin.z) + ruin.yOffset;
+        grp.position.set(ruin.x, y, ruin.z);
+        grp.rotation.y = ruin.yawRad;
+        grp.traverse((child) => {
+          child.userData.sharedGlbResource = true;
+          const m = child as THREE.Mesh;
+          if (m.isMesh) {
+            m.castShadow = true;
+            m.receiveShadow = true;
+          }
+        });
+        this.ruinsContainer.add(grp);
+
+        const bounds = computeObjectBoundingSphere(grp, ruin.x, y, ruin.z, 3.2);
+        entry = {
+          key,
+          group: grp,
+          centerOffsetY: bounds.centerOffsetY,
+          boundingRadius: bounds.radius,
+          inRange: entry ? entry.inRange : dist <= enterDist,
+          wasInFrustum: entry ? entry.wasInFrustum : true,
+        };
+        this.ruinLandmarkCache.set(ruin.id, entry);
+      }
+
+      entry.inRange = computeDistanceHysteresis(entry.inRange, dist, enterDist, exitDist);
+      if (!entry.inRange) {
+        entry.group.visible = false;
+        entry.wasInFrustum = false;
+        continue;
+      }
+
+      const pad = entry.wasInFrustum ? FRUSTUM_HYSTERESIS_EXIT_PAD : FRUSTUM_HYSTERESIS_ENTER_PAD;
+      const inFrustum = this.isSphereInFrustum(
+        ruin.x,
+        entry.group.position.y + entry.centerOffsetY,
+        ruin.z,
+        entry.boundingRadius + pad
+      );
+      entry.wasInFrustum = inFrustum;
+      entry.group.visible = inFrustum;
+    }
+
+    for (const [id, entry] of this.ruinLandmarkCache) {
+      if (!activeIds.has(id)) {
+        this.ruinsContainer.remove(entry.group);
+        this.ruinLandmarkCache.delete(id);
+      }
+    }
+  }
+
   private ensureRain(count: number): void {
     if (this.rainCountBuilt === count && this.rainMesh) return;
     this.rainCountBuilt = count;
@@ -1839,6 +2334,7 @@ export class World3DController {
   private renderFrame(dt: number, nowMs: number): void {
     const state = this.latestState;
     const quality = GRAPHICS_QUALITY_META[state.graphicsQuality];
+    this.applyGraphicsQuality(state.graphicsQuality);
     const p = state.player;
     const inGame = state.flowStage === GameFlowStage.IN_GAME;
 
@@ -1866,40 +2362,66 @@ export class World3DController {
         this.terrainMesh.geometry = geo;
       } else {
         this.terrainMesh = new THREE.Mesh(geo, this.terrainMat);
+        this.terrainMesh.receiveShadow = true;
+        this.terrainMesh.castShadow = false;
         this.scene.add(this.terrainMesh);
       }
     }
 
-    // 2. Sky, Fog, Sun & Dynamic Lantern Lighting
+    // 2. Sky Dome, Fog, 3-Point Sun/Fill Lighting, Texel-Snapped Shadows & Dynamic Lantern
     const daylight = computeDaylightFactor(state.time);
     const h = state.time.minuteOfDay / 60;
     const sunAngle = ((h - 6) / 12) * Math.PI;
     const sunX = Math.cos(sunAngle);
-    const sunY = Math.max(0.18, Math.sin(sunAngle));
+    const sunY = Math.max(0.22, Math.sin(sunAngle));
     const sunZ = 0.35;
 
-    const [skyR, skyG, skyB] = computeSkyColor(h, state.weather, state.lightningFlashAlpha);
-    this.skyColor.setRGB(skyR, skyG, skyB);
+    const palette = computeAtmospherePalette(h, state.weather, state.lightningFlashAlpha);
+    this.skyColor.setRGB(palette.horizon[0], palette.horizon[1], palette.horizon[2]);
     this.fog.color.copy(this.skyColor);
     this.fog.density =
       state.weather === WeatherType.KABUT
-        ? 0.021
+        ? 0.0195
         : state.weather === WeatherType.BADAI_PETIR
-          ? 0.015
+          ? 0.014
           : state.weather === WeatherType.HUJAN
-            ? 0.012
-            : 0.0072;
+            ? 0.011
+            : 0.0064;
+    this.updateSkyDomeColors(palette);
+    this.skyDomeMesh.position.set(p.x, p.y * 0.15, p.z);
 
-    const lightStrength = 0.35 + daylight * 1.15;
-    const warmSunset = (h >= 16.5 && h <= 19.5) || (h >= 5.5 && h <= 7.5) ? 0.25 : 0;
-    this.sunLight.position.set(p.x + sunX * 45, sunY * 50, p.z + sunZ * 45);
-    this.sunLight.color.setRGB(
-      Math.min(1.15, 0.9 + warmSunset),
-      0.92,
-      daylight < 0.35 ? 1.15 : 0.85
+    // Snap shadow anchor to shadow-map texel grid to eliminate shadow shimmer on movement
+    const realShadows = quality.enableRealShadows && !this.bundle.isSoftwareGl;
+    const shadowMapDim = this.bundle.isAndroidOrMobile
+      ? Math.min(quality.shadowMapSize, 1024)
+      : Math.max(512, quality.shadowMapSize);
+    const texelWorld = realShadows ? (quality.shadowRange * 2) / shadowMapDim : 1;
+    const snapAnchorX = Math.round(p.x / texelWorld) * texelWorld;
+    const snapAnchorZ = Math.round(p.z / texelWorld) * texelWorld;
+
+    const lightStrength = 0.34 + daylight * 1.24;
+    this.sunLight.target.position.set(snapAnchorX, p.y, snapAnchorZ);
+    this.sunLight.target.updateMatrixWorld();
+    this.sunLight.position.set(
+      snapAnchorX + sunX * 48,
+      p.y + sunY * 52,
+      snapAnchorZ + sunZ * 48
     );
+    this.sunLight.color.setRGB(palette.sunColor[0], palette.sunColor[1], palette.sunColor[2]);
     this.sunLight.intensity = lightStrength;
-    this.hemiLight.intensity = 0.45 + daylight * 0.55;
+
+    this.fillLight.position.set(p.x - sunX * 26, p.y + 20, p.z - sunZ * 26);
+    this.fillLight.color.setRGB(palette.fillColor[0], palette.fillColor[1], palette.fillColor[2]);
+    this.fillLight.intensity = 0.24 + daylight * 0.22;
+
+    this.hemiLight.color.setRGB(palette.hemiSky[0], palette.hemiSky[1], palette.hemiSky[2]);
+    this.hemiLight.groundColor.setRGB(
+      palette.hemiGround[0],
+      palette.hemiGround[1],
+      palette.hemiGround[2]
+    );
+    this.hemiLight.intensity = 0.42 + daylight * 0.56;
+    this.bundle.renderer.toneMappingExposure = palette.exposure;
 
     const isNight = isWorldNight(state.time);
     const crystalLanterns = state.unlockedTechIds.includes('tech_crystal_lanterns');
@@ -2012,11 +2534,21 @@ export class World3DController {
       c.position.set(p.x + cx, 26 + (i % 3) * 3.5, p.z + cz);
     });
 
-    // 5. Water & Landmarks animation
+    // 5. Water normal ripples & Landmarks animation
     this.waterMesh.position.set(
       p.x,
-      TerrainEngine.WATER_LEVEL + Math.sin(this.animTime * 2.1) * 0.03,
+      TerrainEngine.WATER_LEVEL + Math.sin(this.animTime * 2.1) * 0.028,
       p.z
+    );
+    this.waterNormalMap.offset.set(
+      (this.animTime * (0.032 + state.windStrength * 0.015)) % 1,
+      (this.animTime * 0.021) % 1
+    );
+    const wMat = this.waterMesh.material as THREE.MeshStandardMaterial;
+    wMat.color.setRGB(
+      lerp(0.08, 0.14, daylight),
+      lerp(0.24, 0.48, daylight),
+      lerp(0.34, 0.59, daylight)
     );
     const ribbon = this.landmarksGroup.getObjectByName('waterfall_ribbon') as THREE.Mesh | undefined;
     if (ribbon) {
@@ -2029,7 +2561,10 @@ export class World3DController {
       foam.scale.set(4.6 * pulse, 0.1, 4.2 * pulse);
     }
 
-    // 6. Village Plaza
+    // 6. Village Plaza & Tropical Ruins Landmarks
+    const maxDrawRange = Math.min(MAX_CULL_DISTANCE, quality.buildingRange);
+    this.updateTropicalRuinLandmarks(p.x, p.z, maxDrawRange);
+
     if (state.evolutionEra !== WorldEvolutionEra.SMALL_VILLAGE) {
       const plazaR = state.evolutionEra === WorldEvolutionEra.THRIVING_CITY ? 13.5 : 9.0;
       const wellY = TerrainEngine.getHeight(
@@ -2043,12 +2578,19 @@ export class World3DController {
         TerrainEngine.VILLAGE_CENTER_Z
       );
       this.plazaDisk.scale.set(plazaR, 1, plazaR);
+      this.plazaRing.visible = true;
+      this.plazaRing.position.set(
+        TerrainEngine.VILLAGE_CENTER_X,
+        wellY + 0.095,
+        TerrainEngine.VILLAGE_CENTER_Z
+      );
+      this.plazaRing.scale.set(plazaR, 1, plazaR);
     } else {
       this.plazaDisk.visible = false;
+      this.plazaRing.visible = false;
     }
 
     // 7. Roads & Bridges (Terrain-conforming Catmull-Rom spline meshes, distance culled <= 80m)
-    const maxDrawRange = Math.min(MAX_CULL_DISTANCE, quality.buildingRange);
     const activeRoadIds = new Set<string>();
     for (const road of state.roads) {
       const mx = (road.x1 + road.x2) * 0.5;
@@ -2885,6 +3427,8 @@ export class World3DController {
     }
     this.nodeCache.clear();
     this.buildingCache.clear();
+    this.ruinLandmarkCache.clear();
+    this.ruinsContainer.clear();
     this.roadCache.clear();
     this.npcCache.clear();
 

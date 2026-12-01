@@ -280,6 +280,14 @@ export function createHumanoidRig(): HumanoidRig {
   const accessoryGroup = new THREE.Group();
   headGroup.add(accessoryGroup);
 
+  bodyPivot.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (mesh.isMesh) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    }
+  });
+
   return {
     root,
     bodyPivot,

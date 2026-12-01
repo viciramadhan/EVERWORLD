@@ -103,6 +103,34 @@ function computeGeometryBytes(geom: THREE.BufferGeometry): number {
   return total;
 }
 
+/**
+ * GLBs encoded with KHR_mesh_quantization often use normalized Int16/Uint16 or interleaved
+ * attributes for POSITION and NORMAL. Calling BufferGeometry.applyMatrix4() directly on a
+ * normalized integer attribute clamps transformed vertices back to [-1, 1], corrupting scale.
+ * Promote POSITION/NORMAL to unnormalized Float32BufferAttribute before applying transforms.
+ */
+export function dequantizeGeometryForTransform(geom: THREE.BufferGeometry): THREE.BufferGeometry {
+  for (const attrName of ['position', 'normal'] as const) {
+    const attr = geom.getAttribute(attrName);
+    if (!attr) continue;
+    const isInterleaved = (attr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute;
+    const isNormalizedOrInt = attr.normalized || !(attr.array instanceof Float32Array);
+    if (!isInterleaved && !isNormalizedOrInt) continue;
+
+    const itemSize = attr.itemSize;
+    const count = attr.count;
+    const out = new Float32Array(count * itemSize);
+    for (let i = 0; i < count; i++) {
+      out[i * itemSize] = attr.getX(i);
+      if (itemSize > 1) out[i * itemSize + 1] = attr.getY(i);
+      if (itemSize > 2) out[i * itemSize + 2] = attr.getZ(i);
+      if (itemSize > 3) out[i * itemSize + 3] = attr.getW(i);
+    }
+    geom.setAttribute(attrName, new THREE.BufferAttribute(out, itemSize, false));
+  }
+  return geom;
+}
+
 function collectTexturesFromMaterial(
   mat: THREE.Material | THREE.Material[],
   seenTextures: Set<string>
@@ -312,7 +340,7 @@ class GlbAssetManager {
       if (!mesh.isMesh || !mesh.geometry) return;
 
       const relMatrix = new THREE.Matrix4().multiplyMatrices(originShift, mesh.matrixWorld);
-      const geom = mesh.geometry.clone();
+      const geom = dequantizeGeometryForTransform(mesh.geometry.clone());
       geom.applyMatrix4(relMatrix);
       geom.computeBoundingBox();
       if (geom.boundingBox) {
@@ -343,8 +371,10 @@ class GlbAssetManager {
     combinedBox.getSize(rawSize);
     combinedBox.getCenter(rawCenter);
 
-    const safeHeight = Math.max(0.05, rawSize.y);
-    const scaleFactor = entry.targetHeightMeters / safeHeight;
+    const scaleFactor =
+      entry.scaleMode === 'FOOTPRINT' && entry.targetFootprintMeters
+        ? entry.targetFootprintMeters / Math.max(0.05, Math.max(rawSize.x, rawSize.z))
+        : entry.targetHeightMeters / Math.max(0.05, rawSize.y);
 
     const normMatrix = new THREE.Matrix4()
       .makeScale(scaleFactor, scaleFactor, scaleFactor)
@@ -636,7 +666,7 @@ class GlbAssetManager {
         this.ensurePropBundleLoaded('hammer_war'),
       ]);
 
-      // Phase 2: Remaining biome trees, floral bushes, and training mannequin
+      // Phase 2: Remaining biome trees, floral bushes, Tropical Ruins foliage & training mannequin
       await Promise.allSettled([
         this.ensureNaturePackLoaded('birch_trees'),
         this.ensureNaturePackLoaded('maple_trees'),
@@ -645,13 +675,23 @@ class GlbAssetManager {
         this.ensureNaturePackLoaded('dead_trees_a'),
         this.ensureNaturePackLoaded('dead_trees_b'),
         this.ensureNaturePackLoaded('flower_bushes'),
+        this.ensureNaturePackLoaded('fern_cluster'),
+        this.ensureNaturePackLoaded('undergrowth_patch'),
+        this.ensureNaturePackLoaded('palm_sapling'),
+        this.ensureNaturePackLoaded('buttress_root_tree'),
+        this.ensureNaturePackLoaded('jungle_canopy_tree'),
         this.ensurePropBundleLoaded('training_mannequin'),
       ]);
 
-      // Phase 3: Wildlife & domestic animal GLBs
-      await Promise.allSettled(
-        ANIMAL_ASSET_CATALOG.map((animal) => this.ensureAnimalBundleLoaded(animal.kind))
-      );
+      // Phase 3: Tropical Ruins hero landmarks, fallen logs/branches & Wildlife GLBs
+      await Promise.allSettled([
+        this.ensureNaturePackLoaded('fallen_log'),
+        this.ensureNaturePackLoaded('moss_draped_branch'),
+        this.ensureNaturePackLoaded('vine_curtain_ruin'),
+        this.ensureNaturePackLoaded('strangler_fig_on_ruin'),
+        this.ensureNaturePackLoaded('jungle_floor_tile'),
+        ...ANIMAL_ASSET_CATALOG.map((animal) => this.ensureAnimalBundleLoaded(animal.kind)),
+      ]);
     })();
 
     return this.preloadPromise;

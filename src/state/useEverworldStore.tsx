@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { isPointBlockedByTropicalRuin } from '../assets/assetManifests';
 import { SaveRepository } from '../data/saveRepository';
 import { AiWorldArchitectEngine } from '../engine/aiWorldArchitectEngine';
 import { audioEngine } from '../engine/audioEngine';
@@ -1945,6 +1946,9 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         const collidesAt = (cx: number, cz: number): boolean => {
           if (prev.buildings.some((b) => TerrainEngine.isPointInsideBuilding(cx, cz, b, 0.05))) {
+            return true;
+          }
+          if (isPointBlockedByTropicalRuin(cx, cz, 0.22)) {
             return true;
           }
           return prev.resourceNodes.some(

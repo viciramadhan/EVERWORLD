@@ -16,6 +16,7 @@ import {
   NATURE_ASSET_CATALOG,
   NatureAssetEntry,
   NatureCategory,
+  TROPICAL_RUIN_LANDMARKS,
 } from '../../assets/assetManifests';
 import { TERRAIN_BIOME_DISPLAY } from '../../engine/terrainEngine';
 import { AssetIntegrationStage, glbAssetManager } from '../../gl/glbAssetManager';
@@ -42,6 +43,7 @@ const NATURE_CATEGORY_LABELS: Record<NatureCategory, string> = {
   FLOWER: 'Bunga',
   GRASS: 'Rumput',
   ROCK: 'Bebatuan',
+  RUIN: 'Reruntuhan',
 };
 
 export const WildlifeEncyclopediaContent: React.FC<{
@@ -337,6 +339,9 @@ export const NatureCatalogueContent: React.FC<{
       return state.resourceNodes.filter(
         (n) => n.type === ResourceNodeType.STONE_ROCK || n.type === ResourceNodeType.ORE_VEIN
       ).length;
+    }
+    if (selected.category === 'RUIN') {
+      return TROPICAL_RUIN_LANDMARKS.length;
     }
     return telemetry.visibleVegetationInstances;
   }, [selected.category, state.resourceNodes, telemetry.visibleVegetationInstances]);

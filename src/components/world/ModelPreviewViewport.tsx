@@ -121,32 +121,46 @@ export const ModelPreviewViewport: React.FC<ModelPreviewViewportProps> = (props)
     ro.observe(el);
 
     let disposed = false;
+    let contextLost = false;
     let rafId = 0;
     let timerId: number | null = null;
     let lastMs = performance.now();
+
+    const canvas = bundle.renderer.domElement;
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
 
     const tick = (now: number) => {
       if (disposed) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
       lastMs = now;
 
-      if (!dragRef.current.active) {
-        yawRadRef.current += dt * 0.35;
+      if (!contextLost) {
+        if (!dragRef.current.active) {
+          yawRadRef.current += dt * 0.35;
+        }
+
+        if (controllerRef.current) {
+          controllerRef.current.update(dt);
+        }
+
+        modelHolder.rotation.y = yawRadRef.current;
+        pedestal.rotation.y = yawRadRef.current;
+
+        const dist = (frameRadiusRef.current * 2.25) / zoomRef.current;
+        const ty = targetYRef.current;
+        camera.position.set(0, ty + dist * 0.36, dist);
+        camera.lookAt(0, ty, 0);
+
+        bundle.renderer.render(scene, camera);
       }
-
-      if (controllerRef.current) {
-        controllerRef.current.update(dt);
-      }
-
-      modelHolder.rotation.y = yawRadRef.current;
-      pedestal.rotation.y = yawRadRef.current;
-
-      const dist = (frameRadiusRef.current * 2.25) / zoomRef.current;
-      const ty = targetYRef.current;
-      camera.position.set(0, ty + dist * 0.36, dist);
-      camera.lookAt(0, ty, 0);
-
-      bundle.renderer.render(scene, camera);
 
       if (bundle.isSoftwareGl) {
         timerId = window.setTimeout(() => {
@@ -164,6 +178,8 @@ export const ModelPreviewViewport: React.FC<ModelPreviewViewportProps> = (props)
       cancelAnimationFrame(rafId);
       if (timerId !== null) window.clearTimeout(timerId);
       ro.disconnect();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       if (controllerRef.current) {
         controllerRef.current.dispose();
         controllerRef.current = null;
@@ -173,8 +189,8 @@ export const ModelPreviewViewport: React.FC<ModelPreviewViewportProps> = (props)
       ringGeo.dispose();
       ringMat.dispose();
       bundle.dispose();
-      if (bundle.renderer.domElement.parentElement === el) {
-        el.removeChild(bundle.renderer.domElement);
+      if (canvas.parentElement === el) {
+        el.removeChild(canvas);
       }
       sceneRef.current = null;
       cameraRef.current = null;
@@ -397,24 +413,38 @@ export const WorldBiomePreviewViewport: React.FC<{
     ro.observe(el);
 
     let disposed = false;
+    let contextLost = false;
     let rafId = 0;
     let timerId: number | null = null;
     let lastMs = performance.now();
+
+    const canvas = bundle.renderer.domElement;
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      contextLost = true;
+    };
+    const onContextRestored = () => {
+      contextLost = false;
+    };
+    canvas.addEventListener('webglcontextlost', onContextLost);
+    canvas.addEventListener('webglcontextrestored', onContextRestored);
 
     const tick = (now: number) => {
       if (disposed) return;
       const dt = Math.min(0.05, Math.max(0.001, (now - lastMs) / 1000));
       lastMs = now;
 
-      if (!dragRef.current.active) {
-        yawRef.current += dt * 0.26;
-      }
-      diorama.rotation.y = yawRef.current;
-      for (const ctrl of controllersRef.current) {
-        ctrl.update(dt);
-      }
+      if (!contextLost) {
+        if (!dragRef.current.active) {
+          yawRef.current += dt * 0.26;
+        }
+        diorama.rotation.y = yawRef.current;
+        for (const ctrl of controllersRef.current) {
+          ctrl.update(dt);
+        }
 
-      bundle.renderer.render(scene, camera);
+        bundle.renderer.render(scene, camera);
+      }
 
       if (bundle.isSoftwareGl) {
         timerId = window.setTimeout(() => {
@@ -432,6 +462,8 @@ export const WorldBiomePreviewViewport: React.FC<{
       cancelAnimationFrame(rafId);
       if (timerId !== null) window.clearTimeout(timerId);
       ro.disconnect();
+      canvas.removeEventListener('webglcontextlost', onContextLost);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored);
       for (const c of controllersRef.current) c.dispose();
       controllersRef.current = [];
       diorama.traverse((obj) => {
@@ -445,8 +477,8 @@ export const WorldBiomePreviewViewport: React.FC<{
         }
       });
       bundle.dispose();
-      if (bundle.renderer.domElement.parentElement === el) {
-        el.removeChild(bundle.renderer.domElement);
+      if (canvas.parentElement === el) {
+        el.removeChild(canvas);
       }
       dioramaRef.current = null;
     };

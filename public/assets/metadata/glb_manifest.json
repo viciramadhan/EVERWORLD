@@ -147,5 +147,121 @@
     { "id": "stag", "kind": "STAG", "name": "Rusa Agung", "file": "/assets/models/animals/stag.glb", "sourceFile": "Stag.glb", "category": "WILD", "joints": 38, "targetHeightMeters": 1.85 },
     { "id": "white_horse", "kind": "WHITE_HORSE", "name": "Kuda Putih", "file": "/assets/models/animals/white_horse.glb", "sourceFile": "White Horse.glb", "category": "DOMESTIC", "joints": 50, "targetHeightMeters": 1.8 },
     { "id": "wolf", "kind": "WOLF", "name": "Serigala Rimba", "file": "/assets/models/animals/wolf.glb", "sourceFile": "Wolf.glb", "category": "WILD", "joints": 51, "targetHeightMeters": 0.96 }
+  ],
+  "packC_tropical_ruins": [
+    {
+      "id": "undergrowth_patch",
+      "name": "Semak & Pakis Bawah Hutan",
+      "file": "/assets/everworld/environment/undergrowth_patch.glb",
+      "sourceFile": "undergrowth_patch.glb",
+      "category": "BUSH",
+      "variants": ["undergrowth-patch"],
+      "biomes": ["FOREST", "BEACH", "VALLEY"],
+      "resourceRole": null,
+      "targetHeightMeters": 0.95
+    },
+    {
+      "id": "fallen_log",
+      "name": "Batang Pohon Tumbang Berlumut",
+      "file": "/assets/everworld/environment/fallen_log.glb",
+      "sourceFile": "fallen_log.glb",
+      "category": "BUSH",
+      "variants": ["fallen-log"],
+      "biomes": ["FOREST", "HIGHLAND"],
+      "resourceRole": null,
+      "targetHeightMeters": 1.05,
+      "targetFootprintMeters": 4.8
+    },
+    {
+      "id": "palm_sapling",
+      "name": "Palem Muda Tropis",
+      "file": "/assets/everworld/environment/palm_sapling.glb",
+      "sourceFile": "palm_sapling.glb",
+      "category": "TREE",
+      "variants": ["palm-sapling"],
+      "biomes": ["BEACH", "FOREST"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 2.8
+    },
+    {
+      "id": "moss_draped_branch",
+      "name": "Cabang Tumbang Berlumut",
+      "file": "/assets/everworld/environment/moss_draped_branch.glb",
+      "sourceFile": "moss_draped_branch.glb",
+      "category": "BUSH",
+      "variants": ["moss-draped-branch"],
+      "biomes": ["FOREST", "HIGHLAND"],
+      "resourceRole": null,
+      "targetHeightMeters": 1.15,
+      "targetFootprintMeters": 2.8
+    },
+    {
+      "id": "fern_cluster",
+      "name": "Rumpun Pakis Hutan",
+      "file": "/assets/everworld/environment/fern_cluster.glb",
+      "sourceFile": "fern_cluster.glb",
+      "category": "GRASS",
+      "variants": ["fern-cluster"],
+      "biomes": ["FOREST", "BEACH", "VALLEY"],
+      "resourceRole": null,
+      "targetHeightMeters": 0.42,
+      "targetFootprintMeters": 1.65
+    },
+    {
+      "id": "vine_curtain_ruin",
+      "name": "Gerbang Reruntuhan Sulur",
+      "file": "/assets/everworld/environment/vine_curtain_ruin.glb",
+      "sourceFile": "vine_curtain_ruin.glb",
+      "category": "RUIN",
+      "variants": ["vine-curtain"],
+      "biomes": ["FOREST", "BEACH"],
+      "resourceRole": null,
+      "targetHeightMeters": 3.6
+    },
+    {
+      "id": "strangler_fig_on_ruin",
+      "name": "Pohon Ara Reruntuhan Kuno",
+      "file": "/assets/everworld/environment/strangler_fig_on_ruin.glb",
+      "sourceFile": "strangler_fig_on_ruin.glb",
+      "category": "RUIN",
+      "variants": ["strangler-fig-on-ruin"],
+      "biomes": ["FOREST", "VALLEY"],
+      "resourceRole": null,
+      "targetHeightMeters": 8.4
+    },
+    {
+      "id": "buttress_root_tree",
+      "name": "Pohon Akar Papan Tropis",
+      "file": "/assets/everworld/environment/buttress_root_tree.glb",
+      "sourceFile": "buttress_root_tree.glb",
+      "category": "TREE",
+      "variants": ["buttress-root-tree"],
+      "biomes": ["FOREST", "VALLEY"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 8.6
+    },
+    {
+      "id": "jungle_canopy_tree",
+      "name": "Pohon Kanopi Rimba",
+      "file": "/assets/everworld/environment/jungle_canopy_tree.glb",
+      "sourceFile": "jungle_canopy_tree.glb",
+      "category": "TREE",
+      "variants": ["jungle-canopy-tree"],
+      "biomes": ["FOREST"],
+      "resourceRole": "TREE",
+      "targetHeightMeters": 11.2
+    },
+    {
+      "id": "jungle_floor_tile",
+      "name": "Ubin Batu Lantai Rimba",
+      "file": "/assets/everworld/environment/jungle_floor_tile.glb",
+      "sourceFile": "jungle_floor_tile.glb",
+      "category": "RUIN",
+      "variants": ["jungle-floor-tile"],
+      "biomes": ["FOREST", "BEACH"],
+      "resourceRole": null,
+      "targetHeightMeters": 0.31,
+      "targetFootprintMeters": 3.1
+    }
   ]
 }
