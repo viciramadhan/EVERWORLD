@@ -64,6 +64,23 @@ export interface GlbTelemetry {
   visibleVegetationInstances: number;
 }
 
+export interface CategoryAssetIntegrationSummary {
+  registered: number;
+  parsed: number;
+  meshLoaded: number;
+  materialReady: number;
+  rendered: number;
+  animated: number;
+}
+
+export interface AssetIntegrationReport {
+  nature: CategoryAssetIntegrationSummary;
+  animals: CategoryAssetIntegrationSummary;
+  props: CategoryAssetIntegrationSummary;
+  structures: CategoryAssetIntegrationSummary;
+  totals: CategoryAssetIntegrationSummary;
+}
+
 interface LoadedAnimalBundle {
   entryId: string;
   kind: WildlifeKind;
@@ -152,6 +169,48 @@ export function dequantizeGeometryForTransform(geom: THREE.BufferGeometry): THRE
     geom.setAttribute(attrName, new THREE.BufferAttribute(out, itemSize, false));
   }
   return geom;
+}
+
+const METALLIC_NAME_RE = /metal|iron|steel|gold|brass|bronze|blade|ore|silver|copper|crystal|aether|cauldron/i;
+const WINDOW_NAME_RE = /window|glass/i;
+
+/**
+ * FBX-to-GLB and Kenney kit exports frequently bake fallback PBR values such as
+ * metalness=0.4..1.0 and roughness=0.27 onto matte stone, wood, plaster, or foliage.
+ * Without a full HDR cubemap those surfaces look pitch-black or metallic plastic.
+ * Normalize matte architectural/natural materials while preserving true metals.
+ */
+export function normalizeGlbMaterial(mat: THREE.Material | THREE.Material[]): void {
+  const list = Array.isArray(mat) ? mat : [mat];
+  for (const item of list) {
+    const std = item as THREE.MeshStandardMaterial;
+    if (!std || !std.isMeshStandardMaterial) continue;
+    const name = std.name || '';
+    if (WINDOW_NAME_RE.test(name)) {
+      std.metalness = Math.min(std.metalness ?? 0.2, 0.2);
+      std.roughness = Math.max(0.28, Math.min(std.roughness ?? 0.35, 0.55));
+      if (std.color && std.color.r < 0.08 && std.color.g < 0.08 && std.color.b < 0.08) {
+        std.color.setHex(0x3a4a5e);
+      }
+      continue;
+    }
+    if (METALLIC_NAME_RE.test(name)) {
+      std.metalness = Math.min(std.metalness ?? 0.65, 0.72);
+      std.roughness = Math.max(0.32, Math.min(std.roughness ?? 0.42, 0.58));
+      // Prevent ultra-dark metal baseColorFactor from crushing to pure black on mobile GPUs
+      if (std.color && std.color.r < 0.14 && std.color.g < 0.14 && std.color.b < 0.14) {
+        std.color.offsetHSL(0, 0, 0.14);
+      }
+      continue;
+    }
+    // Matte architectural & organic materials (stone, wood, plaster, roof, thatch, cloth, foliage)
+    if (!std.metalnessMap) {
+      std.metalness = Math.min(std.metalness ?? 0, 0.06);
+    }
+    if (!std.roughnessMap) {
+      std.roughness = Math.max(0.68, Math.min(std.roughness ?? 0.84, 0.94));
+    }
+  }
 }
 
 function collectTexturesFromMaterial(
@@ -287,6 +346,52 @@ class GlbAssetManager {
     this.activeAnimalSkeletons = activeAnimalSkeletons;
     this.activeAnimControllers = activeAnimControllers;
     this.visibleVegetationInstances = visibleVegetationInstances;
+  }
+
+  public markNatureRendered(assetId: NatureAssetId): void {
+    this.setStage(assetId, 'RENDERED');
+  }
+
+  public getAssetIntegrationReport(): AssetIntegrationReport {
+    const summarize = (ids: string[]): CategoryAssetIntegrationSummary => {
+      const out: CategoryAssetIntegrationSummary = {
+        registered: ids.length,
+        parsed: 0,
+        meshLoaded: 0,
+        materialReady: 0,
+        rendered: 0,
+        animated: 0,
+      };
+      for (const id of ids) {
+        const order = STAGE_ORDER[this.getStage(id)];
+        if (order >= STAGE_ORDER.PARSED) out.parsed++;
+        if (order >= STAGE_ORDER.MESH_LOADED) out.meshLoaded++;
+        if (order >= STAGE_ORDER.MATERIAL_LOADED) out.materialReady++;
+        if (order >= STAGE_ORDER.RENDERED) out.rendered++;
+        if (order >= STAGE_ORDER.ANIMATED) out.animated++;
+      }
+      return out;
+    };
+
+    const nature = summarize(NATURE_ASSET_CATALOG.map((n) => n.id));
+    const animals = summarize(ANIMAL_ASSET_CATALOG.map((a) => a.id));
+    const props = summarize(PROP_ASSET_CATALOG.map((p) => p.id));
+    const structures = summarize(STRUCTURE_ASSET_CATALOG.map((s) => s.id));
+    return {
+      nature,
+      animals,
+      props,
+      structures,
+      totals: {
+        registered: nature.registered + animals.registered + props.registered + structures.registered,
+        parsed: nature.parsed + animals.parsed + props.parsed + structures.parsed,
+        meshLoaded: nature.meshLoaded + animals.meshLoaded + props.meshLoaded + structures.meshLoaded,
+        materialReady:
+          nature.materialReady + animals.materialReady + props.materialReady + structures.materialReady,
+        rendered: nature.rendered + animals.rendered + props.rendered + structures.rendered,
+        animated: nature.animated + animals.animated + props.animated + structures.animated,
+      },
+    };
   }
 
   public getTelemetry(): GlbTelemetry {
@@ -497,11 +602,14 @@ class GlbAssetManager {
         const safeHeight = Math.max(0.05, size.y);
         const scaleFactor = entry.targetHeightMeters / safeHeight;
 
+        let foundMesh = false;
         gltf.scene.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (mesh.isMesh && mesh.geometry) {
+            foundMesh = true;
             this.estimatedBytes += computeGeometryBytes(mesh.geometry);
             if (mesh.material) {
+              normalizeGlbMaterial(mesh.material);
               this.estimatedBytes += collectTexturesFromMaterial(
                 mesh.material,
                 this.seenTextureUuids
@@ -509,6 +617,7 @@ class GlbAssetManager {
             }
           }
         });
+        if (foundMesh) this.setStage(entry.id, 'MESH_LOADED');
 
         const bundle: LoadedAnimalBundle = {
           entryId: entry.id,
@@ -591,11 +700,14 @@ class GlbAssetManager {
         box.getSize(size);
         box.getCenter(center);
 
+        let foundMesh = false;
         gltf.scene.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (mesh.isMesh && mesh.geometry) {
+            foundMesh = true;
             this.estimatedBytes += computeGeometryBytes(mesh.geometry);
             if (mesh.material) {
+              normalizeGlbMaterial(mesh.material);
               this.estimatedBytes += collectTexturesFromMaterial(
                 mesh.material,
                 this.seenTextureUuids
@@ -603,6 +715,7 @@ class GlbAssetManager {
             }
           }
         });
+        if (foundMesh) this.setStage(entry.id, 'MESH_LOADED');
 
         const bundle: LoadedPropBundle = {
           entry,
@@ -719,11 +832,14 @@ class GlbAssetManager {
         box.getSize(size);
         box.getCenter(center);
 
+        let foundMesh = false;
         gltf.scene.traverse((obj) => {
           const mesh = obj as THREE.Mesh;
           if (mesh.isMesh && mesh.geometry) {
+            foundMesh = true;
             this.estimatedBytes += computeGeometryBytes(mesh.geometry);
             if (mesh.material) {
+              normalizeGlbMaterial(mesh.material);
               this.estimatedBytes += collectTexturesFromMaterial(
                 mesh.material,
                 this.seenTextureUuids
@@ -731,6 +847,7 @@ class GlbAssetManager {
             }
           }
         });
+        if (foundMesh) this.setStage(entry.id, 'MESH_LOADED');
 
         const bundle: LoadedStructureBundle = {
           entry,

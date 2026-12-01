@@ -17112,6 +17112,9 @@ function buildRoadSplineSamples(road, stepMeters = 0.65) {
 }
 const TerrainEngine = {
   CHUNK_SIZE: 128,
+  WORLD_MIN: -156,
+  WORLD_MAX: 156,
+  WORLD_HALF_EXTENT: 156,
   WATER_LEVEL: -2.25,
   VILLAGE_CENTER_X: 18,
   VILLAGE_CENTER_Z: 0,
@@ -17119,6 +17122,12 @@ const TerrainEngine = {
   WATERFALL_Z: -34,
   ARCH_X: -15,
   ARCH_Z: -33,
+  VERIDIA_WATERFALL_X: -115,
+  VERIDIA_WATERFALL_Z: -95,
+  FROSTPEAK_ARCH_X: 102,
+  FROSTPEAK_ARCH_Z: -76,
+  CORALBAY_LIGHTHOUSE_X: -114,
+  CORALBAY_LIGHTHOUSE_Z: 104,
   activePreset: EnvironmentPreset.TEMPERATE_VALLEY,
   configure(config) {
     this.activePreset = config.environmentPreset;
@@ -17159,6 +17168,69 @@ const TerrainEngine = {
     if (distToSpawn < 8) {
       const blend = Math.max(0, Math.min(1, 1 - distToSpawn / 8));
       h = h * (1 - blend * 0.7) + 0.85 * (blend * 0.7);
+    }
+    if (distToSpawn > 62) {
+      const outerT = Math.max(0, Math.min(1, (distToSpawn - 62) / 18));
+      const outerBlend = outerT * outerT * (3 - 2 * outerT);
+      if (z > 48 && z < 126 && x > 32 && x < 72) {
+        const creekCenterX = 50 + Math.sin(z * 0.065) * 4.5;
+        const creekDist = Math.abs(x - creekCenterX);
+        const creekEndFade = Math.max(0, Math.min(1, (z - 48) / 10)) * Math.max(0, Math.min(1, (126 - z) / 12));
+        const creekCarve = Math.exp(-(creekDist * creekDist) / 22) * 3.9 * creekEndFade * outerBlend;
+        h -= creekCarve;
+      }
+      const distSunmeadow = Math.hypot(x - 78, z - 72);
+      if (distSunmeadow < 32) {
+        const b = Math.max(0, Math.min(1, 1 - distSunmeadow / 32));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 1.15 * sb;
+      }
+      const distCoralCove = Math.hypot(x + 120, z - 110);
+      if (distCoralCove < 30) {
+        const b = Math.max(0, Math.min(1, 1 - distCoralCove / 30));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + (this.WATER_LEVEL - 1.4) * sb;
+      }
+      const distCoralTown = Math.hypot(x + 95, z - 88);
+      if (distCoralTown < 26) {
+        const b = Math.max(0, Math.min(1, 1 - distCoralTown / 26));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + (this.WATER_LEVEL + 2.35) * sb;
+      }
+      const distVeridia = Math.hypot(x + 102, z + 88);
+      if (distVeridia < 30) {
+        const b = Math.max(0, Math.min(1, 1 - distVeridia / 30));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 1.65 * sb;
+      }
+      const distVeridiaPool = Math.hypot(x + 115, z + 95);
+      if (distVeridiaPool < 11) {
+        const b = Math.max(0, Math.min(1, 1 - distVeridiaPool / 11));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + (this.WATER_LEVEL - 0.75) * sb;
+      }
+      const distVeridiaCliff = Math.hypot(x + 125, z + 105);
+      if (distVeridiaCliff < 18) {
+        const b = Math.max(0, Math.min(1, 1 - distVeridiaCliff / 18));
+        h += b * b * (3 - 2 * b) * 6.8 * outerBlend;
+      }
+      const distFrostPass = Math.hypot(x - 86, z + 54);
+      if (distFrostPass < 24) {
+        const b = Math.max(0, Math.min(1, 1 - distFrostPass / 24));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 3.9 * sb;
+      }
+      const distFrostpeak = Math.hypot(x - 116, z + 92);
+      if (distFrostpeak < 26) {
+        const b = Math.max(0, Math.min(1, 1 - distFrostpeak / 26));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 5.6 * sb;
+      }
+      const distAlpineRidge = Math.hypot(x - 140, z + 126);
+      if (distAlpineRidge < 34) {
+        const b = Math.max(0, Math.min(1, 1 - distAlpineRidge / 34));
+        h += b * b * (3 - 2 * b) * 9.2 * mountainAmp * outerBlend;
+      }
     }
     return h;
   },
@@ -17296,7 +17368,16 @@ const TerrainEngine = {
     const h = this.getHeight(x, z);
     if (h < this.WATER_LEVEL) return "WATER";
     if (h < this.WATER_LEVEL + 0.85) return "BEACH";
+    if (Math.hypot(x + 102, z - 94) < 34 && h < this.WATER_LEVEL + 3.2) {
+      return "BEACH";
+    }
     if (h > 4.4) return "MOUNTAIN";
+    if (Math.hypot(x + 102, z + 88) < 42 && h < 4.2) {
+      return "FOREST";
+    }
+    if (Math.hypot(x - 78, z - 72) < 34 && h < 3.4) {
+      return "VALLEY";
+    }
     if (h > 2.3) return "HIGHLAND";
     if (Math.hypot(x - this.VILLAGE_CENTER_X, z - this.VILLAGE_CENTER_Z) < 25) return "VALLEY";
     if (Math.sin(x * 0.08 + z * 0.06) > 0.1) return "FOREST";
@@ -17509,7 +17590,7 @@ const WorldMinimap = React.memo(
       ctx.fillRect(0, 0, w, h);
       for (const reg of regions) {
         const [rx, ry] = mapPt(reg.centerX, reg.centerZ);
-        ctx.fillStyle = reg.id === "reg_oakhaven" ? "rgba(56,189,248,0.33)" : reg.id === "reg_ironcrest" ? "rgba(249,115,22,0.33)" : reg.id === "reg_aetherion" ? "rgba(167,139,250,0.33)" : "rgba(86,194,125,0.33)";
+        ctx.fillStyle = reg.id === "reg_oakhaven" ? "rgba(56,189,248,0.33)" : reg.id === "reg_ironcrest" ? "rgba(249,115,22,0.33)" : reg.id === "reg_aetherion" ? "rgba(167,139,250,0.33)" : reg.id === "reg_sunmeadow" ? "rgba(250,204,21,0.33)" : reg.id === "reg_coralbay" ? "rgba(45,212,191,0.33)" : reg.id === "reg_veridia" ? "rgba(34,197,94,0.33)" : reg.id === "reg_frostpeak" ? "rgba(148,163,184,0.38)" : "rgba(86,194,125,0.33)";
         ctx.beginPath();
         ctx.arc(rx, ry, 18, 0, Math.PI * 2);
         ctx.fill();
@@ -18521,7 +18602,40 @@ const VILLAGE_ENVIRONMENT_PROPS = [
   { id: "env_lily_river_3", assetId: "lily_large", x: -22.8, z: -9.5, yawRad: 2.7, targetMeters: 1.45, scaleMode: "FOOTPRINT", onWater: true, bobPhase: 2.8 },
   { id: "env_lily_river_4", assetId: "lily_large", x: -24.4, z: -12.4, yawRad: 0.9, targetMeters: 1.2, scaleMode: "FOOTPRINT", onWater: true, bobPhase: 4.1 },
   { id: "env_lily_lake_1", assetId: "lily_large", x: 8.2, z: 41.5, yawRad: 0.6, targetMeters: 1.65, scaleMode: "FOOTPRINT", onWater: true, bobPhase: 0.8 },
-  { id: "env_lily_lake_2", assetId: "lily_large", x: 11.4, z: 43.2, yawRad: 2.2, targetMeters: 1.4, scaleMode: "FOOTPRINT", onWater: true, bobPhase: 2.3 }
+  { id: "env_lily_lake_2", assetId: "lily_large", x: 11.4, z: 43.2, yawRad: 2.2, targetMeters: 1.4, scaleMode: "FOOTPRINT", onWater: true, bobPhase: 2.3 },
+  // Ironcrest mining outpost environmental props
+  { id: "env_sign_ironcrest", assetId: "sign", x: 46.5, z: -16.5, yawRad: 0.55, targetMeters: 1.8, scaleMode: "HEIGHT" },
+  { id: "env_cart_ironcrest", assetId: "cart", x: 54, z: -12.5, yawRad: -0.4, targetMeters: 2.25, scaleMode: "FOOTPRINT" },
+  { id: "env_logs_ironcrest", assetId: "log_stack", x: 61.8, z: -16.8, yawRad: 0.6, targetMeters: 2, scaleMode: "FOOTPRINT" },
+  // Aetherion highland ancient monoliths & scholars' plaza
+  { id: "env_obelisk_aether_w", assetId: "statue_obelisk", x: -7.5, z: -52.5, yawRad: 0.35, targetMeters: 3.4, scaleMode: "HEIGHT" },
+  { id: "env_obelisk_aether_e", assetId: "statue_obelisk", x: 3.5, z: -52.5, yawRad: -0.35, targetMeters: 3.4, scaleMode: "HEIGHT" },
+  { id: "env_bench_aether", assetId: "bench", x: 2.8, z: -47.2, yawRad: 1.5, targetMeters: 1.85, scaleMode: "FOOTPRINT" },
+  // Sunmeadow farming village & pastoral square
+  { id: "env_sign_sunmeadow", assetId: "sign", x: 65.5, z: 66.2, yawRad: 0.5, targetMeters: 1.85, scaleMode: "HEIGHT" },
+  { id: "env_gazebo_sunmeadow", assetId: "gazebo", x: 78.2, z: 77.6, yawRad: 0.15, targetMeters: 4, scaleMode: "FOOTPRINT" },
+  { id: "env_cart_sunmeadow", assetId: "cart", x: 74.5, z: 68.5, yawRad: -0.7, targetMeters: 2.35, scaleMode: "FOOTPRINT" },
+  { id: "env_hay_sunmeadow_1", assetId: "hay", x: 81.8, z: 75.2, yawRad: 0.4, targetMeters: 1.55, scaleMode: "FOOTPRINT" },
+  { id: "env_hay_sunmeadow_2", assetId: "hay", x: 73.2, z: 76.2, yawRad: 1.3, targetMeters: 1.45, scaleMode: "FOOTPRINT" },
+  { id: "env_bench_sunmeadow", assetId: "bench", x: 75, z: 72.4, yawRad: 2.1, targetMeters: 1.85, scaleMode: "FOOTPRINT" },
+  // Coralbay coastal harbor props & cove water lilies
+  { id: "env_sign_coralbay", assetId: "sign", x: -86.5, z: 76.5, yawRad: -0.65, targetMeters: 1.85, scaleMode: "HEIGHT" },
+  { id: "env_bench_coralbay", assetId: "bench", x: -92.2, z: 88.4, yawRad: 0.85, targetMeters: 1.85, scaleMode: "FOOTPRINT" },
+  { id: "env_barrel_coralbay", assetId: "barrel", x: -99.8, z: 91.5, yawRad: 0.3, targetMeters: 0.92, scaleMode: "HEIGHT" },
+  { id: "env_crate_coralbay", assetId: "crate", x: -100.6, z: 92.1, yawRad: -0.25, targetMeters: 0.86, scaleMode: "HEIGHT" },
+  { id: "env_logs_coralbay", assetId: "log_stack", x: -92.4, z: 79.4, yawRad: 0.4, targetMeters: 2, scaleMode: "FOOTPRINT" },
+  { id: "env_lily_coral_1", assetId: "lily_large", x: -115.5, z: 105.2, yawRad: 0.9, targetMeters: 1.5, scaleMode: "FOOTPRINT", onWater: true, bobPhase: 0.6 },
+  { id: "env_lily_coral_2", assetId: "lily_large", x: -118.2, z: 108.5, yawRad: 2.1, targetMeters: 1.35, scaleMode: "FOOTPRINT", onWater: true, bobPhase: 2.4 },
+  // Veridia rainforest expedition markers & ancient columns
+  { id: "env_obelisk_veridia", assetId: "statue_obelisk", x: -98.5, z: -82, yawRad: 0.5, targetMeters: 3.3, scaleMode: "HEIGHT" },
+  { id: "env_column_veridia", assetId: "statue_column_damaged", x: -102.8, z: -83.2, yawRad: -0.45, targetMeters: 2.5, scaleMode: "HEIGHT" },
+  { id: "env_crate_veridia", assetId: "crate", x: -104.2, z: -89.6, yawRad: 0.4, targetMeters: 0.86, scaleMode: "HEIGHT" },
+  { id: "env_barrel_veridia", assetId: "barrel", x: -104.8, z: -88.8, yawRad: 0.1, targetMeters: 0.9, scaleMode: "HEIGHT" },
+  // Frostpeak mountain watchpost logistics
+  { id: "env_sign_frostpeak", assetId: "sign", x: 106.2, z: -82.5, yawRad: -0.5, targetMeters: 1.8, scaleMode: "HEIGHT" },
+  { id: "env_cart_frostpeak", assetId: "cart", x: 112.2, z: -93.8, yawRad: 0.45, targetMeters: 2.25, scaleMode: "FOOTPRINT" },
+  { id: "env_logs_frostpeak", assetId: "log_stack", x: 120.2, z: -92.4, yawRad: 0.8, targetMeters: 2, scaleMode: "FOOTPRINT" },
+  { id: "env_bench_frostpeak", assetId: "bench", x: 118.5, z: -89.6, yawRad: 2.3, targetMeters: 1.8, scaleMode: "FOOTPRINT" }
 ];
 const NATURE_ASSET_CATALOG = [
   {
@@ -19133,6 +19247,48 @@ const TROPICAL_RUIN_LANDMARKS = [
     z: -30.5,
     yawRad: 0.72,
     scale: 1,
+    yOffset: -0.04
+  },
+  // Veridia Ancient Rainforest Temple Courtyard (northwestern rimba around -102, -88)
+  {
+    id: "ruin_veridia_vine_gate",
+    assetId: "vine_curtain_ruin",
+    x: -85,
+    z: -80.5,
+    yawRad: 0.48,
+    scale: 1.15,
+    yOffset: -0.05,
+    colliders: [
+      { lx: -1.65, lz: 0, radius: 0.58 },
+      { lx: 1.65, lz: 0, radius: 0.58 }
+    ]
+  },
+  {
+    id: "ruin_veridia_strangler_fig",
+    assetId: "strangler_fig_on_ruin",
+    x: -112.5,
+    z: -74.5,
+    yawRad: -0.75,
+    scale: 1.1,
+    yOffset: -0.06,
+    colliders: [{ lx: 0, lz: 0, radius: 1.5 }]
+  },
+  {
+    id: "ruin_veridia_floor_1",
+    assetId: "jungle_floor_tile",
+    x: -85.8,
+    z: -81.4,
+    yawRad: 0.48,
+    scale: 1.05,
+    yOffset: -0.04
+  },
+  {
+    id: "ruin_veridia_floor_2",
+    assetId: "jungle_floor_tile",
+    x: -102,
+    z: -88,
+    yawRad: 0.2,
+    scale: 1.15,
     yOffset: -0.04
   }
 ];
@@ -44910,6 +45066,38 @@ function dequantizeGeometryForTransform(geom) {
   }
   return geom;
 }
+const METALLIC_NAME_RE = /metal|iron|steel|gold|brass|bronze|blade|ore|silver|copper|crystal|aether|cauldron/i;
+const WINDOW_NAME_RE = /window|glass/i;
+function normalizeGlbMaterial(mat) {
+  const list = Array.isArray(mat) ? mat : [mat];
+  for (const item of list) {
+    const std = item;
+    if (!std || !std.isMeshStandardMaterial) continue;
+    const name = std.name || "";
+    if (WINDOW_NAME_RE.test(name)) {
+      std.metalness = Math.min(std.metalness ?? 0.2, 0.2);
+      std.roughness = Math.max(0.28, Math.min(std.roughness ?? 0.35, 0.55));
+      if (std.color && std.color.r < 0.08 && std.color.g < 0.08 && std.color.b < 0.08) {
+        std.color.setHex(3820126);
+      }
+      continue;
+    }
+    if (METALLIC_NAME_RE.test(name)) {
+      std.metalness = Math.min(std.metalness ?? 0.65, 0.72);
+      std.roughness = Math.max(0.32, Math.min(std.roughness ?? 0.42, 0.58));
+      if (std.color && std.color.r < 0.14 && std.color.g < 0.14 && std.color.b < 0.14) {
+        std.color.offsetHSL(0, 0, 0.14);
+      }
+      continue;
+    }
+    if (!std.metalnessMap) {
+      std.metalness = Math.min(std.metalness ?? 0, 0.06);
+    }
+    if (!std.roughnessMap) {
+      std.roughness = Math.max(0.68, Math.min(std.roughness ?? 0.84, 0.94));
+    }
+  }
+}
 function collectTexturesFromMaterial(mat, seenTextures) {
   const mats = Array.isArray(mat) ? mat : [mat];
   let bytes = 0;
@@ -45015,6 +45203,48 @@ class GlbAssetManager {
     this.activeAnimalSkeletons = activeAnimalSkeletons;
     this.activeAnimControllers = activeAnimControllers;
     this.visibleVegetationInstances = visibleVegetationInstances;
+  }
+  markNatureRendered(assetId) {
+    this.setStage(assetId, "RENDERED");
+  }
+  getAssetIntegrationReport() {
+    const summarize = (ids) => {
+      const out = {
+        registered: ids.length,
+        parsed: 0,
+        meshLoaded: 0,
+        materialReady: 0,
+        rendered: 0,
+        animated: 0
+      };
+      for (const id of ids) {
+        const order = STAGE_ORDER[this.getStage(id)];
+        if (order >= STAGE_ORDER.PARSED) out.parsed++;
+        if (order >= STAGE_ORDER.MESH_LOADED) out.meshLoaded++;
+        if (order >= STAGE_ORDER.MATERIAL_LOADED) out.materialReady++;
+        if (order >= STAGE_ORDER.RENDERED) out.rendered++;
+        if (order >= STAGE_ORDER.ANIMATED) out.animated++;
+      }
+      return out;
+    };
+    const nature = summarize(NATURE_ASSET_CATALOG.map((n) => n.id));
+    const animals = summarize(ANIMAL_ASSET_CATALOG.map((a) => a.id));
+    const props = summarize(PROP_ASSET_CATALOG.map((p) => p.id));
+    const structures = summarize(STRUCTURE_ASSET_CATALOG.map((s) => s.id));
+    return {
+      nature,
+      animals,
+      props,
+      structures,
+      totals: {
+        registered: nature.registered + animals.registered + props.registered + structures.registered,
+        parsed: nature.parsed + animals.parsed + props.parsed + structures.parsed,
+        meshLoaded: nature.meshLoaded + animals.meshLoaded + props.meshLoaded + structures.meshLoaded,
+        materialReady: nature.materialReady + animals.materialReady + props.materialReady + structures.materialReady,
+        rendered: nature.rendered + animals.rendered + props.rendered + structures.rendered,
+        animated: nature.animated + animals.animated + props.animated + structures.animated
+      }
+    };
   }
   getTelemetry() {
     const totalCatalogGlbs = NATURE_ASSET_CATALOG.length + ANIMAL_ASSET_CATALOG.length + PROP_ASSET_CATALOG.length + STRUCTURE_ASSET_CATALOG.length;
@@ -45168,11 +45398,14 @@ class GlbAssetManager {
         box.getCenter(center);
         const safeHeight = Math.max(0.05, size.y);
         const scaleFactor = entry.targetHeightMeters / safeHeight;
+        let foundMesh = false;
         gltf.scene.traverse((obj) => {
           const mesh = obj;
           if (mesh.isMesh && mesh.geometry) {
+            foundMesh = true;
             this.estimatedBytes += computeGeometryBytes(mesh.geometry);
             if (mesh.material) {
+              normalizeGlbMaterial(mesh.material);
               this.estimatedBytes += collectTexturesFromMaterial(
                 mesh.material,
                 this.seenTextureUuids
@@ -45180,6 +45413,7 @@ class GlbAssetManager {
             }
           }
         });
+        if (foundMesh) this.setStage(entry.id, "MESH_LOADED");
         const bundle = {
           entryId: entry.id,
           kind,
@@ -45248,11 +45482,14 @@ class GlbAssetManager {
         const center = new Vector3();
         box.getSize(size);
         box.getCenter(center);
+        let foundMesh = false;
         gltf.scene.traverse((obj) => {
           const mesh = obj;
           if (mesh.isMesh && mesh.geometry) {
+            foundMesh = true;
             this.estimatedBytes += computeGeometryBytes(mesh.geometry);
             if (mesh.material) {
+              normalizeGlbMaterial(mesh.material);
               this.estimatedBytes += collectTexturesFromMaterial(
                 mesh.material,
                 this.seenTextureUuids
@@ -45260,6 +45497,7 @@ class GlbAssetManager {
             }
           }
         });
+        if (foundMesh) this.setStage(entry.id, "MESH_LOADED");
         const bundle = {
           entry,
           scene: gltf.scene,
@@ -45352,11 +45590,14 @@ class GlbAssetManager {
         const center = new Vector3();
         box.getSize(size);
         box.getCenter(center);
+        let foundMesh = false;
         gltf.scene.traverse((obj) => {
           const mesh = obj;
           if (mesh.isMesh && mesh.geometry) {
+            foundMesh = true;
             this.estimatedBytes += computeGeometryBytes(mesh.geometry);
             if (mesh.material) {
+              normalizeGlbMaterial(mesh.material);
               this.estimatedBytes += collectTexturesFromMaterial(
                 mesh.material,
                 this.seenTextureUuids
@@ -45364,6 +45605,7 @@ class GlbAssetManager {
             }
           }
         });
+        if (foundMesh) this.setStage(entry.id, "MESH_LOADED");
         const bundle = {
           entry,
           scene: gltf.scene,
@@ -47634,10 +47876,10 @@ const CharacterCreationScreen = ({
 };
 const DAYS_PER_HUMAN_YEAR = 12;
 const YEAR_DAYS = 120;
-const ECO_GRID_COLS = 6;
-const ECO_GRID_ROWS = 6;
-const ECO_CELL_SIZE = 32;
-const ECO_WORLD_MIN = -96;
+const ECO_GRID_COLS = 8;
+const ECO_GRID_ROWS = 8;
+const ECO_CELL_SIZE = 40;
+const ECO_WORLD_MIN = -160;
 var PlantLifecycleStage = /* @__PURE__ */ ((PlantLifecycleStage2) => {
   PlantLifecycleStage2["SEED"] = "SEED";
   PlantLifecycleStage2["GERMINATING"] = "GERMINATING";
@@ -52326,7 +52568,7 @@ const EconomyEngine = {
   }
 };
 const CELL_SIZE = 3;
-const MAX_EXPANSIONS = 2600;
+const MAX_EXPANSIONS = 3800;
 function keyOf(gx, gz) {
   return `${gx},${gz}`;
 }
@@ -52470,7 +52712,8 @@ const NavigationEngine = {
         if (closed.has(nKey)) continue;
         const wx = ngx * CELL_SIZE;
         const wz = ngz * CELL_SIZE;
-        if (Math.abs(wx) > 95 || Math.abs(wz) > 95) continue;
+        const navLimit = TerrainEngine.WORLD_HALF_EXTENT + 2;
+        if (Math.abs(wx) > navLimit || Math.abs(wz) > navLimit) continue;
         if (nKey !== goalKey && isCellBlocked(wx, wz, buildings, roads)) continue;
         const stepCost = dx !== 0 && dz !== 0 ? 1.414 : 1;
         const roadDiscount = isNearRoad(wx, wz, roads) ? 0.68 : 1;
@@ -52616,21 +52859,35 @@ const NpcLifeSimulator = {
     let ore = economy.oreSupply;
     let treasury = economy.treasury;
     const events = [];
-    const farm = buildings.find((b) => b.type === BuildingType.FARM);
-    const market = buildings.find((b) => b.type === BuildingType.MARKET);
-    const quarry = buildings.find((b) => b.type === BuildingType.QUARRY);
-    const workshop = buildings.find((b) => b.type === BuildingType.WORKSHOP);
-    const well = buildings.find((b) => b.type === BuildingType.WELL);
-    const guardhouse = buildings.find((b) => b.type === BuildingType.GUARDHOUSE);
-    const dock = buildings.find((b) => b.type === BuildingType.DOCK);
-    const forge = buildings.find((b) => b.type === BuildingType.FORGE);
-    const clinic = buildings.find((b) => b.type === BuildingType.CLINIC);
+    const findBuilding = (type, regionId) => (regionId ? buildings.find((b) => b.type === type && b.regionId === regionId) : void 0) ?? buildings.find((b) => b.type === type);
+    const farm = findBuilding(BuildingType.FARM, "reg_everdale");
+    const market = findBuilding(BuildingType.MARKET, "reg_everdale");
+    const quarry = findBuilding(BuildingType.QUARRY, "reg_everdale");
+    const workshop = findBuilding(BuildingType.WORKSHOP, "reg_everdale");
+    const well = findBuilding(BuildingType.WELL, "reg_everdale");
+    const guardhouse = findBuilding(BuildingType.GUARDHOUSE, "reg_everdale");
+    const dock = findBuilding(BuildingType.DOCK, "reg_oakhaven");
+    const forge = findBuilding(BuildingType.FORGE, "reg_ironcrest");
+    const clinic = findBuilding(BuildingType.CLINIC, "reg_everdale");
     const spotOf = (bld, lateral = 0, extra = 1) => TerrainEngine.getSafeBuildingApproachSpot(bld, buildings, roads, lateral, extra);
-    const caravanStops = [
-      market ? spotOf(market, 0, 1.1) : [18, -10],
-      dock ? spotOf(dock, 0, 1.1) : [-34, 14],
-      forge ? spotOf(forge, 0, 1.1) : [58, -14]
+    const sunMarket = findBuilding(BuildingType.MARKET, "reg_sunmeadow");
+    const coralMarket = findBuilding(BuildingType.MARKET, "reg_coralbay");
+    const frostForge = findBuilding(BuildingType.FORGE, "reg_frostpeak");
+    const caravanStopSpecs = [
+      { name: "Pasar Everdale", pos: market ? spotOf(market, 0, 1.1) : [18, -10] },
+      { name: "Pelabuhan Oakhaven", pos: dock ? spotOf(dock, 0, 1.1) : [-34, 14] },
+      { name: "Pos Tambang Ironcrest", pos: forge ? spotOf(forge, 0, 1.1) : [58, -14] }
     ];
+    if (sunMarket) {
+      caravanStopSpecs.push({ name: "Pasar Sunmeadow", pos: spotOf(sunMarket, 0, 1.1) });
+    }
+    if (coralMarket) {
+      caravanStopSpecs.push({ name: "Teluk Coralbay", pos: spotOf(coralMarket, 0, 1.1) });
+    }
+    if (frostForge) {
+      caravanStopSpecs.push({ name: "Benteng Frostpeak", pos: spotOf(frostForge, 0, 1.1) });
+    }
+    const caravanStops = caravanStopSpecs.map((s) => s.pos);
     const hour = getTimeHour(time);
     let backgroundEvaluationsUsed = 0;
     const updated = npcs.map((npc, idx) => {
@@ -52763,15 +53020,27 @@ const NpcLifeSimulator = {
         });
         chosenActionId = utilityOutcome.chosenId;
       }
+      const regFarm = findBuilding(BuildingType.FARM, cur.homeRegionId) ?? farm;
+      const regMarket = findBuilding(BuildingType.MARKET, cur.homeRegionId) ?? market;
+      const regQuarry = findBuilding(BuildingType.QUARRY, cur.homeRegionId) ?? quarry;
+      const regWorkshop = findBuilding(BuildingType.WORKSHOP, cur.homeRegionId) ?? workshop;
+      const regWell = findBuilding(BuildingType.WELL, cur.homeRegionId) ?? well;
+      const regGuardhouse = findBuilding(BuildingType.GUARDHOUSE, cur.homeRegionId) ?? guardhouse;
+      const regDock = findBuilding(BuildingType.DOCK, cur.homeRegionId) ?? dock;
+      const regForge = findBuilding(BuildingType.FORGE, cur.homeRegionId) ?? forge;
+      const regClinic = findBuilding(BuildingType.CLINIC, cur.homeRegionId) ?? clinic;
+      const regSpire = findBuilding(BuildingType.AETHER_SPIRE, cur.homeRegionId);
+      const regInn = findBuilding(BuildingType.INN, cur.homeRegionId);
+      const regCenter = regions.find((r) => r.id === cur.homeRegionId);
       if (chosenActionId === "SHELTER_OR_CLINIC" && (isIsolated || isInfected)) {
-        const shelter = clinic ?? home;
+        const shelter = regClinic ?? home;
         if (shelter) {
           [destX, destZ] = spotOf(shelter, lateralSlot, 1);
         } else {
           destX = cur.x;
           destZ = cur.z;
         }
-        actionText = clinic ? "Dirawat & Isolasi di Klinik Herbal" : "Beristirahat Sakit di Rumah";
+        actionText = regClinic ? "Dirawat & Isolasi di Klinik Herbal" : "Beristirahat Sakit di Rumah";
       } else if (chosenActionId === "REST" && home) {
         [destX, destZ] = spotOf(home, lateralSlot, 0.95);
         actionText = hour >= 22 || hour < 6 ? "Beristirahat di Rumah" : "Tidur Memulihkan Energi";
@@ -52784,71 +53053,92 @@ const NpcLifeSimulator = {
         destZ = activeProject.z + 2.2;
         actionText = `Membangun ${activeProject.targetName}`;
       } else if (chosenActionId === "RETIRE_LEISURE" || isRetired) {
-        const porch = home ?? well;
+        const porch = home ?? regWell;
         if (porch) {
           [destX, destZ] = spotOf(porch, lateralSlot, 1.25);
         } else {
-          destX = 18;
-          destZ = 3;
+          destX = (regCenter == null ? void 0 : regCenter.centerX) ?? 18;
+          destZ = ((regCenter == null ? void 0 : regCenter.centerZ) ?? 0) + 3;
         }
         actionText = "Menikmati Masa Pensiun";
       } else if (cur.isCaravan) {
-        const stop = caravanStops[caravanIdx % caravanStops.length];
-        const stopName = caravanIdx % caravanStops.length === 0 ? "Pasar Everdale" : caravanIdx % caravanStops.length === 1 ? "Pelabuhan Oakhaven" : "Pos Tambang Ironcrest";
-        destX = stop[0];
-        destZ = stop[1];
-        actionText = `Karavan Dagang ke ${stopName}`;
+        const stopSpec = caravanStopSpecs[caravanIdx % caravanStopSpecs.length];
+        destX = stopSpec.pos[0];
+        destZ = stopSpec.pos[1];
+        actionText = `Karavan Dagang ke ${stopSpec.name}`;
       } else if (chosenActionId === "EAT_OR_SOCIAL" || hour >= 17 && hour <= 20 || newSocial < 32) {
-        const regionCenter = regions.find((r) => r.id === cur.homeRegionId);
-        const hxBase = (regionCenter == null ? void 0 : regionCenter.centerX) ?? (well == null ? void 0 : well.x) ?? TerrainEngine.VILLAGE_CENTER_X;
-        const hzBase = (regionCenter == null ? void 0 : regionCenter.centerZ) ?? (well == null ? void 0 : well.z) ?? TerrainEngine.VILLAGE_CENTER_Z;
-        const angle = idx * 0.9 + time.minuteOfDay * 0.01;
-        destX = hxBase + Math.cos(angle) * 3.6;
-        destZ = hzBase + Math.sin(angle) * 3.6;
-        actionText = "Bersosialisasi dengan Warga";
+        if (regInn && idx % 2 === 0) {
+          [destX, destZ] = spotOf(regInn, lateralSlot, 1.15);
+          actionText = `Berkumpul di ${regInn.name}`;
+        } else {
+          const hxBase = (regCenter == null ? void 0 : regCenter.centerX) ?? (regWell == null ? void 0 : regWell.x) ?? TerrainEngine.VILLAGE_CENTER_X;
+          const hzBase = (regCenter == null ? void 0 : regCenter.centerZ) ?? (regWell == null ? void 0 : regWell.z) ?? TerrainEngine.VILLAGE_CENTER_Z;
+          const angle = idx * 0.9 + time.minuteOfDay * 0.01;
+          destX = hxBase + Math.cos(angle) * 3.6;
+          destZ = hzBase + Math.sin(angle) * 3.6;
+          actionText = "Bersosialisasi dengan Warga";
+        }
       } else if (cur.homeRegionId === "reg_oakhaven") {
         if (cur.occupation === Occupation.WOODCUTTER) {
-          destX = -47;
-          destZ = 26;
-          actionText = "Menebang Kayu Oakhaven";
+          if (regWorkshop) [destX, destZ] = spotOf(regWorkshop, lateralSlot, 1);
+          else {
+            destX = -47;
+            destZ = 26;
+          }
+          actionText = "Mengolah Kayu Oakhaven";
         } else if (cur.occupation === Occupation.GUARD) {
-          destX = -35;
-          destZ = 18;
+          if (regGuardhouse) [destX, destZ] = spotOf(regGuardhouse, lateralSlot, 1.1);
+          else {
+            destX = -35;
+            destZ = 18;
+          }
           actionText = "Menjaga Dermaga Oakhaven";
-        } else if (dock) {
-          [destX, destZ] = spotOf(dock, lateralSlot, 1);
+        } else if (regDock) {
+          [destX, destZ] = spotOf(regDock, lateralSlot, 1);
           actionText = "Mengelola Dermaga Sungai";
         } else {
           destX = -34;
           destZ = 18;
           actionText = "Mengelola Dermaga Sungai";
         }
-      } else if (cur.homeRegionId === "reg_ironcrest") {
-        if (cur.occupation === Occupation.BLACKSMITH && forge) {
-          [destX, destZ] = spotOf(forge, lateralSlot, 1);
-          actionText = "Menempa Baja Ironcrest";
+      } else if (cur.homeRegionId === "reg_ironcrest" || cur.homeRegionId === "reg_frostpeak") {
+        const regName = cur.homeRegionId === "reg_frostpeak" ? "Frostpeak" : "Ironcrest";
+        if (cur.occupation === Occupation.BLACKSMITH && regForge) {
+          [destX, destZ] = spotOf(regForge, lateralSlot, 1);
+          actionText = `Menempa Baja ${regName}`;
+        } else if (cur.occupation === Occupation.GUARD && regGuardhouse) {
+          const patrolAngle = time.minuteOfDay * 0.025 + idx;
+          destX = regGuardhouse.x + Math.cos(patrolAngle) * 7.5;
+          destZ = regGuardhouse.z + Math.sin(patrolAngle) * 7.5;
+          actionText = `Berpatroli Menjaga ${regName}`;
+        } else if (regQuarry) {
+          [destX, destZ] = spotOf(regQuarry, lateralSlot, 1);
+          actionText = `Menambang Bijih ${regName}`;
         } else {
-          destX = 64;
-          destZ = -12;
-          actionText = "Menambang Bijih Besi";
+          destX = ((regCenter == null ? void 0 : regCenter.centerX) ?? 58) + 6;
+          destZ = ((regCenter == null ? void 0 : regCenter.centerZ) ?? -14) + 2;
+          actionText = `Menambang Bijih ${regName}`;
         }
       } else {
         switch (cur.occupation) {
           case Occupation.FARMER:
-            if (farm) [destX, destZ] = spotOf(farm, lateralSlot, 0.95);
+            if (regFarm) [destX, destZ] = spotOf(regFarm, lateralSlot, 0.95);
             else {
-              destX = 11;
-              destZ = 11;
+              destX = ((regCenter == null ? void 0 : regCenter.centerX) ?? 18) - 6;
+              destZ = ((regCenter == null ? void 0 : regCenter.centerZ) ?? 0) + 6;
             }
-            actionText = "Mengelola Ladang Gandum";
+            actionText = `Mengelola Ladang ${(regCenter == null ? void 0 : regCenter.name) ?? "Lembah"}`;
             break;
           case Occupation.WOODCUTTER:
-            destX = 3;
-            destZ = -15;
-            actionText = "Menebang Kayu Hutan";
+            if (regWorkshop) [destX, destZ] = spotOf(regWorkshop, lateralSlot, 0.95);
+            else {
+              destX = ((regCenter == null ? void 0 : regCenter.centerX) ?? 18) - 12;
+              destZ = ((regCenter == null ? void 0 : regCenter.centerZ) ?? 0) - 12;
+            }
+            actionText = `Mengolah Kayu ${(regCenter == null ? void 0 : regCenter.name) ?? "Hutan"}`;
             break;
           case Occupation.MINER:
-            if (quarry) [destX, destZ] = spotOf(quarry, lateralSlot, 0.95);
+            if (regQuarry) [destX, destZ] = spotOf(regQuarry, lateralSlot, 0.95);
             else {
               destX = 34;
               destZ = 1;
@@ -52856,16 +53146,18 @@ const NpcLifeSimulator = {
             actionText = "Menambang Batu & Bijih";
             break;
           case Occupation.MERCHANT:
-            if (market) [destX, destZ] = spotOf(market, lateralSlot, 0.95);
+            if (regMarket) [destX, destZ] = spotOf(regMarket, lateralSlot, 0.95);
+            else if (regClinic) [destX, destZ] = spotOf(regClinic, lateralSlot, 0.95);
             else {
-              destX = 18;
-              destZ = -6;
+              destX = (regCenter == null ? void 0 : regCenter.centerX) ?? 18;
+              destZ = ((regCenter == null ? void 0 : regCenter.centerZ) ?? 0) - 5;
             }
-            actionText = "Berdagang di Pasar Everdale";
+            actionText = `Berdagang di ${(regCenter == null ? void 0 : regCenter.name) ?? "Pasar"}`;
             break;
           case Occupation.BLACKSMITH:
-            if (workshop ?? market) [destX, destZ] = spotOf(workshop ?? market, lateralSlot, 0.95);
-            else {
+            if (regForge ?? regWorkshop ?? regMarket) {
+              [destX, destZ] = spotOf(regForge ?? regWorkshop ?? regMarket, lateralSlot, 0.95);
+            } else {
               destX = 18;
               destZ = 3;
             }
@@ -52873,32 +53165,39 @@ const NpcLifeSimulator = {
             break;
           case Occupation.GUARD: {
             const patrolAngle = time.minuteOfDay * 0.025 + idx;
-            destX = ((guardhouse == null ? void 0 : guardhouse.x) ?? TerrainEngine.VILLAGE_CENTER_X) + Math.cos(patrolAngle) * 11;
-            destZ = ((guardhouse == null ? void 0 : guardhouse.z) ?? TerrainEngine.VILLAGE_CENTER_Z) + Math.sin(patrolAngle) * 11;
-            actionText = "Berpatroli Menjaga Desa";
+            const anchorX = (regGuardhouse == null ? void 0 : regGuardhouse.x) ?? (regCenter == null ? void 0 : regCenter.centerX) ?? TerrainEngine.VILLAGE_CENTER_X;
+            const anchorZ = (regGuardhouse == null ? void 0 : regGuardhouse.z) ?? (regCenter == null ? void 0 : regCenter.centerZ) ?? TerrainEngine.VILLAGE_CENTER_Z;
+            destX = anchorX + Math.cos(patrolAngle) * 10;
+            destZ = anchorZ + Math.sin(patrolAngle) * 10;
+            actionText = `Berpatroli Menjaga ${(regCenter == null ? void 0 : regCenter.name) ?? "Desa"}`;
             break;
           }
           case Occupation.STUDENT:
-            if (well) [destX, destZ] = spotOf(well, lateralSlot, 1.2);
-            else {
-              destX = 18;
-              destZ = 3;
+            if (regSpire) {
+              [destX, destZ] = spotOf(regSpire, lateralSlot, 1.2);
+              actionText = "Meneliti Kristal Aether";
+            } else if (regWell) {
+              [destX, destZ] = spotOf(regWell, lateralSlot, 1.2);
+              actionText = "Belajar & Membantu Warga";
+            } else {
+              destX = (regCenter == null ? void 0 : regCenter.centerX) ?? 18;
+              destZ = ((regCenter == null ? void 0 : regCenter.centerZ) ?? 0) + 3;
+              actionText = "Belajar & Membantu Warga";
             }
-            actionText = "Belajar & Membantu Warga";
             break;
           case Occupation.BUILDER:
-            if (market) [destX, destZ] = spotOf(market, lateralSlot, 1);
+            if (regMarket ?? regWorkshop) [destX, destZ] = spotOf(regMarket ?? regWorkshop, lateralSlot, 1);
             else {
-              destX = 18;
-              destZ = 3;
+              destX = (regCenter == null ? void 0 : regCenter.centerX) ?? 18;
+              destZ = ((regCenter == null ? void 0 : regCenter.centerZ) ?? 0) + 3;
             }
             actionText = "Memeriksa Infrastruktur";
             break;
           default:
-            if (well) [destX, destZ] = spotOf(well, lateralSlot, 1.2);
+            if (regWell) [destX, destZ] = spotOf(regWell, lateralSlot, 1.2);
             else {
-              destX = 18;
-              destZ = 3;
+              destX = (regCenter == null ? void 0 : regCenter.centerX) ?? 18;
+              destZ = ((regCenter == null ? void 0 : regCenter.centerZ) ?? 0) + 3;
             }
             actionText = "Berjalan-jalan Santai";
             break;
@@ -52955,9 +53254,20 @@ const NpcLifeSimulator = {
             nextFacingDeg = lerpAngleDeg$1(cur.facingDeg, desiredDeg, 0.35);
           }
         } else {
-          const bridge = roads.find((r) => r.isBridge);
-          const bridgeMidX = bridge ? (bridge.x1 + bridge.x2) * 0.5 : -19;
-          const bridgeMidZ = bridge ? (bridge.z1 + bridge.z2) * 0.5 : 0;
+          const bridges = roads.filter((r) => r.isBridge);
+          let bestBridge = bridges[0];
+          let bestBridgeScore = Number.MAX_VALUE;
+          for (const br of bridges) {
+            const mx = (br.x1 + br.x2) * 0.5;
+            const mz = (br.z1 + br.z2) * 0.5;
+            const score = Math.hypot(cur.x - mx, cur.z - mz) + Math.hypot(destX - mx, destZ - mz);
+            if (score < bestBridgeScore) {
+              bestBridgeScore = score;
+              bestBridge = br;
+            }
+          }
+          const bridgeMidX = bestBridge ? (bestBridge.x1 + bestBridge.x2) * 0.5 : -19;
+          const bridgeMidZ = bestBridge ? (bestBridge.z1 + bestBridge.z2) * 0.5 : 0;
           const crossesRiver = cur.x < -21 && destX > -12 || cur.x > -12 && destX < -21;
           const [stepTargetX, stepTargetZ] = crossesRiver && Math.hypot(cur.x - bridgeMidX, cur.z - bridgeMidZ) > 3.5 ? [bridgeMidX, bridgeMidZ] : [destX, destZ];
           const stepDx = stepTargetX - cur.x;
@@ -52981,7 +53291,7 @@ const NpcLifeSimulator = {
           }
         }
         if (cur.isCaravan) {
-          const arrivedRegion = caravanIdx % caravanStops.length === 0 ? "Desa Everdale" : caravanIdx % caravanStops.length === 1 ? "Pelabuhan Oakhaven" : "Pos Tambang Ironcrest";
+          const arrivedRegion = caravanStopSpecs[caravanIdx % caravanStopSpecs.length].name;
           curEconomy = EconomyEngine.processCaravanTrade(curEconomy, cur.name, arrivedRegion);
           food = curEconomy.foodSupply;
           wood = curEconomy.woodSupply;
@@ -56611,11 +56921,13 @@ function createEntity(id, kind, x, z, rng, herdId, ownerId = null) {
   return initializeAnimalDefaults(raw, Number.parseInt(id.replace(/\D/g, ""), 10) || 1);
 }
 function findValidSpot(rng, anchorX, anchorZ, spreadRadius, buildings, preferredBiomes) {
+  const minB = TerrainEngine.WORLD_MIN + 4;
+  const maxB = TerrainEngine.WORLD_MAX - 4;
   for (let i = 0; i < 60; i++) {
     const ang = rng.nextFloat() * Math.PI * 2;
     const rad = Math.sqrt(rng.nextFloat()) * spreadRadius;
-    const x = Math.max(-85, Math.min(85, anchorX + Math.cos(ang) * rad));
-    const z = Math.max(-85, Math.min(85, anchorZ + Math.sin(ang) * rad));
+    const x = Math.max(minB, Math.min(maxB, anchorX + Math.cos(ang) * rad));
+    const z = Math.max(minB, Math.min(maxB, anchorZ + Math.sin(ang) * rad));
     const h = TerrainEngine.getHeight(x, z);
     if (h < TerrainEngine.WATER_LEVEL + 0.45) continue;
     if (buildings.some((b) => TerrainEngine.isPointInsideBuilding(x, z, b, 1.4))) continue;
@@ -56632,17 +56944,27 @@ const EcologyEngine = {
     const rng = new SeededRandom(hashString(config.worldName) + 9012);
     const list = [];
     const plans = [
-      // Domestic pastures around Everdale farm/market & Oakhaven
+      // Domestic pastures around Everdale & Oakhaven
       { kind: WildlifeKind.COW, count: 3, anchorX: 8, anchorZ: 15, spreadRadius: 12, herdId: "herd_cattle_everdale" },
       { kind: WildlifeKind.BULL, count: 1, anchorX: 9, anchorZ: 16, spreadRadius: 8, herdId: "herd_cattle_everdale" },
       { kind: WildlifeKind.ALPACA, count: 3, anchorX: 28, anchorZ: 14, spreadRadius: 14, herdId: "herd_alpaca_east" },
       { kind: WildlifeKind.DONKEY, count: 2, anchorX: -18, anchorZ: 8, spreadRadius: 15, herdId: "herd_caravan_west" },
       { kind: WildlifeKind.HORSE, count: 2, anchorX: 16, anchorZ: -20, spreadRadius: 16, herdId: "herd_horses_north" },
       { kind: WildlifeKind.WHITE_HORSE, count: 1, anchorX: 14, anchorZ: -14, spreadRadius: 10, herdId: "herd_horses_north" },
+      // Sunmeadow southeastern ranching pastures
+      { kind: WildlifeKind.COW, count: 3, anchorX: 96, anchorZ: 78, spreadRadius: 14, herdId: "herd_cattle_sunmeadow", preferredBiomes: [TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.BULL, count: 1, anchorX: 98, anchorZ: 76, spreadRadius: 9, herdId: "herd_cattle_sunmeadow", preferredBiomes: [TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.ALPACA, count: 3, anchorX: 66, anchorZ: 88, spreadRadius: 14, herdId: "herd_alpaca_sunmeadow", preferredBiomes: [TerrainBiome.VALLEY, TerrainBiome.FOREST] },
+      { kind: WildlifeKind.HORSE, count: 2, anchorX: 86, anchorZ: 54, spreadRadius: 16, herdId: "herd_horses_sunmeadow", preferredBiomes: [TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.WHITE_HORSE, count: 1, anchorX: 88, anchorZ: 56, spreadRadius: 12, herdId: "herd_horses_sunmeadow", preferredBiomes: [TerrainBiome.VALLEY] },
+      // Coralbay coastal pack animals & town companions
+      { kind: WildlifeKind.DONKEY, count: 2, anchorX: -82, anchorZ: 78, spreadRadius: 14, herdId: "herd_donkey_coralbay", preferredBiomes: [TerrainBiome.BEACH, TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.SHIBA_INU, count: 1, anchorX: -94, anchorZ: 90, spreadRadius: 8, herdId: null, ownerId: null },
+      { kind: WildlifeKind.HUSKY, count: 1, anchorX: 114, anchorZ: -88, spreadRadius: 8, herdId: null, ownerId: null },
       // Settlement Companions near spawn & Everdale well
       { kind: WildlifeKind.HUSKY, count: 1, anchorX: 4, anchorZ: 3, spreadRadius: 6, herdId: null, ownerId: "hero" },
       { kind: WildlifeKind.SHIBA_INU, count: 2, anchorX: 19, anchorZ: 3, spreadRadius: 10, herdId: null, ownerId: null },
-      // Wild Forest & Highland ecosystems
+      // Wild Forest, Rainforest (Veridia) & Highland ecosystems
       {
         kind: WildlifeKind.DEER,
         count: 4,
@@ -56650,6 +56972,15 @@ const EcologyEngine = {
         anchorZ: -26,
         spreadRadius: 24,
         herdId: "herd_deer_forest",
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY]
+      },
+      {
+        kind: WildlifeKind.DEER,
+        count: 4,
+        anchorX: -84,
+        anchorZ: -64,
+        spreadRadius: 26,
+        herdId: "herd_deer_veridia",
         preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY]
       },
       {
@@ -56662,6 +56993,15 @@ const EcologyEngine = {
         preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.HIGHLAND]
       },
       {
+        kind: WildlifeKind.STAG,
+        count: 2,
+        anchorX: -112,
+        anchorZ: -68,
+        spreadRadius: 22,
+        herdId: "herd_deer_veridia",
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.HIGHLAND]
+      },
+      {
         kind: WildlifeKind.FOX,
         count: 3,
         anchorX: -14,
@@ -56671,6 +57011,15 @@ const EcologyEngine = {
         preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY]
       },
       {
+        kind: WildlifeKind.FOX,
+        count: 2,
+        anchorX: -72,
+        anchorZ: 68,
+        spreadRadius: 24,
+        herdId: null,
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.BEACH, TerrainBiome.VALLEY]
+      },
+      {
         kind: WildlifeKind.WOLF,
         count: 3,
         anchorX: 48,
@@ -56678,18 +57027,37 @@ const EcologyEngine = {
         spreadRadius: 26,
         herdId: "pack_wolf_highland",
         preferredBiomes: [TerrainBiome.HIGHLAND, TerrainBiome.MOUNTAIN, TerrainBiome.FOREST]
+      },
+      {
+        kind: WildlifeKind.WOLF,
+        count: 3,
+        anchorX: 102,
+        anchorZ: -68,
+        spreadRadius: 26,
+        herdId: "pack_wolf_frostpeak",
+        preferredBiomes: [TerrainBiome.MOUNTAIN, TerrainBiome.HIGHLAND]
       }
     ];
     if (config.worldType !== WorldType.REALISTIC && config.magicRule !== MagicIntensity.LOW) {
       const wispCount = config.worldType === WorldType.FANTASY ? 4 : 2;
-      plans.push({
-        kind: WildlifeKind.SPIRIT_WISP,
-        count: wispCount,
-        anchorX: 2,
-        anchorZ: -34,
-        spreadRadius: 26,
-        herdId: null
-      });
+      plans.push(
+        {
+          kind: WildlifeKind.SPIRIT_WISP,
+          count: wispCount,
+          anchorX: 2,
+          anchorZ: -34,
+          spreadRadius: 26,
+          herdId: null
+        },
+        {
+          kind: WildlifeKind.SPIRIT_WISP,
+          count: 2,
+          anchorX: -102,
+          anchorZ: -78,
+          spreadRadius: 22,
+          herdId: null
+        }
+      );
     }
     let idSeq = 1;
     for (const plan of plans) {
@@ -56746,8 +57114,9 @@ const EcologyEngine = {
       if (distToPlayer > 64) {
         if (wRng.nextFloat() < 0.04) {
           const ang = wRng.nextFloat() * Math.PI * 2;
-          const nx2 = Math.max(-84, Math.min(84, w.x + Math.cos(ang) * 1.6));
-          const nz2 = Math.max(-84, Math.min(84, w.z + Math.sin(ang) * 1.6));
+          const lim = TerrainEngine.WORLD_HALF_EXTENT - 4;
+          const nx2 = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 1.6));
+          const nz2 = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 1.6));
           const nh2 = TerrainEngine.getHeight(nx2, nz2);
           if (nh2 > TerrainEngine.WATER_LEVEL + 0.35) {
             return {
@@ -56813,8 +57182,9 @@ const EcologyEngine = {
             } else {
               nextState = "WANDER";
               const ang = wRng.nextFloat() * Math.PI * 2;
-              tx = Math.max(-75, Math.min(75, w.x + Math.cos(ang) * 9));
-              tz = Math.max(-75, Math.min(75, w.z + Math.sin(ang) * 9));
+              const lim = TerrainEngine.WORLD_HALF_EXTENT - 6;
+              tx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 9));
+              tz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 9));
             }
           }
         }
@@ -56845,8 +57215,9 @@ const EcologyEngine = {
             nextState = wRng.nextFloat() < 0.3 ? "REST" : "HUNT";
             if (nextState === "HUNT") {
               const ang = wRng.nextFloat() * Math.PI * 2;
-              tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 16));
-              tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 16));
+              const lim = TerrainEngine.WORLD_HALF_EXTENT - 5;
+              tx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 16));
+              tz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 16));
             } else {
               tx = w.x;
               tz = w.z;
@@ -56873,8 +57244,9 @@ const EcologyEngine = {
           nextState = roll < 0.45 ? "GRAZE" : roll < 0.75 ? "WANDER" : "IDLE";
           if (nextState === "WANDER") {
             const ang = wRng.nextFloat() * Math.PI * 2;
-            tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 10));
-            tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 10));
+            const lim = TerrainEngine.WORLD_HALF_EXTENT - 5;
+            tx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 10));
+            tz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 10));
           } else {
             tx = w.x;
             tz = w.z;
@@ -56884,8 +57256,9 @@ const EcologyEngine = {
         if (Math.hypot(tx - w.x, tz - w.z) < 1.2 || nextTimer <= 0) {
           nextTimer = 3 + wRng.nextFloat() * 4;
           const ang = wRng.nextFloat() * Math.PI * 2;
-          tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 10));
-          tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 10));
+          const lim = TerrainEngine.WORLD_HALF_EXTENT - 5;
+          tx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 10));
+          tz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 10));
         }
         nextState = "WANDER";
         nextAnim = "WALK";
@@ -56896,8 +57269,9 @@ const EcologyEngine = {
           const threatX = closeWolf ? closeWolf.x : playerX;
           const threatZ = closeWolf ? closeWolf.z : playerZ;
           const awayAng = Math.atan2(w.z - threatZ, w.x - threatX);
-          tx = Math.max(-82, Math.min(82, w.x + Math.cos(awayAng) * 16));
-          tz = Math.max(-82, Math.min(82, w.z + Math.sin(awayAng) * 16));
+          const fleeLim = TerrainEngine.WORLD_HALF_EXTENT - 4;
+          tx = Math.max(-fleeLim, Math.min(fleeLim, w.x + Math.cos(awayAng) * 16));
+          tz = Math.max(-fleeLim, Math.min(fleeLim, w.z + Math.sin(awayAng) * 16));
           speedMult = 1.65;
           nextState = "FLEE";
           nextAnim = "FLEE";
@@ -56922,8 +57296,9 @@ const EcologyEngine = {
             nextState = "WANDER";
             const ang = wRng.nextFloat() * Math.PI * 2;
             const radius = w.kind === WildlifeKind.HORSE || w.kind === WildlifeKind.WHITE_HORSE ? 14 + wRng.nextFloat() * 14 : 6 + wRng.nextFloat() * 11;
-            const candX = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * radius));
-            const candZ = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * radius));
+            const wanderLim = TerrainEngine.WORLD_HALF_EXTENT - 5;
+            const candX = Math.max(-wanderLim, Math.min(wanderLim, w.x + Math.cos(ang) * radius));
+            const candZ = Math.max(-wanderLim, Math.min(wanderLim, w.z + Math.sin(ang) * radius));
             if (TerrainEngine.getHeight(candX, candZ) > TerrainEngine.WATER_LEVEL + 0.35) {
               tx = candX;
               tz = candZ;
@@ -56984,9 +57359,9 @@ const EcologyEngine = {
 };
 function createRegions(config) {
   const base = [
-    { id: "reg_everdale", name: "Desa Everdale", centerX: 18, centerZ: 0, specialty: "Pertanian & Pertukangan", prosperity: 46 },
-    { id: "reg_oakhaven", name: "Pelabuhan Oakhaven", centerX: -44, centerZ: 16, specialty: "Perkayuan & Perikanan Sungai", prosperity: 42 },
-    { id: "reg_ironcrest", name: "Pos Tambang Ironcrest", centerX: 58, centerZ: -14, specialty: "Bijih Besi & Pandai Besi", prosperity: 44 }
+    { id: "reg_everdale", name: "Desa Everdale", centerX: 18, centerZ: 0, specialty: "Pertanian, Pasar & Pertukangan", prosperity: 52 },
+    { id: "reg_oakhaven", name: "Pelabuhan Oakhaven", centerX: -44, centerZ: 16, specialty: "Perkayuan & Perikanan Sungai", prosperity: 46 },
+    { id: "reg_ironcrest", name: "Pos Tambang Ironcrest", centerX: 58, centerZ: -14, specialty: "Bijih Besi & Pandai Besi", prosperity: 48 }
   ];
   if (config.worldType === WorldType.FANTASY || config.worldType === WorldType.HYBRID || config.civilizationTier === CivilizationTier.ANCIENT_REALMS) {
     base.push({
@@ -56995,9 +57370,43 @@ function createRegions(config) {
       centerX: -2,
       centerZ: -48,
       specialty: "Riset Kristal & Menara Aether",
-      prosperity: 48
+      prosperity: 50
     });
   }
+  base.push(
+    {
+      id: "reg_sunmeadow",
+      name: "Desa Tani Sunmeadow",
+      centerX: 78,
+      centerZ: 72,
+      specialty: "Lumbung Pangan & Peternakan Lembah",
+      prosperity: 50
+    },
+    {
+      id: "reg_coralbay",
+      name: "Teluk Nelayan Coralbay",
+      centerX: -95,
+      centerZ: 88,
+      specialty: "Pelabuhan Pesisir & Perdagangan Teluk",
+      prosperity: 48
+    },
+    {
+      id: "reg_veridia",
+      name: "Ekspedisi Rimba Veridia",
+      centerX: -102,
+      centerZ: -88,
+      specialty: "Reruntuhan Kuno & Herbal Rimba",
+      prosperity: 44
+    },
+    {
+      id: "reg_frostpeak",
+      name: "Benteng Puncak Frostpeak",
+      centerX: 116,
+      centerZ: -92,
+      specialty: "Pos Pengawas Gunung & Tambang Dalam",
+      prosperity: 46
+    }
+  );
   return base;
 }
 function createInitialBuildings(config) {
@@ -57021,6 +57430,7 @@ function createInitialBuildings(config) {
     furniture
   });
   const list = [
+    // === 1. DESA EVERDALE (Central Valley Capital & Trade Hub) ===
     bld("bld_well", BuildingType.WELL, "Sumur Tengah Everdale", 18, 0, "reg_everdale", false, ["Ember Kayu", "Katrol Batu"]),
     bld("bld_house_1", BuildingType.STARTER_HOUSE, "Rumah Warga #1 (Keluarga Ardi)", 12, -6, "reg_everdale", true, ["Tempat Tidur", "Perapian"]),
     bld("bld_house_2", BuildingType.STARTER_HOUSE, "Rumah Warga #2 (Keluarga Sari)", 24, -6, "reg_everdale", false, ["Tempat Tidur", "Meja Makan"]),
@@ -57028,11 +57438,66 @@ function createInitialBuildings(config) {
     bld("bld_farm_1", BuildingType.FARM, "Ladang Gandum Barat", 11, 7, "reg_everdale", false, ["Gudang Alat Tani"]),
     bld("bld_market_1", BuildingType.MARKET, "Pasar Everdale", 18, -10, "reg_everdale", false, ["Kios Pangan", "Kios Material"]),
     bld("bld_quarry_1", BuildingType.QUARRY, "Tambang Batu Timur", 34, -3, "reg_everdale", false, ["Katrol Tambang", "Kereta Batu"]),
+    bld("bld_ever_inn", BuildingType.INN, "Penginapan Lembah Everdale", 10, -15, "reg_everdale", false, ["Meja Jamuan", "Perapian Hangat", "Kamar Pengelana"]),
+    bld("bld_ever_workshop", BuildingType.WORKSHOP, "Bengkel Pertukangan Everdale", 18, 18, "reg_everdale", false, ["Meja Pertukangan", "Rak Perkakas"]),
+    bld("bld_ever_granary", BuildingType.GRANARY, "Lumbung Kincir Everdale", 3, 13, "reg_everdale", false, ["Silo Gandum", "Timbangan Hasil Bumi"]),
+    bld("bld_ever_clinic", BuildingType.CLINIC, "Balai Pengobatan Herbal Everdale", 3, -11, "reg_everdale", false, ["Meja Apotek Herbal", "Ranjang Perawatan"]),
+    bld("bld_ever_lantern_1", BuildingType.LANTERN_POST, "Lentera Alun-Alun Barat", 15, -3, "reg_everdale", false, ["Lentera Minyak"]),
+    bld("bld_ever_lantern_2", BuildingType.LANTERN_POST, "Lentera Alun-Alun Timur", 22, 0.5, "reg_everdale", false, ["Lentera Minyak"]),
+    // === 2. PELABUHAN OAKHAVEN (Western River Port & Timber Settlement) ===
     bld("bld_oak_dock", BuildingType.DOCK, "Dermaga Sungai Oakhaven", -34, 14, "reg_oakhaven", false, ["Perahu Kayu", "Peti Ikan"]),
     bld("bld_oak_house", BuildingType.STARTER_HOUSE, "Rumah Sungai Oakhaven", -44, 16, "reg_oakhaven", false, ["Tempat Tidur", "Jaring Ikan"]),
     bld("bld_oak_shed", BuildingType.STORAGE_SHED, "Gudang Kayu Oakhaven", -48, 22, "reg_oakhaven", false, ["Tumpukan Papan"]),
+    bld("bld_oak_market", BuildingType.MARKET, "Pasar Ikan & Kayu Oakhaven", -41, 7, "reg_oakhaven", false, ["Kios Ikan Segar", "Papan Dagang"]),
+    bld("bld_oak_workshop", BuildingType.WORKSHOP, "Penggergajian Kayu Oakhaven", -53, 12, "reg_oakhaven", false, ["Gergaji Balok", "Rak Kayu"]),
+    bld("bld_oak_house_2", BuildingType.STARTER_HOUSE, "Rumah Nelayan Oakhaven", -51, 3, "reg_oakhaven", false, ["Tempat Tidur", "Dayung Sungai"]),
+    bld("bld_oak_guard", BuildingType.GUARDHOUSE, "Pos Jaga Dermaga Oakhaven", -37, 23, "reg_oakhaven", false, ["Menara Pengawas", "Lentera Sungai"]),
+    bld("bld_oak_lantern", BuildingType.LANTERN_POST, "Lentera Dermaga Oakhaven", -39, 13, "reg_oakhaven", false, ["Lentera Minyak"]),
+    // === 3. POS TAMBANG IRONCREST (Eastern Mountain Mining & Forge Outpost) ===
     bld("bld_iron_forge", BuildingType.FORGE, "Pande Besi Ironcrest", 58, -14, "reg_ironcrest", false, ["Tungku Besi", "Paron Baja"]),
-    bld("bld_iron_house", BuildingType.STARTER_HOUSE, "Barak Penambang Ironcrest", 54, -21, "reg_ironcrest", false, ["Tempat Tidur", "Lentera Tambang"])
+    bld("bld_iron_house", BuildingType.STARTER_HOUSE, "Barak Penambang Ironcrest", 54, -21, "reg_ironcrest", false, ["Tempat Tidur", "Lentera Tambang"]),
+    bld("bld_iron_shed", BuildingType.STORAGE_SHED, "Gudang Bijih Ironcrest", 65, -21, "reg_ironcrest", false, ["Peti Bijih Besi", "Rak Logistik"]),
+    bld("bld_iron_quarry", BuildingType.QUARRY, "Tambang Terbuka Ironcrest", 49, -10, "reg_ironcrest", false, ["Katrol Tambang", "Beliung Baja"]),
+    bld("bld_iron_guard", BuildingType.GUARDHOUSE, "Pos Pengawal Ironcrest", 59, -4, "reg_ironcrest", false, ["Menara Batu", "Rak Senjata"]),
+    bld("bld_iron_house_2", BuildingType.STARTER_HOUSE, "Wisma Pandai Besi Ironcrest", 48, -27, "reg_ironcrest", false, ["Tempat Tidur", "Perapian Batu"]),
+    bld("bld_iron_lantern", BuildingType.LANTERN_POST, "Lentera Tambang Ironcrest", 56, -18, "reg_ironcrest", false, ["Lentera Tambang"]),
+    // === 5. DESA TANI SUNMEADOW (Southeastern Agricultural & Ranching Valley) ===
+    bld("bld_sun_well", BuildingType.WELL, "Sumur Alun-Alun Sunmeadow", 78, 72, "reg_sunmeadow", false, ["Ember Kayu", "Katrol Air"]),
+    bld("bld_sun_granary", BuildingType.GRANARY, "Kincir Lumbung Raya Sunmeadow", 69, 68, "reg_sunmeadow", false, ["Silo Gandum", "Karung Tepung"]),
+    bld("bld_sun_farm_1", BuildingType.FARM, "Ladang Emas Sunmeadow Timur", 87, 77, "reg_sunmeadow", false, ["Gubuk Panen"]),
+    bld("bld_sun_farm_2", BuildingType.FARM, "Ladang Gandum Sunmeadow Selatan", 74, 86, "reg_sunmeadow", false, ["Peralatan Bajak"]),
+    bld("bld_sun_market", BuildingType.MARKET, "Pasar Panen Sunmeadow", 85, 65, "reg_sunmeadow", false, ["Kios Gandum", "Kios Ternak"]),
+    bld("bld_sun_house_1", BuildingType.STARTER_HOUSE, "Rumah Petani Utama Sunmeadow", 68, 76, "reg_sunmeadow", false, ["Tempat Tidur", "Meja Makan"]),
+    bld("bld_sun_house_2", BuildingType.STARTER_HOUSE, "Rumah Peternak Lembah", 93, 69, "reg_sunmeadow", false, ["Tempat Tidur", "Lentera Kandang"]),
+    bld("bld_sun_shed", BuildingType.STORAGE_SHED, "Gudang Hasil Bumi Sunmeadow", 77, 62, "reg_sunmeadow", false, ["Peti Panen", "Jerami"]),
+    bld("bld_sun_guard", BuildingType.GUARDHOUSE, "Pos Jaga Lembah Sunmeadow", 64, 61, "reg_sunmeadow", false, ["Menara Pengawas", "Rak Tombak"]),
+    bld("bld_sun_lantern", BuildingType.LANTERN_POST, "Lentera Alun-Alun Sunmeadow", 79, 68, "reg_sunmeadow", false, ["Lentera Minyak"]),
+    // === 6. TELUK NELAYAN CORALBAY (Southwestern Coastal Harbor & Spice Port) ===
+    bld("bld_coral_well", BuildingType.WELL, "Sumur Pesisir Coralbay", -95, 88, "reg_coralbay", false, ["Ember Kayu"]),
+    bld("bld_coral_dock", BuildingType.DOCK, "Dermaga Teluk Coralbay", -105, 97, "reg_coralbay", false, ["Perahu Pesisir", "Jaring Ikan"]),
+    bld("bld_coral_market", BuildingType.MARKET, "Pasar Rempah Coralbay", -91, 94, "reg_coralbay", false, ["Kios Rempah", "Kios Hasil Laut"]),
+    bld("bld_coral_inn", BuildingType.INN, "Penginapan Angin Laut", -87, 83, "reg_coralbay", false, ["Meja Jamuan", "Kamar Pelaut"]),
+    bld("bld_coral_workshop", BuildingType.WORKSHOP, "Galangan Perahu Coralbay", -98, 79, "reg_coralbay", false, ["Meja Perahu", "Kayu Pesisir"]),
+    bld("bld_coral_house_1", BuildingType.STARTER_HOUSE, "Rumah Nelayan Teluk", -102, 85, "reg_coralbay", false, ["Tempat Tidur", "Jaring"]),
+    bld("bld_coral_house_2", BuildingType.STARTER_HOUSE, "Pondok Pedagang Pesisir", -84, 93, "reg_coralbay", false, ["Tempat Tidur", "Peti Rempah"]),
+    bld("bld_coral_shed", BuildingType.STORAGE_SHED, "Gudang Pelabuhan Coralbay", -97, 96, "reg_coralbay", false, ["Tong Garam", "Peti Niaga"]),
+    bld("bld_coral_guard", BuildingType.GUARDHOUSE, "Pos Mercusuar Coralbay", -110, 90, "reg_coralbay", false, ["Menara Teluk", "Lentera Pantai"]),
+    bld("bld_coral_lantern", BuildingType.LANTERN_POST, "Lentera Teluk Coralbay", -95, 92, "reg_coralbay", false, ["Lentera Pantai"]),
+    // === 7. EKSPEDISI RIMBA VERIDIA (Northwestern Rainforest & Ancient Ruins Outpost) ===
+    bld("bld_veridia_fire", BuildingType.CAMPFIRE, "Api Unggun Ekspedisi Veridia", -102, -88, "reg_veridia", false, ["Kayu Bakar Rimba"]),
+    bld("bld_veridia_clinic", BuildingType.CLINIC, "Pos Herbal & Peneliti Veridia", -94, -84, "reg_veridia", false, ["Meja Botani", "Kuali Ramuan"]),
+    bld("bld_veridia_shed", BuildingType.STORAGE_SHED, "Gudang Artefak Rimba", -107, -81, "reg_veridia", false, ["Peti Artefak", "Catatan Ekspedisi"]),
+    bld("bld_veridia_house", BuildingType.STARTER_HOUSE, "Pondokan Penjelajah Veridia", -97, -96, "reg_veridia", false, ["Tempat Tidur", "Peta Reruntuhan"]),
+    bld("bld_veridia_guard", BuildingType.GUARDHOUSE, "Pos Penjaga Rimba Veridia", -89, -92, "reg_veridia", false, ["Menara Pengintai", "Rak Senjata"]),
+    bld("bld_veridia_lantern", BuildingType.LANTERN_POST, "Lentera Perkemahan Veridia", -99, -86, "reg_veridia", false, ["Lentera Rimba"]),
+    // === 8. BENTENG PUNCAK FROSTPEAK (Northeastern Alpine Watchpost & Deep Mine) ===
+    bld("bld_frost_fire", BuildingType.CAMPFIRE, "Api Unggun Pengawal Frostpeak", 116, -92, "reg_frostpeak", false, ["Tungku Hangat"]),
+    bld("bld_frost_guard", BuildingType.GUARDHOUSE, "Benteng Pengawas Frostpeak", 116, -83, "reg_frostpeak", false, ["Menara Puncak", "Rak Perisai"]),
+    bld("bld_frost_forge", BuildingType.FORGE, "Tungku Baja Puncak Frostpeak", 107, -90, "reg_frostpeak", false, ["Tungku Baja", "Paron Gunung"]),
+    bld("bld_frost_quarry", BuildingType.QUARRY, "Tambang Mineral Frostpeak", 125, -90, "reg_frostpeak", false, ["Katrol Batu", "Kereta Mineral"]),
+    bld("bld_frost_house", BuildingType.STARTER_HOUSE, "Barak Pengawal Frostpeak", 111, -100, "reg_frostpeak", false, ["Tempat Tidur", "Perapian"]),
+    bld("bld_frost_shed", BuildingType.STORAGE_SHED, "Gudang Logistik Frostpeak", 122, -99, "reg_frostpeak", false, ["Peti Perbekalan", "Kayu Bakar"]),
+    bld("bld_frost_lantern", BuildingType.LANTERN_POST, "Lentera Puncak Frostpeak", 116, -88, "reg_frostpeak", false, ["Lentera Suar"])
   ];
   if (config.civilizationTier === CivilizationTier.ANCIENT_REALMS) {
     list.push(
@@ -57044,9 +57509,29 @@ function createInitialBuildings(config) {
   }
   if (config.worldType === WorldType.FANTASY || config.worldType === WorldType.HYBRID || config.civilizationTier === CivilizationTier.ANCIENT_REALMS) {
     list.push(
+      // === 4. BENTENG AETHERION (Northern Highland Crystal Citadel) ===
       bld("bld_aether_spire", BuildingType.AETHER_SPIRE, "Menara Kristal Aetherion", -2, -48, "reg_aetherion", false, [
         "Inti Kristal",
         "Meja Astronomi"
+      ]),
+      bld("bld_aether_clinic", BuildingType.CLINIC, "Balai Penyembuh Aether", 7, -46, "reg_aetherion", false, [
+        "Apotek Aether",
+        "Ranjang Perawatan"
+      ]),
+      bld("bld_aether_house", BuildingType.STARTER_HOUSE, "Wisma Cendekiawan Aetherion", -11, -46, "reg_aetherion", false, [
+        "Pustaka Rune",
+        "Tempat Tidur"
+      ]),
+      bld("bld_aether_guard", BuildingType.GUARDHOUSE, "Menara Pengawal Aetherion", -2, -38, "reg_aetherion", false, [
+        "Menara Pengawas",
+        "Lentera Kristal"
+      ]),
+      bld("bld_aether_lantern", BuildingType.LANTERN_POST, "Lentera Kristal Aetherion", 2, -43, "reg_aetherion", false, [
+        "Lentera Kristal"
+      ]),
+      bld("bld_veridia_spire", BuildingType.AETHER_SPIRE, "Menara Kuno Rimba Veridia", -106, -96, "reg_veridia", false, [
+        "Prasasti Rimba",
+        "Kristal Kuno"
       ])
     );
   }
@@ -57054,7 +57539,7 @@ function createInitialBuildings(config) {
 }
 function createInitialRoads(buildings, config) {
   const well = buildings.find((b) => b.id === "bld_well");
-  const roads = buildings.filter((b) => b.regionId === "reg_everdale" && b.id !== "bld_well").map((b, idx) => ({
+  const roads = buildings.filter((b) => b.regionId === "reg_everdale" && b.id !== "bld_well" && b.type !== BuildingType.LANTERN_POST).map((b, idx) => ({
     id: `road_init_${idx}`,
     x1: well.x,
     z1: well.z,
@@ -57067,8 +57552,34 @@ function createInitialRoads(buildings, config) {
   roads.push({ id: "road_west_bridge", x1: -28, z1: 0, x2: -10, z2: 0, width: 2.6, isBridge: true });
   roads.push({ id: "road_to_oakhaven", x1: -28, z1: 0, x2: -44, z2: 16, width: 1.9, isBridge: false });
   roads.push({ id: "road_to_ironcrest", x1: 34, z1: -3, x2: 58, z2: -14, width: 1.9, isBridge: false });
+  roads.push({ id: "road_oak_dock_lane", x1: -44, z1: 16, x2: -34, z2: 14, width: 1.6, isBridge: false });
+  roads.push({ id: "road_oak_market_lane", x1: -44, z1: 16, x2: -41, z2: 7, width: 1.6, isBridge: false });
+  roads.push({ id: "road_iron_quarry_lane", x1: 58, z1: -14, x2: 49, z2: -10, width: 1.6, isBridge: false });
+  roads.push({ id: "road_iron_barrack_lane", x1: 58, z1: -14, x2: 54, z2: -21, width: 1.6, isBridge: false });
+  roads.push({ id: "road_south_valley_1", x1: 18, z1: 18, x2: 33, z2: 38, width: 1.9, isBridge: false });
+  roads.push({ id: "road_south_valley_2", x1: 33, z1: 38, x2: 43, z2: 58, width: 1.9, isBridge: false });
+  roads.push({ id: "road_east_creek_bridge", x1: 43, z1: 58, x2: 58, z2: 62, width: 2.5, isBridge: true });
+  roads.push({ id: "road_to_sunmeadow", x1: 58, z1: 62, x2: 78, z2: 72, width: 1.9, isBridge: false });
+  roads.push({ id: "road_sunmeadow_market", x1: 78, z1: 72, x2: 85, z2: 65, width: 1.6, isBridge: false });
+  roads.push({ id: "road_sunmeadow_granary", x1: 78, z1: 72, x2: 69, z2: 68, width: 1.6, isBridge: false });
+  roads.push({ id: "road_sunmeadow_farm", x1: 78, z1: 72, x2: 87, z2: 77, width: 1.5, isBridge: false });
+  roads.push({ id: "road_coral_highway_1", x1: -44, z1: 16, x2: -64, z2: 52, width: 1.9, isBridge: false });
+  roads.push({ id: "road_coral_highway_2", x1: -64, z1: 52, x2: -95, z2: 88, width: 1.9, isBridge: false });
+  roads.push({ id: "road_coral_dock_lane", x1: -95, z1: 88, x2: -105, z2: 97, width: 1.6, isBridge: false });
+  roads.push({ id: "road_coral_inn_lane", x1: -95, z1: 88, x2: -87, z2: 83, width: 1.5, isBridge: false });
+  roads.push({ id: "road_oakhaven_north_1", x1: -44, z1: 16, x2: -42, z2: -24, width: 1.8, isBridge: false });
+  roads.push({ id: "road_oakhaven_north_2", x1: -42, z1: -24, x2: -32, z2: -60, width: 1.8, isBridge: false });
+  roads.push({ id: "road_north_river_bridge", x1: -32, z1: -60, x2: -10, z2: -60, width: 2.5, isBridge: true });
+  roads.push({ id: "road_to_veridia_1", x1: -32, z1: -60, x2: -68, z2: -74, width: 1.8, isBridge: false });
+  roads.push({ id: "road_to_veridia_2", x1: -68, z1: -74, x2: -102, z2: -88, width: 1.8, isBridge: false });
+  roads.push({ id: "road_veridia_clinic_lane", x1: -102, z1: -88, x2: -94, z2: -84, width: 1.5, isBridge: false });
+  roads.push({ id: "road_frostpeak_pass_1", x1: 58, z1: -14, x2: 86, z2: -54, width: 1.9, isBridge: false });
+  roads.push({ id: "road_frostpeak_pass_2", x1: 86, z1: -54, x2: 116, z2: -92, width: 1.9, isBridge: false });
+  roads.push({ id: "road_frost_guard_lane", x1: 116, z1: -92, x2: 116, z2: -83, width: 1.6, isBridge: false });
+  roads.push({ id: "road_frost_forge_lane", x1: 116, z1: -92, x2: 107, z2: -90, width: 1.5, isBridge: false });
   if (config.worldType === WorldType.FANTASY || config.worldType === WorldType.HYBRID || config.civilizationTier === CivilizationTier.ANCIENT_REALMS) {
     roads.push({ id: "road_to_aetherion", x1: well.x, z1: well.z, x2: -2, z2: -48, width: 1.9, isBridge: false });
+    roads.push({ id: "road_aetherion_bridge_link", x1: -2, z1: -48, x2: -10, z2: -60, width: 1.8, isBridge: false });
   }
   return roads;
 }
@@ -57089,9 +57600,31 @@ function createInitialCitizens(buildings, config) {
     { id: "npc_13", name: "Bagus", age: 28, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: "bld_oak_house", hhId: "hh_oakhaven", regionId: "reg_oakhaven", skin: 14065522, hair: 2039583 },
     { id: "npc_14", name: "Guntur", age: 41, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.BLACKSMITH, homeId: "bld_iron_house", hhId: "hh_ironcrest", regionId: "reg_ironcrest", skin: 12879445, hair: 2762018 },
     { id: "npc_15", name: "Sinta", age: 30, gender: "Perempuan", stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.MINER, homeId: "bld_iron_house", hhId: "hh_ironcrest", regionId: "reg_ironcrest", skin: 14857612, hair: 4927522 },
-    { id: "npc_16", name: "Wawan", age: 35, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BIJAKSANA, occ: Occupation.MINER, homeId: "bld_iron_house", hhId: "hh_ironcrest", regionId: "reg_ironcrest", skin: 13736298, hair: 2235416 }
+    { id: "npc_16", name: "Wawan", age: 35, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BIJAKSANA, occ: Occupation.MINER, homeId: "bld_iron_house_2", hhId: "hh_ironcrest", regionId: "reg_ironcrest", skin: 13736298, hair: 2235416 },
+    { id: "npc_17", name: "Raka", age: 33, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: "bld_iron_house_2", hhId: "hh_ironcrest", regionId: "reg_ironcrest", skin: 13209441, hair: 1776152 },
+    // Benteng Aetherion scholars & protectors
+    { id: "npc_18", name: "Nadia", age: 32, gender: "Perempuan", stage: LifeStage.ADULT, personality: Personality.BIJAKSANA, occ: Occupation.STUDENT, homeId: "bld_aether_house", hhId: "hh_aetherion", regionId: "reg_aetherion", skin: 15319714, hair: 3023160 },
+    { id: "npc_19", name: "Darma", age: 38, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: "bld_aether_house", hhId: "hh_aetherion", regionId: "reg_aetherion", skin: 13670507, hair: 2434089 },
+    // Desa Tani Sunmeadow farmers, ranchers & trade caravan
+    { id: "npc_20", name: "Bambang", age: 40, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.FARMER, homeId: "bld_sun_house_1", hhId: "hh_sunmeadow_1", regionId: "reg_sunmeadow", partnerId: "npc_21", skin: 13603941, hair: 2497814 },
+    { id: "npc_21", name: "Ratna", age: 35, gender: "Perempuan", stage: LifeStage.ADULT, personality: Personality.RAMAH, occ: Occupation.MERCHANT, homeId: "bld_sun_house_1", hhId: "hh_sunmeadow_1", regionId: "reg_sunmeadow", partnerId: "npc_20", isCaravan: true, skin: 15121300, hair: 4336157 },
+    { id: "npc_22", name: "Yusuf", age: 29, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.FARMER, homeId: "bld_sun_house_2", hhId: "hh_sunmeadow_2", regionId: "reg_sunmeadow", skin: 13999472, hair: 2038293 },
+    { id: "npc_23", name: "Teguh", age: 36, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: "bld_sun_house_2", hhId: "hh_sunmeadow_2", regionId: "reg_sunmeadow", skin: 12879705, hair: 2236445 },
+    // Teluk Nelayan Coralbay coastal traders, shipwrights & guards
+    { id: "npc_24", name: "Bayu", age: 34, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.KREATIF, occ: Occupation.WOODCUTTER, homeId: "bld_coral_house_1", hhId: "hh_coralbay_1", regionId: "reg_coralbay", skin: 13143390, hair: 1841174 },
+    { id: "npc_25", name: "Kirana", age: 28, gender: "Perempuan", stage: LifeStage.ADULT, personality: Personality.RAMAH, occ: Occupation.MERCHANT, homeId: "bld_coral_house_2", hhId: "hh_coralbay_2", regionId: "reg_coralbay", isCaravan: true, skin: 15253144, hair: 3875865 },
+    { id: "npc_26", name: "Galih", age: 31, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: "bld_coral_house_1", hhId: "hh_coralbay_1", regionId: "reg_coralbay", skin: 13736558, hair: 2367001 },
+    // Ekspedisi Rimba Veridia scouts & herbalists
+    { id: "npc_27", name: "Citra", age: 27, gender: "Perempuan", stage: LifeStage.ADULT, personality: Personality.BIJAKSANA, occ: Occupation.MERCHANT, homeId: "bld_veridia_house", hhId: "hh_veridia", regionId: "reg_veridia", skin: 14923405, hair: 3416343 },
+    { id: "npc_28", name: "Agung", age: 35, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: "bld_veridia_house", hhId: "hh_veridia", regionId: "reg_veridia", skin: 13011805, hair: 1972758 },
+    // Benteng Puncak Frostpeak alpine smiths, miners & watchers
+    { id: "npc_29", name: "Bima", age: 39, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.BLACKSMITH, homeId: "bld_frost_house", hhId: "hh_frostpeak", regionId: "reg_frostpeak", skin: 13802609, hair: 2696484 },
+    { id: "npc_30", name: "Laras", age: 30, gender: "Perempuan", stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.MINER, homeId: "bld_frost_house", hhId: "hh_frostpeak", regionId: "reg_frostpeak", skin: 15121558, hair: 4008479 },
+    { id: "npc_31", name: "Surya", age: 42, gender: "Laki-laki", stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: "bld_frost_house", hhId: "hh_frostpeak", regionId: "reg_frostpeak", skin: 12945755, hair: 2828584 }
   ];
-  const seeds = config.civilizationTier === CivilizationTier.FRONTIER_VILLAGE ? allSeeds.slice(0, 10) : allSeeds;
+  const availableBuildings = new Set(buildings.map((b) => b.id));
+  const eligible = allSeeds.filter((s) => availableBuildings.has(s.homeId));
+  const seeds = config.civilizationTier === CivilizationTier.FRONTIER_VILLAGE ? eligible.slice(0, 10) : eligible;
   return seeds.map((s, idx) => {
     const home = buildings.find((b) => b.id === s.homeId);
     const [startX, startZ] = home ? TerrainEngine.getBuildingExteriorSpot(home, (idx % 3 - 1) * 1.1, 1.05) : [
@@ -57142,6 +57675,7 @@ function createInitialCitizens(buildings, config) {
       workSpotX: startX,
       workSpotZ: startZ,
       appearance: NpcLifeSimulator.appearanceForOccupation(baseApp, s.occ, s.stage),
+      birthCooldownDays: 6,
       memoryLog: [`Tinggal di ${(home == null ? void 0 : home.name) ?? "Desa Everdale"} sebagai ${occInfo.displayName}.`]
     };
   });
@@ -57153,12 +57687,16 @@ function createWorldResources(buildings, roads, config) {
     const h = TerrainEngine.getHeight(x, z);
     if (h < TerrainEngine.WATER_LEVEL + 0.45) return false;
     if (Math.hypot(x - TerrainEngine.VILLAGE_CENTER_X, z - TerrainEngine.VILLAGE_CENTER_Z) < 16) return false;
-    if (Math.hypot(x + 44, z - 16) < 11) return false;
-    if (Math.hypot(x - 58, z + 14) < 11) return false;
-    if (Math.hypot(x + 2, z + 48) < 10) return false;
+    if (Math.hypot(x + 44, z - 16) < 12) return false;
+    if (Math.hypot(x - 58, z + 14) < 12) return false;
+    if (Math.hypot(x + 2, z + 48) < 11) return false;
+    if (Math.hypot(x - 78, z - 72) < 16) return false;
+    if (Math.hypot(x + 95, z - 88) < 15) return false;
+    if (Math.hypot(x + 102, z + 88) < 14) return false;
+    if (Math.hypot(x - 116, z + 92) < 15) return false;
     if (Math.hypot(x, z) < 5.5) return false;
-    if (TerrainEngine.isOnRoad(x, z, roads, 1.35)) return false;
-    if (buildings.some((b) => Math.hypot(x - b.x, z - b.z) < 5.5)) return false;
+    if (TerrainEngine.isOnRoad(x, z, roads, 1.45)) return false;
+    if (buildings.some((b) => Math.hypot(x - b.x, z - b.z) < 5.8)) return false;
     nodes.push({
       id: `res_${type.toLowerCase()}_${idx}`,
       type,
@@ -57173,20 +57711,20 @@ function createWorldResources(buildings, roads, config) {
   };
   let placedTrees = 0;
   let attempts = 0;
-  while (placedTrees < 150 && attempts < 1400) {
+  while (placedTrees < 240 && attempts < 2200) {
     attempts++;
-    const x = rng.nextFloat() * 170 - 75;
-    const z = rng.nextFloat() * 170 - 85;
-    if (tryPlace(ResourceNodeType.TREE, x, z, placedTrees, 0.85 + rng.nextFloat() * 0.45)) {
+    const x = rng.nextFloat() * 290 - 145;
+    const z = rng.nextFloat() * 290 - 145;
+    if (tryPlace(ResourceNodeType.TREE, x, z, placedTrees, 0.85 + rng.nextFloat() * 0.48)) {
       placedTrees++;
     }
   }
   let placedShrubs = 0;
   attempts = 0;
-  while (placedShrubs < 230 && attempts < 1600) {
+  while (placedShrubs < 310 && attempts < 2200) {
     attempts++;
-    const x = rng.nextFloat() * 165 - 72;
-    const z = rng.nextFloat() * 165 - 82;
+    const x = rng.nextFloat() * 286 - 143;
+    const z = rng.nextFloat() * 286 - 143;
     const type = placedShrubs % 5 === 0 ? ResourceNodeType.HERB_PATCH : ResourceNodeType.SHRUB;
     if (tryPlace(type, x, z, placedShrubs, 0.8 + rng.nextFloat() * 0.4)) {
       placedShrubs++;
@@ -57194,23 +57732,23 @@ function createWorldResources(buildings, roads, config) {
   }
   let placedRocks = 0;
   attempts = 0;
-  while (placedRocks < 145 && attempts < 1400) {
+  while (placedRocks < 210 && attempts < 2e3) {
     attempts++;
-    const x = placedRocks < 45 ? 26 + rng.nextFloat() * 58 : rng.nextFloat() * 165 - 70;
-    const z = rng.nextFloat() * 155 - 78;
-    const type = placedRocks < 4 ? ResourceNodeType.CAVE_ENTRANCE : placedRocks % 4 === 0 ? ResourceNodeType.ORE_VEIN : ResourceNodeType.STONE_ROCK;
+    const x = placedRocks < 60 ? 30 + rng.nextFloat() * 112 : rng.nextFloat() * 286 - 143;
+    const z = placedRocks < 60 ? -132 + rng.nextFloat() * 124 : rng.nextFloat() * 286 - 143;
+    const type = placedRocks < 5 ? ResourceNodeType.CAVE_ENTRANCE : placedRocks % 4 === 0 ? ResourceNodeType.ORE_VEIN : ResourceNodeType.STONE_ROCK;
     if (tryPlace(type, x, z, placedRocks, 0.9 + rng.nextFloat() * 0.5)) {
       placedRocks++;
     }
   }
   if (config.worldType !== WorldType.REALISTIC && config.magicRule !== MagicIntensity.LOW) {
-    const manaTarget = Math.max(8, Math.floor(18 * MAGIC_INTENSITY_META[config.magicRule].multiplier));
+    const manaTarget = Math.max(12, Math.floor(26 * MAGIC_INTENSITY_META[config.magicRule].multiplier));
     let placedMana = 0;
     attempts = 0;
-    while (placedMana < manaTarget && attempts < 500) {
+    while (placedMana < manaTarget && attempts < 700) {
       attempts++;
-      const x = rng.nextFloat() * 150 - 65;
-      const z = rng.nextFloat() * 150 - 75;
+      const x = rng.nextFloat() * 276 - 138;
+      const z = rng.nextFloat() * 276 - 138;
       if (tryPlace(ResourceNodeType.MANA_SHARD, x, z, placedMana, 0.9 + rng.nextFloat() * 0.4)) {
         placedMana++;
       }
@@ -57222,19 +57760,33 @@ function createWorldResources(buildings, roads, config) {
     { id: "res_near_rock_1", type: ResourceNodeType.STONE_ROCK, x: 6, z: 5.2, y: TerrainEngine.getHeight(6, 5.2), remaining: 4, respawnTimer: 0, scale: 1.05 },
     { id: "res_near_berry_1", type: ResourceNodeType.SHRUB, x: -3.5, z: 4.5, y: TerrainEngine.getHeight(-3.5, 4.5), remaining: 3, respawnTimer: 0, scale: 1 },
     { id: "res_east_cave", type: ResourceNodeType.CAVE_ENTRANCE, x: 44, z: 6, y: TerrainEngine.getHeight(44, 6), remaining: 6, respawnTimer: 0, scale: 1.35 },
-    { id: "res_ironcrest_cave", type: ResourceNodeType.CAVE_ENTRANCE, x: 68, z: -10, y: TerrainEngine.getHeight(68, -10), remaining: 6, respawnTimer: 0, scale: 1.4 }
+    { id: "res_ironcrest_cave", type: ResourceNodeType.CAVE_ENTRANCE, x: 68, z: -10, y: TerrainEngine.getHeight(68, -10), remaining: 6, respawnTimer: 0, scale: 1.4 },
+    { id: "res_frostpeak_cave", type: ResourceNodeType.CAVE_ENTRANCE, x: 132, z: -84, y: TerrainEngine.getHeight(132, -84), remaining: 6, respawnTimer: 0, scale: 1.4 },
+    { id: "res_frostpeak_ore_1", type: ResourceNodeType.ORE_VEIN, x: 129, z: -96, y: TerrainEngine.getHeight(129, -96), remaining: 5, respawnTimer: 0, scale: 1.25 }
   ];
   if (config.worldType !== WorldType.REALISTIC) {
-    guaranteed.push({
-      id: "res_near_mana_1",
-      type: ResourceNodeType.MANA_SHARD,
-      x: 7.5,
-      z: -14.5,
-      y: TerrainEngine.getHeight(7.5, -14.5),
-      remaining: 3,
-      respawnTimer: 0,
-      scale: 1.15
-    });
+    guaranteed.push(
+      {
+        id: "res_near_mana_1",
+        type: ResourceNodeType.MANA_SHARD,
+        x: 7.5,
+        z: -14.5,
+        y: TerrainEngine.getHeight(7.5, -14.5),
+        remaining: 3,
+        respawnTimer: 0,
+        scale: 1.15
+      },
+      {
+        id: "res_veridia_mana_1",
+        type: ResourceNodeType.MANA_SHARD,
+        x: -112,
+        z: -86,
+        y: TerrainEngine.getHeight(-112, -86),
+        remaining: 4,
+        respawnTimer: 0,
+        scale: 1.25
+      }
+    );
   }
   return [...guaranteed, ...nodes];
 }
@@ -58019,7 +58571,15 @@ const EverworldProvider = ({ children }) => {
         [ResourceItem.STONE]: invStone - meta.stoneCost
       };
       const count = prev.buildings.filter((b) => b.type === type).length + 1;
-      const inferredRegionId = placeX < -28 ? "reg_oakhaven" : placeX > 46 ? "reg_ironcrest" : "reg_everdale";
+      let inferredRegionId = "reg_everdale";
+      let bestRegionDist = Number.MAX_VALUE;
+      for (const reg of prev.regions) {
+        const d = Math.hypot(placeX - reg.centerX, placeZ - reg.centerZ);
+        if (d < bestRegionDist) {
+          bestRegionDist = d;
+          inferredRegionId = reg.id;
+        }
+      }
       const built = {
         id: `bld_player_${Date.now()}`,
         type,
@@ -59077,8 +59637,8 @@ const EverworldProvider = ({ children }) => {
         const baseSpeed = p.isSwimming ? 3.4 : isCrouching ? 3.1 * traitSpeedMult : canSprint ? 8.6 * traitSpeedMult : 5.2 * traitSpeedMult;
         const moveX = inputMag > 0.05 ? inX / Math.max(1, inputMag) * baseSpeed * dt : 0;
         const moveZ = inputMag > 0.05 ? inZ / Math.max(1, inputMag) * baseSpeed * dt : 0;
-        let nextX = Math.max(-92, Math.min(92, p.x + moveX));
-        let nextZ = Math.max(-92, Math.min(92, p.z + moveZ));
+        let nextX = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.x + moveX));
+        let nextZ = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.z + moveZ));
         const collidesAt = (cx2, cz2) => {
           if (prev.buildings.some((b) => TerrainEngine.isPointInsideBuilding(cx2, cz2, b, 0.05))) {
             return true;
@@ -59497,14 +60057,14 @@ function useEverworld() {
   if (!ctx) throw new Error("useEverworld must be used within EverworldProvider");
   return ctx;
 }
-const WORLD_MIN = -76;
-const WORLD_MAX = 76;
+const WORLD_MIN = TerrainEngine.WORLD_MIN;
+const WORLD_MAX = TerrainEngine.WORLD_MAX;
 const WORLD_SPAN = WORLD_MAX - WORLD_MIN;
 const InteractiveContinentMap = ({ state, onTapWorldCoords }) => {
   const canvasRef = reactExports.useRef(null);
   const terrainColors = reactExports.useMemo(() => {
-    const cols = 42;
-    const rows = 42;
+    const cols = 56;
+    const rows = 56;
     const grid = [];
     for (let r = 0; r < rows; r++) {
       const row = [];
@@ -59672,8 +60232,8 @@ const InteractiveContinentMap = ({ state, onTapWorldCoords }) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const u = (e.clientX - rect.left) / Math.max(1, rect.width);
     const v = (e.clientY - rect.top) / Math.max(1, rect.height);
-    const wx = Math.max(-75, Math.min(75, WORLD_MIN + u * WORLD_SPAN));
-    const wz = Math.max(-75, Math.min(75, WORLD_MIN + v * WORLD_SPAN));
+    const wx = Math.max(WORLD_MIN + 2, Math.min(WORLD_MAX - 2, WORLD_MIN + u * WORLD_SPAN));
+    const wz = Math.max(WORLD_MIN + 2, Math.min(WORLD_MAX - 2, WORLD_MIN + v * WORLD_SPAN));
     onTapWorldCoords(wx, wz);
   };
   return /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -63662,19 +64222,19 @@ function buildLandmarksGroup() {
   addPart(g, GEO_CONE, pineMat, ax - 2.6, archBaseY + 8.5, az, 2, 2.8, 2);
   addPart(g, GEO_CONE, pineMat, ax + 2.4, archBaseY + 8.3, az + 0.4, 1.8, 2.5, 1.8);
   const vineMat = stdMat(3042094, 0.85);
-  for (const vx of [-2.4, -1.3, 0.2, 1.5, 2.5]) {
+  for (const vx2 of [-2.4, -1.3, 0.2, 1.5, 2.5]) {
     const vine = addPart(
       g,
       GEO_CYL,
       vineMat,
-      ax + vx,
-      archBaseY + 5.2 - Math.abs(vx) * 0.12,
+      ax + vx2,
+      archBaseY + 5.2 - Math.abs(vx2) * 0.12,
       az + 0.9,
       0.12,
       2.3,
       0.12
     );
-    vine.name = `vine_${vx}`;
+    vine.name = `vine_${vx2}`;
   }
   const wx = TerrainEngine.WATERFALL_X;
   const wz = TerrainEngine.WATERFALL_Z;
@@ -63703,8 +64263,101 @@ function buildLandmarksGroup() {
   foam.position.set(wx, TerrainEngine.WATER_LEVEL + 0.07, wz + 0.6);
   foam.scale.set(4.6, 0.1, 4.2);
   g.add(foam);
+  const vx = TerrainEngine.VERIDIA_WATERFALL_X;
+  const vz = TerrainEngine.VERIDIA_WATERFALL_Z;
+  const vTopY = Math.max(TerrainEngine.WATER_LEVEL + 8.5, TerrainEngine.getHeight(vx - 6, vz - 6));
+  const vFallH = vTopY - baseY;
+  const jungleRockMat = stdMat(5661018, 0.91, 0.03);
+  addPart(g, GEO_SPHERE, jungleRockMat, vx - 3.6, baseY + vFallH * 0.48, vz - 3.6, 11.5, vFallH * 1.18, 7.2, 0, 38, 0);
+  addPart(g, GEO_SPHERE, darkRockMat, vx - 4.4, baseY + 1.1, vz + 0.8, 3.4, 2.2, 3, 0, 18, 0);
+  addPart(g, GEO_SPHERE, darkRockMat, vx + 3.2, baseY + 1.2, vz - 1.4, 3.6, 2.4, 3.2, 0, -24, 0);
+  addPart(g, GEO_SPHERE, mossMat, vx - 4.2, baseY + 2, vz + 0.7, 2.7, 0.55, 2.4);
+  addPart(g, GEO_SPHERE, mossMat, vx + 3, baseY + 2.1, vz - 1.3, 2.8, 0.55, 2.4);
+  addPart(g, GEO_SPHERE, mossMat, vx - 3.4, vTopY + 0.3, vz - 3.2, 6.2, 0.85, 4.4);
+  const veridiaFallMat = new MeshStandardMaterial({
+    color: 11466218,
+    emissive: 1462859,
+    emissiveIntensity: 0.68,
+    transparent: true,
+    opacity: 0.82,
+    roughness: 0.14
+  });
+  const veridiaRibbon = addPart(
+    g,
+    GEO_BOX,
+    veridiaFallMat,
+    vx - 0.5,
+    baseY + vFallH * 0.5,
+    vz - 0.5,
+    3.4,
+    vFallH,
+    0.65,
+    0,
+    42,
+    0
+  );
+  veridiaRibbon.name = "veridia_waterfall_ribbon";
+  const veridiaFoam = new Mesh(
+    GEO_CYL,
+    new MeshBasicMaterial({ color: 14679287, transparent: true, opacity: 0.66, depthWrite: false })
+  );
+  veridiaFoam.name = "veridia_waterfall_foam";
+  veridiaFoam.position.set(vx + 0.4, TerrainEngine.WATER_LEVEL + 0.08, vz + 0.4);
+  veridiaFoam.scale.set(5.4, 0.1, 5);
+  g.add(veridiaFoam);
+  const fx = TerrainEngine.FROSTPEAK_ARCH_X;
+  const fz = TerrainEngine.FROSTPEAK_ARCH_Z;
+  const frostBaseY = TerrainEngine.getHeight(fx, fz);
+  const graniteMat = stdMat(7173245, 0.9, 0.05);
+  const snowCapMat = stdMat(15265525, 0.82, 0.02);
+  addPart(g, GEO_SPHERE, graniteMat, fx - 4.8, frostBaseY + 3.6, fz + 2.6, 3.8, 8.2, 3.6);
+  addPart(g, GEO_SPHERE, graniteMat, fx + 4.8, frostBaseY + 3.6, fz - 2.6, 3.8, 8.2, 3.6);
+  addPart(g, GEO_BOX, graniteMat, fx, frostBaseY + 7.4, fz, 12.2, 2.3, 3.5, 0, -28, 0);
+  addPart(g, GEO_BOX, snowCapMat, fx, frostBaseY + 8.65, fz, 11.4, 0.65, 3.2, 0, -28, 0);
+  addPart(g, GEO_SPHERE, darkRockMat, fx - 6, frostBaseY + 0.9, fz + 3.4, 2.8, 1.9, 2.5);
+  addPart(g, GEO_SPHERE, darkRockMat, fx + 6, frostBaseY + 0.9, fz - 3.4, 2.8, 1.9, 2.5);
+  addPart(g, GEO_OCT, graniteMat, fx + 6.4, frostBaseY + 1.2, fz - 1.2, 1.3, 2.4, 1.3);
+  addPart(g, GEO_CYL, stdMat(3817286, 0.45, 0.55), fx + 6.4, frostBaseY + 2.55, fz - 1.2, 1.45, 0.42, 1.45);
+  const frostBeacon = addPart(
+    g,
+    GEO_CONE,
+    stdMat(16754227, 0.2, 0, 15891219, 1.45),
+    fx + 6.4,
+    frostBaseY + 3.35,
+    fz - 1.2,
+    0.85,
+    1.55,
+    0.85
+  );
+  frostBeacon.name = "frostpeak_beacon_flame";
+  const cx = TerrainEngine.CORALBAY_LIGHTHOUSE_X;
+  const cz = TerrainEngine.CORALBAY_LIGHTHOUSE_Z;
+  const coralBaseY = Math.max(TerrainEngine.WATER_LEVEL + 0.4, TerrainEngine.getHeight(cx, cz));
+  const limestoneMat = stdMat(10130310, 0.88, 0.03);
+  const towerPlasterMat = stdMat(15525076, 0.82, 0.03);
+  const roofRedMat = stdMat(10241332, 0.78, 0.04);
+  addPart(g, GEO_OCT, limestoneMat, cx, coralBaseY + 0.5, cz, 5.2, 2.4, 5);
+  addPart(g, GEO_CYL, towerPlasterMat, cx, coralBaseY + 5.2, cz, 3, 7.6, 3);
+  addPart(g, GEO_CYL, roofRedMat, cx, coralBaseY + 6.8, cz, 3.16, 1.25, 3.16);
+  addPart(g, GEO_CYL, stdMat(4994854, 0.82), cx, coralBaseY + 9.15, cz, 3.7, 0.35, 3.7);
+  addPart(g, GEO_CONE, roofRedMat, cx, coralBaseY + 11.4, cz, 3.4, 2.2, 3.4);
+  const lighthouseOrb = addPart(
+    g,
+    GEO_SPHERE,
+    stdMat(16773283, 0.15, 0.1, 16760379, 1.65),
+    cx,
+    coralBaseY + 9.95,
+    cz,
+    1.55,
+    1.55,
+    1.55
+  );
+  lighthouseOrb.name = "coralbay_lighthouse_orb";
   enableShadowHierarchy(g, true, true);
   waterRibbon.castShadow = false;
+  veridiaRibbon.castShadow = false;
+  frostBeacon.castShadow = false;
+  lighthouseOrb.castShadow = false;
   return g;
 }
 function updateConstructionGroup(group, proj) {
@@ -63993,6 +64646,26 @@ function computeBiomeFoliageTint(biome, kind, roll) {
   const b = Math.min(255, Math.round(255 * v * bMult));
   return r << 16 | g << 8 | b;
 }
+function sampleVegetationGroveDensity(x, z) {
+  const n1 = Math.sin(x * 0.042 + z * 0.031) * Math.cos(x * 0.024 - z * 0.047);
+  const n2 = Math.sin(x * 0.095 - z * 0.078 + 1.4) * 0.45;
+  const n3 = Math.cos((x + z) * 0.019 + 0.6) * 0.35;
+  return Math.max(0, Math.min(1, 0.52 + (n1 * 0.5 + n2 * 0.3 + n3 * 0.2) * 0.55));
+}
+function isNearMajorLandmark(x, z) {
+  if (Math.hypot(x - TerrainEngine.ARCH_X, z - TerrainEngine.ARCH_Z) < 6.8) return true;
+  if (Math.hypot(x - TerrainEngine.WATERFALL_X, z - TerrainEngine.WATERFALL_Z) < 7.2) return true;
+  if (Math.hypot(x - TerrainEngine.VERIDIA_WATERFALL_X, z - TerrainEngine.VERIDIA_WATERFALL_Z) < 8.5) {
+    return true;
+  }
+  if (Math.hypot(x - TerrainEngine.FROSTPEAK_ARCH_X, z - TerrainEngine.FROSTPEAK_ARCH_Z) < 7.8) {
+    return true;
+  }
+  if (Math.hypot(x - TerrainEngine.CORALBAY_LIGHTHOUSE_X, z - TerrainEngine.CORALBAY_LIGHTHOUSE_Z) < 6.5) {
+    return true;
+  }
+  return false;
+}
 function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roads, buildings, regions, environmentPreset) {
   const minX = cx * chunkSize;
   const minZ = cz * chunkSize;
@@ -64019,13 +64692,19 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
     }
     const biome = TerrainEngine.getBiome(gx, gz);
     const slope = TerrainEngine.getSlope(gx, gz);
-    const slopeSink = Math.min(0.12, slope * 0.16);
+    if (slope > 0.95) continue;
+    const slopeSink = Math.min(0.14, slope * 0.17);
+    const groveDensity = sampleVegetationGroveDensity(gx, gz);
+    const inVeridiaJungle = Math.hypot(gx + 102, gz + 88) < 44;
     const nearRuin = TROPICAL_RUIN_LANDMARKS.some(
       (ruin) => Math.hypot(gx - ruin.x, gz - ruin.z) < 3.6
     );
     const tiltX = (tiltRoll - 0.5) * 0.09;
     const tiltZ = (vRoll - 0.5) * 0.09;
-    if (i % 9 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND) || i % 13 === 0 && (biome === TerrainBiome.BEACH || biome === TerrainBiome.FOREST) && gy < TerrainEngine.WATER_LEVEL + 1.35) {
+    if (biome === TerrainBiome.MOUNTAIN && gy > 10.2 && i % 6 !== 0) {
+      continue;
+    }
+    if (i % 8 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND) || i % 13 === 0 && (biome === TerrainBiome.BEACH || biome === TerrainBiome.FOREST) && gy < TerrainEngine.WATER_LEVEL + 1.35) {
       const rockVar = Math.floor(vRoll * 5) % 5;
       items.push({
         kind: "ROCK",
@@ -64033,7 +64712,7 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
         y: gy - 0.06 - slopeSink,
         z: gz,
         yaw,
-        scale: 0.68 + sRoll * 0.58,
+        scale: 0.68 + sRoll * 0.62,
         scaleYMult: 0.88 + rRoll * 0.24,
         tiltX: tiltX * 1.4,
         tiltZ: tiltZ * 1.4,
@@ -64045,19 +64724,19 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
     } else if (i % 7 === 0 && biome !== TerrainBiome.MOUNTAIN) {
       let bushAssetId = "bushes";
       let bushVariant = Math.floor(vRoll * 3) % 3;
-      let bushScale = 0.72 + sRoll * 0.36;
-      if (!nearRuin && biome === TerrainBiome.FOREST && i % 21 === 0) {
+      let bushScale = 0.72 + sRoll * 0.38;
+      if (!nearRuin && (biome === TerrainBiome.FOREST || inVeridiaJungle) && i % 21 === 0) {
         bushAssetId = "fallen_log";
         bushVariant = 0;
-        bushScale = 0.78 + sRoll * 0.26;
-      } else if (!nearRuin && (biome === TerrainBiome.FOREST || biome === TerrainBiome.HIGHLAND) && i % 14 === 0) {
+        bushScale = 0.8 + sRoll * 0.28;
+      } else if (!nearRuin && (biome === TerrainBiome.FOREST || biome === TerrainBiome.HIGHLAND || inVeridiaJungle) && i % 14 === 0) {
         bushAssetId = "moss_draped_branch";
         bushVariant = 0;
-        bushScale = 0.8 + sRoll * 0.28;
-      } else if ((biome === TerrainBiome.FOREST || biome === TerrainBiome.BEACH) && rRoll < 0.55) {
+        bushScale = 0.82 + sRoll * 0.28;
+      } else if ((biome === TerrainBiome.FOREST || biome === TerrainBiome.BEACH || inVeridiaJungle) && (rRoll < (inVeridiaJungle ? 0.76 : 0.55) || groveDensity > 0.66)) {
         bushAssetId = "undergrowth_patch";
         bushVariant = 0;
-        bushScale = 0.8 + sRoll * 0.36;
+        bushScale = 0.82 + sRoll * 0.38;
       }
       items.push({
         kind: "BUSH",
@@ -64075,6 +64754,9 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
         variantIndex: bushVariant
       });
     } else if (i % 5 === 0 && (biome === TerrainBiome.VALLEY || biome === TerrainBiome.FOREST)) {
+      if (biome === TerrainBiome.FOREST && groveDensity > 0.78 && rRoll > 0.55) {
+        continue;
+      }
       const useBushFlower = i % 15 === 0;
       const isKindA = rRoll < 0.5;
       const flowerAsset = useBushFlower ? "flower_bushes" : "flowers";
@@ -64085,7 +64767,7 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
         y: gy - 0.01 - slopeSink * 0.6,
         z: gz,
         yaw,
-        scale: (useBushFlower ? 0.76 : 0.82) + sRoll * 0.34,
+        scale: (useBushFlower ? 0.76 : 0.82) + sRoll * 0.36,
         scaleYMult: 0.9 + tiltRoll * 0.2,
         tintHex: computeBiomeFoliageTint(biome, "FLOWER_A", vRoll),
         castShadow: false,
@@ -64096,16 +64778,16 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
       let grassAssetId = "grass";
       let grassVariant = vRoll < 0.45 ? 0 : 1;
       let grassScale = 0.84 + sRoll * 0.54;
-      if (biome === TerrainBiome.FOREST) {
-        const fernCutoff = environmentPreset === EnvironmentPreset.RIVER_ARCHIPELAGO ? 0.65 : 0.45;
+      if (biome === TerrainBiome.FOREST || inVeridiaJungle) {
+        const fernCutoff = inVeridiaJungle || environmentPreset === EnvironmentPreset.RIVER_ARCHIPELAGO ? 0.68 : groveDensity > 0.6 ? 0.54 : 0.42;
         if (rRoll < fernCutoff) {
           grassAssetId = "fern_cluster";
           grassVariant = 0;
-          grassScale = 0.78 + sRoll * 0.44;
-        } else if (rRoll < fernCutoff + 0.18) {
+          grassScale = 0.8 + sRoll * 0.46;
+        } else if (rRoll < fernCutoff + 0.2) {
           grassAssetId = "undergrowth_patch";
           grassVariant = 0;
-          grassScale = 0.72 + sRoll * 0.36;
+          grassScale = 0.74 + sRoll * 0.38;
         }
       } else if (biome === TerrainBiome.BEACH && rRoll < 0.55) {
         grassAssetId = "fern_cluster";
@@ -64132,13 +64814,13 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
       });
     }
   }
-  const treeSlots = Math.max(2, Math.round(grassClusters / 14));
+  const treeSlots = Math.max(3, Math.round(grassClusters / 12));
   for (let t = 0; t < treeSlots; t++) {
     const tx = minX + rng.nextFloat() * chunkSize;
     const tz = minZ + rng.nextFloat() * chunkSize;
     const yaw = rng.nextFloat() * Math.PI * 2;
-    const scale = 0.84 + rng.nextFloat() * 0.44;
-    const yMult = 0.92 + rng.nextFloat() * 0.18;
+    const rawScale = 0.82 + rng.nextFloat() * 0.48;
+    const yMult = 0.92 + rng.nextFloat() * 0.2;
     const tiltRoll = rng.nextFloat();
     const tintRoll = rng.nextFloat();
     const ty = TerrainEngine.getHeight(tx, tz);
@@ -64151,21 +64833,34 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
     if (TROPICAL_RUIN_LANDMARKS.some((ruin) => Math.hypot(tx - ruin.x, tz - ruin.z) < 5.5)) {
       continue;
     }
+    if (isNearMajorLandmark(tx, tz)) continue;
     const biome = TerrainEngine.getBiome(tx, tz);
     const slope = TerrainEngine.getSlope(tx, tz);
     if (slope > 0.72) continue;
+    const groveDensity = sampleVegetationGroveDensity(tx, tz);
+    if (biome === TerrainBiome.MOUNTAIN) {
+      if (ty > 10.6) continue;
+      if (ty > 8.2 && tintRoll > 0.35) continue;
+    } else if (biome === TerrainBiome.VALLEY && groveDensity < 0.34 && tintRoll > 0.38) {
+      continue;
+    } else if (biome === TerrainBiome.FOREST && groveDensity < 0.22 && tintRoll > 0.42) {
+      continue;
+    }
+    const inVeridiaJungle = Math.hypot(tx + 102, tz + 88) < 46;
+    const effectivePreset = inVeridiaJungle ? EnvironmentPreset.RIVER_ARCHIPELAGO : environmentPreset;
     const pick = selectTreeAssetForBiome(
       biome,
       Math.round(tx * 13 + tz * 7 + t),
-      environmentPreset
+      effectivePreset
     );
+    const groveBoost = groveDensity > 0.68 ? 1.12 : groveDensity < 0.32 ? 0.92 : 1;
     items.push({
       kind: "TREE",
       x: tx,
       y: ty - 0.06 - Math.min(0.18, slope * 0.24),
       z: tz,
       yaw,
-      scale,
+      scale: rawScale * groveBoost,
       scaleYMult: yMult,
       tiltX: (tiltRoll - 0.5) * 0.06,
       tiltZ: (tintRoll - 0.5) * 0.06,
@@ -64492,7 +65187,7 @@ class World3DController {
     this.callbacks = callbacks;
     this.scene = new Scene();
     this.scene.environment = bundle.envTexture;
-    this.scene.environmentIntensity = 0.48;
+    this.scene.environmentIntensity = 0.6;
     this.scene.background = this.skyColor;
     this.fog = new FogExp2(5744352, 72e-4);
     this.scene.fog = this.fog;
@@ -64541,10 +65236,10 @@ class World3DController {
       roughness: 0.91,
       metalness: 0.02
     });
-    const waterGeo = new PlaneGeometry(180, 180, 1, 1);
+    const waterGeo = new PlaneGeometry(260, 260, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
     this.waterNormalMap = getWaterNormalTexture();
-    this.waterNormalMap.repeat.set(22, 22);
+    this.waterNormalMap.repeat.set(32, 32);
     const waterMat = new MeshStandardMaterial({
       color: 2258580,
       emissive: 399908,
@@ -65038,6 +65733,7 @@ class World3DController {
         chunkGroup.name = `veg_chunk_${cx}_${cz}`;
         for (const { proto, matrices, tints, castShadow } of batches.values()) {
           if (matrices.length === 0) continue;
+          glbAssetManager.markNatureRendered(proto.assetId);
           for (const part of proto.parts) {
             const inst = new InstancedMesh(part.geometry, part.material, matrices.length);
             inst.userData.sharedGlbResource = true;
@@ -65669,6 +66365,30 @@ class World3DController {
       const pulse = 1 + Math.sin(this.animTime * 5) * 0.14;
       foam.scale.set(4.6 * pulse, 0.1, 4.2 * pulse);
     }
+    const veridiaRibbon = this.landmarksGroup.getObjectByName(
+      "veridia_waterfall_ribbon"
+    );
+    if (veridiaRibbon) {
+      const m = veridiaRibbon.material;
+      m.emissiveIntensity = 0.58 + Math.sin(this.animTime * 5.6 + 1.1) * 0.22;
+    }
+    const veridiaFoam = this.landmarksGroup.getObjectByName("veridia_waterfall_foam");
+    if (veridiaFoam) {
+      const pulse = 1 + Math.sin(this.animTime * 4.8 + 0.7) * 0.15;
+      veridiaFoam.scale.set(5.4 * pulse, 0.1, 5 * pulse);
+    }
+    const frostBeacon = this.landmarksGroup.getObjectByName("frostpeak_beacon_flame");
+    if (frostBeacon) {
+      const flicker = 0.9 + Math.sin(this.animTime * 9.5) * 0.14;
+      frostBeacon.scale.set(0.85 * flicker, 1.55 * flicker, 0.85 * flicker);
+    }
+    const coralBeacon = this.landmarksGroup.getObjectByName(
+      "coralbay_lighthouse_orb"
+    );
+    if (coralBeacon) {
+      const m = coralBeacon.material;
+      m.emissiveIntensity = (isNight ? 2.1 : 1.15) + Math.sin(this.animTime * 2.8) * 0.45;
+    }
     const maxDrawRange = Math.min(MAX_CULL_DISTANCE, quality.buildingRange);
     this.updateTropicalRuinLandmarks(p.x, p.z, maxDrawRange);
     this.updateVillageEnvironmentProps(p.x, p.z, maxDrawRange);
@@ -66206,6 +66926,20 @@ class World3DController {
           z: -16.8,
           yawRad: -1.1,
           preferredClips: ["biceps-curl", "balance-weight-shift-side", "calf-raise"]
+        },
+        {
+          id: "trainer_sunmeadow_guard",
+          x: 72.5,
+          z: 66.2,
+          yawRad: 0.75,
+          preferredClips: ["boxer-shuffle", "arm-circles-small", "balance-slow-march"]
+        },
+        {
+          id: "trainer_frostpeak_watch",
+          x: 112.5,
+          z: -95.2,
+          yawRad: -0.85,
+          preferredClips: ["arms-back-chest-stretch", "biceps-curl", "calf-raise-arm-swing"]
         }
       ];
       for (const spot of placements) {

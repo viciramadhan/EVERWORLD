@@ -2,7 +2,7 @@ import { Building, RoadSegment } from '../model/worldModels';
 import { TerrainEngine } from './terrainEngine';
 
 const CELL_SIZE = 3.0;
-const MAX_EXPANSIONS = 2600;
+const MAX_EXPANSIONS = 3800;
 
 interface PathNode {
   keyStr: string;
@@ -197,7 +197,8 @@ export const NavigationEngine = {
 
         const wx = ngx * CELL_SIZE;
         const wz = ngz * CELL_SIZE;
-        if (Math.abs(wx) > 95 || Math.abs(wz) > 95) continue;
+        const navLimit = TerrainEngine.WORLD_HALF_EXTENT + 2;
+        if (Math.abs(wx) > navLimit || Math.abs(wz) > navLimit) continue;
         if (nKey !== goalKey && isCellBlocked(wx, wz, buildings, roads)) continue;
 
         const stepCost = dx !== 0 && dz !== 0 ? 1.414 : 1.0;

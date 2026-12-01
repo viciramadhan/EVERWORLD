@@ -453,6 +453,33 @@ function computeBiomeFoliageTint(
   return (r << 16) | (g << 8) | b;
 }
 
+function sampleVegetationGroveDensity(x: number, z: number): number {
+  const n1 = Math.sin(x * 0.042 + z * 0.031) * Math.cos(x * 0.024 - z * 0.047);
+  const n2 = Math.sin(x * 0.095 - z * 0.078 + 1.4) * 0.45;
+  const n3 = Math.cos((x + z) * 0.019 + 0.6) * 0.35;
+  return Math.max(0, Math.min(1, 0.52 + (n1 * 0.5 + n2 * 0.3 + n3 * 0.2) * 0.55));
+}
+
+function isNearMajorLandmark(x: number, z: number): boolean {
+  if (Math.hypot(x - TerrainEngine.ARCH_X, z - TerrainEngine.ARCH_Z) < 6.8) return true;
+  if (Math.hypot(x - TerrainEngine.WATERFALL_X, z - TerrainEngine.WATERFALL_Z) < 7.2) return true;
+  if (
+    Math.hypot(x - TerrainEngine.VERIDIA_WATERFALL_X, z - TerrainEngine.VERIDIA_WATERFALL_Z) < 8.5
+  ) {
+    return true;
+  }
+  if (Math.hypot(x - TerrainEngine.FROSTPEAK_ARCH_X, z - TerrainEngine.FROSTPEAK_ARCH_Z) < 7.8) {
+    return true;
+  }
+  if (
+    Math.hypot(x - TerrainEngine.CORALBAY_LIGHTHOUSE_X, z - TerrainEngine.CORALBAY_LIGHTHOUSE_Z) <
+    6.5
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export function generateChunkVegetationPlacements(
   cx: number,
   cz: number,
@@ -499,16 +526,26 @@ export function generateChunkVegetationPlacements(
 
     const biome = TerrainEngine.getBiome(gx, gz);
     const slope = TerrainEngine.getSlope(gx, gz);
-    const slopeSink = Math.min(0.12, slope * 0.16);
+    if (slope > 0.95) continue;
+    const slopeSink = Math.min(0.14, slope * 0.17);
+    const groveDensity = sampleVegetationGroveDensity(gx, gz);
+    const inVeridiaJungle = Math.hypot(gx + 102, gz + 88) < 44;
     const nearRuin = TROPICAL_RUIN_LANDMARKS.some(
       (ruin) => Math.hypot(gx - ruin.x, gz - ruin.z) < 3.6
     );
     const tiltX = (tiltRoll - 0.5) * 0.09;
     const tiltZ = (vRoll - 0.5) * 0.09;
 
+    // Sparse alpine zone above snowline: scatter mostly rocks
+    if (biome === TerrainBiome.MOUNTAIN && gy > 10.2 && i % 6 !== 0) {
+      continue;
+    }
+
     if (
-      (i % 9 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND)) ||
-      (i % 13 === 0 && (biome === TerrainBiome.BEACH || biome === TerrainBiome.FOREST) && gy < TerrainEngine.WATER_LEVEL + 1.35)
+      (i % 8 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND)) ||
+      (i % 13 === 0 &&
+        (biome === TerrainBiome.BEACH || biome === TerrainBiome.FOREST) &&
+        gy < TerrainEngine.WATER_LEVEL + 1.35)
     ) {
       const rockVar = Math.floor(vRoll * 5) % 5;
       items.push({
@@ -517,7 +554,7 @@ export function generateChunkVegetationPlacements(
         y: gy - 0.06 - slopeSink,
         z: gz,
         yaw,
-        scale: 0.68 + sRoll * 0.58,
+        scale: 0.68 + sRoll * 0.62,
         scaleYMult: 0.88 + rRoll * 0.24,
         tiltX: tiltX * 1.4,
         tiltZ: tiltZ * 1.4,
@@ -529,26 +566,26 @@ export function generateChunkVegetationPlacements(
     } else if (i % 7 === 0 && biome !== TerrainBiome.MOUNTAIN) {
       let bushAssetId: NatureAssetId = 'bushes';
       let bushVariant = Math.floor(vRoll * 3) % 3;
-      let bushScale = 0.72 + sRoll * 0.36;
-      if (!nearRuin && biome === TerrainBiome.FOREST && i % 21 === 0) {
+      let bushScale = 0.72 + sRoll * 0.38;
+      if (!nearRuin && (biome === TerrainBiome.FOREST || inVeridiaJungle) && i % 21 === 0) {
         bushAssetId = 'fallen_log';
         bushVariant = 0;
-        bushScale = 0.78 + sRoll * 0.26;
+        bushScale = 0.8 + sRoll * 0.28;
       } else if (
         !nearRuin &&
-        (biome === TerrainBiome.FOREST || biome === TerrainBiome.HIGHLAND) &&
+        (biome === TerrainBiome.FOREST || biome === TerrainBiome.HIGHLAND || inVeridiaJungle) &&
         i % 14 === 0
       ) {
         bushAssetId = 'moss_draped_branch';
         bushVariant = 0;
-        bushScale = 0.8 + sRoll * 0.28;
+        bushScale = 0.82 + sRoll * 0.28;
       } else if (
-        (biome === TerrainBiome.FOREST || biome === TerrainBiome.BEACH) &&
-        rRoll < 0.55
+        (biome === TerrainBiome.FOREST || biome === TerrainBiome.BEACH || inVeridiaJungle) &&
+        (rRoll < (inVeridiaJungle ? 0.76 : 0.55) || groveDensity > 0.66)
       ) {
         bushAssetId = 'undergrowth_patch';
         bushVariant = 0;
-        bushScale = 0.8 + sRoll * 0.36;
+        bushScale = 0.82 + sRoll * 0.38;
       }
       items.push({
         kind: 'BUSH',
@@ -566,6 +603,10 @@ export function generateChunkVegetationPlacements(
         variantIndex: bushVariant,
       });
     } else if (i % 5 === 0 && (biome === TerrainBiome.VALLEY || biome === TerrainBiome.FOREST)) {
+      // Sunlit open glades get slightly more meadow flowers; deep shaded groves keep sparse blooms
+      if (biome === TerrainBiome.FOREST && groveDensity > 0.78 && rRoll > 0.55) {
+        continue;
+      }
       const useBushFlower = i % 15 === 0;
       const isKindA = rRoll < 0.5;
       const flowerAsset: NatureAssetId = useBushFlower ? 'flower_bushes' : 'flowers';
@@ -580,7 +621,7 @@ export function generateChunkVegetationPlacements(
         y: gy - 0.01 - slopeSink * 0.6,
         z: gz,
         yaw,
-        scale: (useBushFlower ? 0.76 : 0.82) + sRoll * 0.34,
+        scale: (useBushFlower ? 0.76 : 0.82) + sRoll * 0.36,
         scaleYMult: 0.9 + tiltRoll * 0.2,
         tintHex: computeBiomeFoliageTint(biome, 'FLOWER_A', vRoll),
         castShadow: false,
@@ -591,16 +632,21 @@ export function generateChunkVegetationPlacements(
       let grassAssetId: NatureAssetId = 'grass';
       let grassVariant = vRoll < 0.45 ? 0 : 1;
       let grassScale = 0.84 + sRoll * 0.54;
-      if (biome === TerrainBiome.FOREST) {
-        const fernCutoff = environmentPreset === EnvironmentPreset.RIVER_ARCHIPELAGO ? 0.65 : 0.45;
+      if (biome === TerrainBiome.FOREST || inVeridiaJungle) {
+        const fernCutoff =
+          inVeridiaJungle || environmentPreset === EnvironmentPreset.RIVER_ARCHIPELAGO
+            ? 0.68
+            : groveDensity > 0.6
+              ? 0.54
+              : 0.42;
         if (rRoll < fernCutoff) {
           grassAssetId = 'fern_cluster';
           grassVariant = 0;
-          grassScale = 0.78 + sRoll * 0.44;
-        } else if (rRoll < fernCutoff + 0.18) {
+          grassScale = 0.8 + sRoll * 0.46;
+        } else if (rRoll < fernCutoff + 0.2) {
           grassAssetId = 'undergrowth_patch';
           grassVariant = 0;
-          grassScale = 0.72 + sRoll * 0.36;
+          grassScale = 0.74 + sRoll * 0.38;
         }
       } else if (biome === TerrainBiome.BEACH && rRoll < 0.55) {
         grassAssetId = 'fern_cluster';
@@ -628,14 +674,14 @@ export function generateChunkVegetationPlacements(
     }
   }
 
-  const treeSlots = Math.max(2, Math.round(grassClusters / 14));
+  const treeSlots = Math.max(3, Math.round(grassClusters / 12));
   for (let t = 0; t < treeSlots; t++) {
     // Always advance PRNG identically regardless of exclusions
     const tx = minX + rng.nextFloat() * chunkSize;
     const tz = minZ + rng.nextFloat() * chunkSize;
     const yaw = rng.nextFloat() * Math.PI * 2;
-    const scale = 0.84 + rng.nextFloat() * 0.44;
-    const yMult = 0.92 + rng.nextFloat() * 0.18;
+    const rawScale = 0.82 + rng.nextFloat() * 0.48;
+    const yMult = 0.92 + rng.nextFloat() * 0.2;
     const tiltRoll = rng.nextFloat();
     const tintRoll = rng.nextFloat();
 
@@ -652,22 +698,42 @@ export function generateChunkVegetationPlacements(
     if (TROPICAL_RUIN_LANDMARKS.some((ruin) => Math.hypot(tx - ruin.x, tz - ruin.z) < 5.5)) {
       continue;
     }
+    if (isNearMajorLandmark(tx, tz)) continue;
 
     const biome = TerrainEngine.getBiome(tx, tz);
     const slope = TerrainEngine.getSlope(tx, tz);
     if (slope > 0.72) continue;
+
+    // Organic grove vs open-glade clustering and alpine timberline tapering
+    const groveDensity = sampleVegetationGroveDensity(tx, tz);
+    if (biome === TerrainBiome.MOUNTAIN) {
+      if (ty > 10.6) continue;
+      if (ty > 8.2 && tintRoll > 0.35) continue;
+    } else if (biome === TerrainBiome.VALLEY && groveDensity < 0.34 && tintRoll > 0.38) {
+      // Preserve natural open sun-lit meadows in valleys
+      continue;
+    } else if (biome === TerrainBiome.FOREST && groveDensity < 0.22 && tintRoll > 0.42) {
+      // Natural sunlit forest clearings between dense tree stands
+      continue;
+    }
+
+    const inVeridiaJungle = Math.hypot(tx + 102, tz + 88) < 46;
+    const effectivePreset = inVeridiaJungle
+      ? EnvironmentPreset.RIVER_ARCHIPELAGO
+      : environmentPreset;
     const pick = selectTreeAssetForBiome(
       biome,
       Math.round(tx * 13 + tz * 7 + t),
-      environmentPreset
+      effectivePreset
     );
+    const groveBoost = groveDensity > 0.68 ? 1.12 : groveDensity < 0.32 ? 0.92 : 1.0;
     items.push({
       kind: 'TREE',
       x: tx,
       y: ty - 0.06 - Math.min(0.18, slope * 0.24),
       z: tz,
       yaw,
-      scale,
+      scale: rawScale * groveBoost,
       scaleYMult: yMult,
       tiltX: (tiltRoll - 0.5) * 0.06,
       tiltZ: (tintRoll - 0.5) * 0.06,
@@ -1150,7 +1216,7 @@ export class World3DController {
 
     this.scene = new THREE.Scene();
     this.scene.environment = bundle.envTexture;
-    this.scene.environmentIntensity = 0.48;
+    this.scene.environmentIntensity = 0.6;
     this.scene.background = this.skyColor;
     this.fog = new THREE.FogExp2(0x57a6e0, 0.0072);
     this.scene.fog = this.fog;
@@ -1208,11 +1274,11 @@ export class World3DController {
       metalness: 0.02,
     });
 
-    // Translucent river/lake plane with procedural normal ripples
-    const waterGeo = new THREE.PlaneGeometry(180, 180, 1, 1);
+    // Translucent river/lake/bay plane with procedural normal ripples sized for expanded world horizons
+    const waterGeo = new THREE.PlaneGeometry(260, 260, 1, 1);
     waterGeo.rotateX(-Math.PI / 2);
     this.waterNormalMap = getWaterNormalTexture();
-    this.waterNormalMap.repeat.set(22, 22);
+    this.waterNormalMap.repeat.set(32, 32);
     const waterMat = new THREE.MeshStandardMaterial({
       color: 0x227694,
       emissive: 0x061a24,
@@ -1873,6 +1939,7 @@ export class World3DController {
         chunkGroup.name = `veg_chunk_${cx}_${cz}`;
         for (const { proto, matrices, tints, castShadow } of batches.values()) {
           if (matrices.length === 0) continue;
+          glbAssetManager.markNatureRendered(proto.assetId);
           for (const part of proto.parts) {
             const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
             inst.userData.sharedGlbResource = true;
@@ -2659,6 +2726,30 @@ export class World3DController {
       const pulse = 1 + Math.sin(this.animTime * 5) * 0.14;
       foam.scale.set(4.6 * pulse, 0.1, 4.2 * pulse);
     }
+    const veridiaRibbon = this.landmarksGroup.getObjectByName(
+      'veridia_waterfall_ribbon'
+    ) as THREE.Mesh | undefined;
+    if (veridiaRibbon) {
+      const m = veridiaRibbon.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = 0.58 + Math.sin(this.animTime * 5.6 + 1.1) * 0.22;
+    }
+    const veridiaFoam = this.landmarksGroup.getObjectByName('veridia_waterfall_foam');
+    if (veridiaFoam) {
+      const pulse = 1 + Math.sin(this.animTime * 4.8 + 0.7) * 0.15;
+      veridiaFoam.scale.set(5.4 * pulse, 0.1, 5.0 * pulse);
+    }
+    const frostBeacon = this.landmarksGroup.getObjectByName('frostpeak_beacon_flame');
+    if (frostBeacon) {
+      const flicker = 0.9 + Math.sin(this.animTime * 9.5) * 0.14;
+      frostBeacon.scale.set(0.85 * flicker, 1.55 * flicker, 0.85 * flicker);
+    }
+    const coralBeacon = this.landmarksGroup.getObjectByName(
+      'coralbay_lighthouse_orb'
+    ) as THREE.Mesh | undefined;
+    if (coralBeacon) {
+      const m = coralBeacon.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = (isNight ? 2.1 : 1.15) + Math.sin(this.animTime * 2.8) * 0.45;
+    }
 
     // 6. Village Plaza, Tropical Ruins Landmarks & Curated Village Environment Props
     const maxDrawRange = Math.min(MAX_CULL_DISTANCE, quality.buildingRange);
@@ -3274,6 +3365,20 @@ export class World3DController {
           z: -16.8,
           yawRad: -1.1,
           preferredClips: ['biceps-curl', 'balance-weight-shift-side', 'calf-raise'],
+        },
+        {
+          id: 'trainer_sunmeadow_guard',
+          x: 72.5,
+          z: 66.2,
+          yawRad: 0.75,
+          preferredClips: ['boxer-shuffle', 'arm-circles-small', 'balance-slow-march'],
+        },
+        {
+          id: 'trainer_frostpeak_watch',
+          x: 112.5,
+          z: -95.2,
+          yawRad: -0.85,
+          preferredClips: ['arms-back-chest-stretch', 'biceps-curl', 'calf-raise-arm-swing'],
         },
       ];
       for (const spot of placements) {

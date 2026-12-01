@@ -717,8 +717,15 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         [ResourceItem.STONE]: invStone - meta.stoneCost,
       };
       const count = prev.buildings.filter((b) => b.type === type).length + 1;
-      const inferredRegionId =
-        placeX < -28 ? 'reg_oakhaven' : placeX > 46 ? 'reg_ironcrest' : 'reg_everdale';
+      let inferredRegionId = 'reg_everdale';
+      let bestRegionDist = Number.MAX_VALUE;
+      for (const reg of prev.regions) {
+        const d = Math.hypot(placeX - reg.centerX, placeZ - reg.centerZ);
+        if (d < bestRegionDist) {
+          bestRegionDist = d;
+          inferredRegionId = reg.id;
+        }
+      }
 
       const built: Building = {
         id: `bld_player_${Date.now()}`,
@@ -1941,8 +1948,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const moveX = inputMag > 0.05 ? (inX / Math.max(1, inputMag)) * baseSpeed * dt : 0;
         const moveZ = inputMag > 0.05 ? (inZ / Math.max(1, inputMag)) * baseSpeed * dt : 0;
 
-        let nextX = Math.max(-92, Math.min(92, p.x + moveX));
-        let nextZ = Math.max(-92, Math.min(92, p.z + moveZ));
+        let nextX = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.x + moveX));
+        let nextZ = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.z + moveZ));
 
         const collidesAt = (cx: number, cz: number): boolean => {
           if (prev.buildings.some((b) => TerrainEngine.isPointInsideBuilding(cx, cz, b, 0.05))) {

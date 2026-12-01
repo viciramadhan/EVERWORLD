@@ -105,7 +105,15 @@ const WorldMinimap: React.FC<WorldMinimapProps> = React.memo(
               ? 'rgba(249,115,22,0.33)'
               : reg.id === 'reg_aetherion'
                 ? 'rgba(167,139,250,0.33)'
-                : 'rgba(86,194,125,0.33)';
+                : reg.id === 'reg_sunmeadow'
+                  ? 'rgba(250,204,21,0.33)'
+                  : reg.id === 'reg_coralbay'
+                    ? 'rgba(45,212,191,0.33)'
+                    : reg.id === 'reg_veridia'
+                      ? 'rgba(34,197,94,0.33)'
+                      : reg.id === 'reg_frostpeak'
+                        ? 'rgba(148,163,184,0.38)'
+                        : 'rgba(86,194,125,0.33)';
         ctx.beginPath();
         ctx.arc(rx, ry, 18, 0, Math.PI * 2);
         ctx.fill();

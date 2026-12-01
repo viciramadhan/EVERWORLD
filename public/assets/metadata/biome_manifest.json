@@ -1,18 +1,19 @@
 {
+  "version": 2,
   "biomes": {
     "FOREST": {
-      "trees": ["birch_trees", "maple_trees", "trees"],
-      "bushes": ["bushes", "flower_bushes"],
-      "groundCover": ["grass", "flowers"],
+      "trees": ["birch_trees", "maple_trees", "trees", "pine_trees", "buttress_root_tree", "jungle_canopy_tree", "palm_sapling"],
+      "bushes": ["bushes", "flower_bushes", "undergrowth_patch", "fallen_log", "moss_draped_branch"],
+      "groundCover": ["grass", "flowers", "fern_cluster"],
       "rocks": ["rocks"],
       "wildlife": ["DEER", "STAG", "FOX", "WOLF"]
     },
     "HIGHLAND": {
-      "trees": ["pine_trees", "dead_trees_a", "birch_trees"],
-      "bushes": ["bushes"],
+      "trees": ["pine_trees", "dead_trees_a", "dead_trees_b", "birch_trees"],
+      "bushes": ["bushes", "fallen_log", "moss_draped_branch"],
       "groundCover": ["grass"],
       "rocks": ["rocks"],
-      "wildlife": ["STAG", "WOLF", "ALPACA"]
+      "wildlife": ["STAG", "WOLF", "ALPACA", "HORSE"]
     },
     "MOUNTAIN": {
       "trees": ["pine_trees", "dead_trees_a", "dead_trees_b"],
@@ -22,18 +23,26 @@
       "wildlife": ["WOLF", "STAG"]
     },
     "BEACH": {
-      "trees": ["palm_trees", "trees"],
-      "bushes": ["bushes"],
-      "groundCover": ["grass"],
+      "trees": ["palm_trees", "palm_sapling", "trees"],
+      "bushes": ["bushes", "undergrowth_patch"],
+      "groundCover": ["grass", "fern_cluster"],
       "rocks": ["rocks"],
-      "wildlife": ["DONKEY", "HORSE"]
+      "wildlife": ["DONKEY", "HORSE", "FOX", "SHIBA_INU"]
     },
     "VALLEY": {
-      "trees": ["trees", "birch_trees", "maple_trees"],
-      "bushes": ["flower_bushes", "bushes"],
-      "groundCover": ["flowers", "grass"],
+      "trees": ["trees", "birch_trees", "maple_trees", "buttress_root_tree"],
+      "bushes": ["flower_bushes", "bushes", "undergrowth_patch"],
+      "groundCover": ["flowers", "grass", "fern_cluster"],
       "rocks": ["rocks"],
       "wildlife": ["COW", "BULL", "ALPACA", "HORSE", "WHITE_HORSE", "DONKEY", "HUSKY", "SHIBA_INU", "DEER"]
+    },
+    "TROPICAL_RUINS": {
+      "trees": ["buttress_root_tree", "jungle_canopy_tree", "palm_sapling"],
+      "bushes": ["undergrowth_patch", "fallen_log", "moss_draped_branch"],
+      "groundCover": ["fern_cluster", "jungle_floor_tile"],
+      "landmarks": ["vine_curtain_ruin", "strangler_fig_on_ruin", "jungle_floor_tile"],
+      "rocks": ["rocks"],
+      "wildlife": ["DEER", "STAG", "FOX", "SPIRIT_WISP"]
     }
   }
 }

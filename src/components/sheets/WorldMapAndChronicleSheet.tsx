@@ -27,8 +27,8 @@ interface WorldMapAndChronicleProps {
   onSimulateTimeSkip: (gameHours: number) => void;
 }
 
-const WORLD_MIN = -76;
-const WORLD_MAX = 76;
+const WORLD_MIN = TerrainEngine.WORLD_MIN;
+const WORLD_MAX = TerrainEngine.WORLD_MAX;
 const WORLD_SPAN = WORLD_MAX - WORLD_MIN;
 
 const InteractiveContinentMap: React.FC<{
@@ -38,8 +38,8 @@ const InteractiveContinentMap: React.FC<{
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const terrainColors = useMemo(() => {
-    const cols = 42;
-    const rows = 42;
+    const cols = 56;
+    const rows = 56;
     const grid: string[][] = [];
     for (let r = 0; r < rows; r++) {
       const row: string[] = [];
@@ -233,8 +233,8 @@ const InteractiveContinentMap: React.FC<{
     const rect = e.currentTarget.getBoundingClientRect();
     const u = (e.clientX - rect.left) / Math.max(1, rect.width);
     const v = (e.clientY - rect.top) / Math.max(1, rect.height);
-    const wx = Math.max(-75, Math.min(75, WORLD_MIN + u * WORLD_SPAN));
-    const wz = Math.max(-75, Math.min(75, WORLD_MIN + v * WORLD_SPAN));
+    const wx = Math.max(WORLD_MIN + 2, Math.min(WORLD_MAX - 2, WORLD_MIN + u * WORLD_SPAN));
+    const wz = Math.max(WORLD_MIN + 2, Math.min(WORLD_MAX - 2, WORLD_MIN + v * WORLD_SPAN));
     onTapWorldCoords(wx, wz);
   };
 

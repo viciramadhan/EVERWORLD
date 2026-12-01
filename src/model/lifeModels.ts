@@ -5,10 +5,10 @@ export const DAYS_PER_HUMAN_YEAR = 12;
 export const SEASON_DAYS = 30;
 export const YEAR_DAYS = 120;
 
-export const ECO_GRID_COLS = 6;
-export const ECO_GRID_ROWS = 6;
-export const ECO_CELL_SIZE = 32;
-export const ECO_WORLD_MIN = -96;
+export const ECO_GRID_COLS = 8;
+export const ECO_GRID_ROWS = 8;
+export const ECO_CELL_SIZE = 40;
+export const ECO_WORLD_MIN = -160;
 
 // ============================================================================
 // PHASE 3: PLANT LIFE CYCLE MODELS

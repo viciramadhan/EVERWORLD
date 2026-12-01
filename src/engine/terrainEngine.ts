@@ -145,6 +145,9 @@ function buildRoadSplineSamples(road: RoadSegment, stepMeters = 0.65): RoadSplin
 
 export const TerrainEngine = {
   CHUNK_SIZE: 128,
+  WORLD_MIN: -156,
+  WORLD_MAX: 156,
+  WORLD_HALF_EXTENT: 156,
   WATER_LEVEL: -2.25,
   VILLAGE_CENTER_X: 18,
   VILLAGE_CENTER_Z: 0,
@@ -152,6 +155,12 @@ export const TerrainEngine = {
   WATERFALL_Z: -34,
   ARCH_X: -15,
   ARCH_Z: -33,
+  VERIDIA_WATERFALL_X: -115,
+  VERIDIA_WATERFALL_Z: -95,
+  FROSTPEAK_ARCH_X: 102,
+  FROSTPEAK_ARCH_Z: -76,
+  CORALBAY_LIGHTHOUSE_X: -114,
+  CORALBAY_LIGHTHOUSE_Z: 104,
   activePreset: EnvironmentPreset.TEMPERATE_VALLEY as EnvironmentPreset,
 
   configure(config: WorldConfig): void {
@@ -207,6 +216,84 @@ export const TerrainEngine = {
     if (distToSpawn < 8) {
       const blend = Math.max(0, Math.min(1, 1 - distToSpawn / 8));
       h = h * (1 - blend * 0.7) + 0.85 * (blend * 0.7);
+    }
+
+    // Outer continent sculpting strictly outside r > 62 so core starter regions remain 100% invariant
+    if (distToSpawn > 62) {
+      const outerT = Math.max(0, Math.min(1, (distToSpawn - 62) / 18));
+      const outerBlend = outerT * outerT * (3 - 2 * outerT);
+
+      // 1. Southeastern fertile valley basin (Sunmeadow around 78, 72) + eastern creek (x ≈ 46..54, z ∈ [52..118])
+      if (z > 48 && z < 126 && x > 32 && x < 72) {
+        const creekCenterX = 50 + Math.sin(z * 0.065) * 4.5;
+        const creekDist = Math.abs(x - creekCenterX);
+        const creekEndFade =
+          Math.max(0, Math.min(1, (z - 48) / 10)) * Math.max(0, Math.min(1, (126 - z) / 12));
+        const creekCarve = Math.exp(-(creekDist * creekDist) / 22) * 3.9 * creekEndFade * outerBlend;
+        h -= creekCarve;
+      }
+
+      const distSunmeadow = Math.hypot(x - 78, z - 72);
+      if (distSunmeadow < 32) {
+        const b = Math.max(0, Math.min(1, 1 - distSunmeadow / 32));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 1.15 * sb;
+      }
+
+      // 2. Southwestern coastal cove & sandy bay (Coralbay town at -96, 89; sheltered cove water at -120, 110)
+      const distCoralCove = Math.hypot(x + 120, z - 110);
+      if (distCoralCove < 30) {
+        const b = Math.max(0, Math.min(1, 1 - distCoralCove / 30));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + (this.WATER_LEVEL - 1.4) * sb;
+      }
+
+      const distCoralTown = Math.hypot(x + 95, z - 88);
+      if (distCoralTown < 26) {
+        const b = Math.max(0, Math.min(1, 1 - distCoralTown / 26));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + (this.WATER_LEVEL + 2.35) * sb;
+      }
+
+      // 3. Northwestern deep jungle plateau & ancient ruins sanctuary (Veridia at -102, -88)
+      const distVeridia = Math.hypot(x + 102, z + 88);
+      if (distVeridia < 30) {
+        const b = Math.max(0, Math.min(1, 1 - distVeridia / 30));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 1.65 * sb;
+      }
+      // Veridia waterfall plunge pool at (-115, -95) & cliff bluff behind (-124, -104)
+      const distVeridiaPool = Math.hypot(x + 115, z + 95);
+      if (distVeridiaPool < 11) {
+        const b = Math.max(0, Math.min(1, 1 - distVeridiaPool / 11));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + (this.WATER_LEVEL - 0.75) * sb;
+      }
+      const distVeridiaCliff = Math.hypot(x + 125, z + 105);
+      if (distVeridiaCliff < 18) {
+        const b = Math.max(0, Math.min(1, 1 - distVeridiaCliff / 18));
+        h += b * b * (3 - 2 * b) * 6.8 * outerBlend;
+      }
+
+      // 4. Northeastern alpine massif & watchpost terrace (Frostpeak at 116, -92)
+      const distFrostPass = Math.hypot(x - 86, z + 54);
+      if (distFrostPass < 24) {
+        const b = Math.max(0, Math.min(1, 1 - distFrostPass / 24));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 3.9 * sb;
+      }
+      const distFrostpeak = Math.hypot(x - 116, z + 92);
+      if (distFrostpeak < 26) {
+        const b = Math.max(0, Math.min(1, 1 - distFrostpeak / 26));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 5.6 * sb;
+      }
+      // Dramatic snow-capped outer ridge northeast of Frostpeak
+      const distAlpineRidge = Math.hypot(x - 140, z + 126);
+      if (distAlpineRidge < 34) {
+        const b = Math.max(0, Math.min(1, 1 - distAlpineRidge / 34));
+        h += b * b * (3 - 2 * b) * 9.2 * mountainAmp * outerBlend;
+      }
     }
 
     return h;
@@ -374,7 +461,16 @@ export const TerrainEngine = {
     const h = this.getHeight(x, z);
     if (h < this.WATER_LEVEL) return TerrainBiome.WATER;
     if (h < this.WATER_LEVEL + 0.85) return TerrainBiome.BEACH;
+    if (Math.hypot(x + 102, z - 94) < 34 && h < this.WATER_LEVEL + 3.2) {
+      return TerrainBiome.BEACH;
+    }
     if (h > 4.4) return TerrainBiome.MOUNTAIN;
+    if (Math.hypot(x + 102, z + 88) < 42 && h < 4.2) {
+      return TerrainBiome.FOREST;
+    }
+    if (Math.hypot(x - 78, z - 72) < 34 && h < 3.4) {
+      return TerrainBiome.VALLEY;
+    }
     if (h > 2.3) return TerrainBiome.HIGHLAND;
     if (Math.hypot(x - this.VILLAGE_CENTER_X, z - this.VILLAGE_CENTER_Z) < 25) return TerrainBiome.VALLEY;
     if (Math.sin(x * 0.08 + z * 0.06) > 0.1) return TerrainBiome.FOREST;

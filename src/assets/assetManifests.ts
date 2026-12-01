@@ -635,6 +635,45 @@ export const VILLAGE_ENVIRONMENT_PROPS: ReadonlyArray<VillageEnvironmentPropPlac
   { id: 'env_lily_river_4', assetId: 'lily_large', x: -24.4, z: -12.4, yawRad: 0.9, targetMeters: 1.2, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 4.1 },
   { id: 'env_lily_lake_1', assetId: 'lily_large', x: 8.2, z: 41.5, yawRad: 0.6, targetMeters: 1.65, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 0.8 },
   { id: 'env_lily_lake_2', assetId: 'lily_large', x: 11.4, z: 43.2, yawRad: 2.2, targetMeters: 1.4, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 2.3 },
+
+  // Ironcrest mining outpost environmental props
+  { id: 'env_sign_ironcrest', assetId: 'sign', x: 46.5, z: -16.5, yawRad: 0.55, targetMeters: 1.8, scaleMode: 'HEIGHT' },
+  { id: 'env_cart_ironcrest', assetId: 'cart', x: 54.0, z: -12.5, yawRad: -0.4, targetMeters: 2.25, scaleMode: 'FOOTPRINT' },
+  { id: 'env_logs_ironcrest', assetId: 'log_stack', x: 61.8, z: -16.8, yawRad: 0.6, targetMeters: 2.0, scaleMode: 'FOOTPRINT' },
+
+  // Aetherion highland ancient monoliths & scholars' plaza
+  { id: 'env_obelisk_aether_w', assetId: 'statue_obelisk', x: -7.5, z: -52.5, yawRad: 0.35, targetMeters: 3.4, scaleMode: 'HEIGHT' },
+  { id: 'env_obelisk_aether_e', assetId: 'statue_obelisk', x: 3.5, z: -52.5, yawRad: -0.35, targetMeters: 3.4, scaleMode: 'HEIGHT' },
+  { id: 'env_bench_aether', assetId: 'bench', x: 2.8, z: -47.2, yawRad: 1.5, targetMeters: 1.85, scaleMode: 'FOOTPRINT' },
+
+  // Sunmeadow farming village & pastoral square
+  { id: 'env_sign_sunmeadow', assetId: 'sign', x: 65.5, z: 66.2, yawRad: 0.5, targetMeters: 1.85, scaleMode: 'HEIGHT' },
+  { id: 'env_gazebo_sunmeadow', assetId: 'gazebo', x: 78.2, z: 77.6, yawRad: 0.15, targetMeters: 4.0, scaleMode: 'FOOTPRINT' },
+  { id: 'env_cart_sunmeadow', assetId: 'cart', x: 74.5, z: 68.5, yawRad: -0.7, targetMeters: 2.35, scaleMode: 'FOOTPRINT' },
+  { id: 'env_hay_sunmeadow_1', assetId: 'hay', x: 81.8, z: 75.2, yawRad: 0.4, targetMeters: 1.55, scaleMode: 'FOOTPRINT' },
+  { id: 'env_hay_sunmeadow_2', assetId: 'hay', x: 73.2, z: 76.2, yawRad: 1.3, targetMeters: 1.45, scaleMode: 'FOOTPRINT' },
+  { id: 'env_bench_sunmeadow', assetId: 'bench', x: 75.0, z: 72.4, yawRad: 2.1, targetMeters: 1.85, scaleMode: 'FOOTPRINT' },
+
+  // Coralbay coastal harbor props & cove water lilies
+  { id: 'env_sign_coralbay', assetId: 'sign', x: -86.5, z: 76.5, yawRad: -0.65, targetMeters: 1.85, scaleMode: 'HEIGHT' },
+  { id: 'env_bench_coralbay', assetId: 'bench', x: -92.2, z: 88.4, yawRad: 0.85, targetMeters: 1.85, scaleMode: 'FOOTPRINT' },
+  { id: 'env_barrel_coralbay', assetId: 'barrel', x: -99.8, z: 91.5, yawRad: 0.3, targetMeters: 0.92, scaleMode: 'HEIGHT' },
+  { id: 'env_crate_coralbay', assetId: 'crate', x: -100.6, z: 92.1, yawRad: -0.25, targetMeters: 0.86, scaleMode: 'HEIGHT' },
+  { id: 'env_logs_coralbay', assetId: 'log_stack', x: -92.4, z: 79.4, yawRad: 0.4, targetMeters: 2.0, scaleMode: 'FOOTPRINT' },
+  { id: 'env_lily_coral_1', assetId: 'lily_large', x: -115.5, z: 105.2, yawRad: 0.9, targetMeters: 1.5, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 0.6 },
+  { id: 'env_lily_coral_2', assetId: 'lily_large', x: -118.2, z: 108.5, yawRad: 2.1, targetMeters: 1.35, scaleMode: 'FOOTPRINT', onWater: true, bobPhase: 2.4 },
+
+  // Veridia rainforest expedition markers & ancient columns
+  { id: 'env_obelisk_veridia', assetId: 'statue_obelisk', x: -98.5, z: -82.0, yawRad: 0.5, targetMeters: 3.3, scaleMode: 'HEIGHT' },
+  { id: 'env_column_veridia', assetId: 'statue_column_damaged', x: -102.8, z: -83.2, yawRad: -0.45, targetMeters: 2.5, scaleMode: 'HEIGHT' },
+  { id: 'env_crate_veridia', assetId: 'crate', x: -104.2, z: -89.6, yawRad: 0.4, targetMeters: 0.86, scaleMode: 'HEIGHT' },
+  { id: 'env_barrel_veridia', assetId: 'barrel', x: -104.8, z: -88.8, yawRad: 0.1, targetMeters: 0.9, scaleMode: 'HEIGHT' },
+
+  // Frostpeak mountain watchpost logistics
+  { id: 'env_sign_frostpeak', assetId: 'sign', x: 106.2, z: -82.5, yawRad: -0.5, targetMeters: 1.8, scaleMode: 'HEIGHT' },
+  { id: 'env_cart_frostpeak', assetId: 'cart', x: 112.2, z: -93.8, yawRad: 0.45, targetMeters: 2.25, scaleMode: 'FOOTPRINT' },
+  { id: 'env_logs_frostpeak', assetId: 'log_stack', x: 120.2, z: -92.4, yawRad: 0.8, targetMeters: 2.0, scaleMode: 'FOOTPRINT' },
+  { id: 'env_bench_frostpeak', assetId: 'bench', x: 118.5, z: -89.6, yawRad: 2.3, targetMeters: 1.8, scaleMode: 'FOOTPRINT' },
 ];
 
 export const NATURE_ASSET_CATALOG: NatureAssetEntry[] = [
@@ -1277,6 +1316,48 @@ export const TROPICAL_RUIN_LANDMARKS: ReadonlyArray<TropicalRuinLandmarkPlacemen
     z: -30.5,
     yawRad: 0.72,
     scale: 1.0,
+    yOffset: -0.04,
+  },
+  // Veridia Ancient Rainforest Temple Courtyard (northwestern rimba around -102, -88)
+  {
+    id: 'ruin_veridia_vine_gate',
+    assetId: 'vine_curtain_ruin',
+    x: -85.0,
+    z: -80.5,
+    yawRad: 0.48,
+    scale: 1.15,
+    yOffset: -0.05,
+    colliders: [
+      { lx: -1.65, lz: 0, radius: 0.58 },
+      { lx: 1.65, lz: 0, radius: 0.58 },
+    ],
+  },
+  {
+    id: 'ruin_veridia_strangler_fig',
+    assetId: 'strangler_fig_on_ruin',
+    x: -112.5,
+    z: -74.5,
+    yawRad: -0.75,
+    scale: 1.1,
+    yOffset: -0.06,
+    colliders: [{ lx: 0, lz: 0, radius: 1.5 }],
+  },
+  {
+    id: 'ruin_veridia_floor_1',
+    assetId: 'jungle_floor_tile',
+    x: -85.8,
+    z: -81.4,
+    yawRad: 0.48,
+    scale: 1.05,
+    yOffset: -0.04,
+  },
+  {
+    id: 'ruin_veridia_floor_2',
+    assetId: 'jungle_floor_tile',
+    x: -102.0,
+    z: -88.0,
+    yawRad: 0.2,
+    scale: 1.15,
     yOffset: -0.04,
   },
 ];

@@ -185,24 +185,42 @@ export const NpcLifeSimulator = {
     let treasury = economy.treasury;
     const events: string[] = [];
 
-    const farm = buildings.find((b) => b.type === BuildingType.FARM);
-    const market = buildings.find((b) => b.type === BuildingType.MARKET);
-    const quarry = buildings.find((b) => b.type === BuildingType.QUARRY);
-    const workshop = buildings.find((b) => b.type === BuildingType.WORKSHOP);
-    const well = buildings.find((b) => b.type === BuildingType.WELL);
-    const guardhouse = buildings.find((b) => b.type === BuildingType.GUARDHOUSE);
-    const dock = buildings.find((b) => b.type === BuildingType.DOCK);
-    const forge = buildings.find((b) => b.type === BuildingType.FORGE);
-    const clinic = buildings.find((b) => b.type === BuildingType.CLINIC);
+    const findBuilding = (type: BuildingType, regionId?: string): Building | undefined =>
+      (regionId ? buildings.find((b) => b.type === type && b.regionId === regionId) : undefined) ??
+      buildings.find((b) => b.type === type);
+
+    const farm = findBuilding(BuildingType.FARM, 'reg_everdale');
+    const market = findBuilding(BuildingType.MARKET, 'reg_everdale');
+    const quarry = findBuilding(BuildingType.QUARRY, 'reg_everdale');
+    const workshop = findBuilding(BuildingType.WORKSHOP, 'reg_everdale');
+    const well = findBuilding(BuildingType.WELL, 'reg_everdale');
+    const guardhouse = findBuilding(BuildingType.GUARDHOUSE, 'reg_everdale');
+    const dock = findBuilding(BuildingType.DOCK, 'reg_oakhaven');
+    const forge = findBuilding(BuildingType.FORGE, 'reg_ironcrest');
+    const clinic = findBuilding(BuildingType.CLINIC, 'reg_everdale');
 
     const spotOf = (bld: Building, lateral = 0, extra = 1.0): [number, number] =>
       TerrainEngine.getSafeBuildingApproachSpot(bld, buildings, roads, lateral, extra);
 
-    const caravanStops: Array<[number, number]> = [
-      market ? spotOf(market, 0, 1.1) : [18, -10],
-      dock ? spotOf(dock, 0, 1.1) : [-34, 14],
-      forge ? spotOf(forge, 0, 1.1) : [58, -14],
+    const sunMarket = findBuilding(BuildingType.MARKET, 'reg_sunmeadow');
+    const coralMarket = findBuilding(BuildingType.MARKET, 'reg_coralbay');
+    const frostForge = findBuilding(BuildingType.FORGE, 'reg_frostpeak');
+
+    const caravanStopSpecs: Array<{ name: string; pos: [number, number] }> = [
+      { name: 'Pasar Everdale', pos: market ? spotOf(market, 0, 1.1) : [18, -10] },
+      { name: 'Pelabuhan Oakhaven', pos: dock ? spotOf(dock, 0, 1.1) : [-34, 14] },
+      { name: 'Pos Tambang Ironcrest', pos: forge ? spotOf(forge, 0, 1.1) : [58, -14] },
     ];
+    if (sunMarket) {
+      caravanStopSpecs.push({ name: 'Pasar Sunmeadow', pos: spotOf(sunMarket, 0, 1.1) });
+    }
+    if (coralMarket) {
+      caravanStopSpecs.push({ name: 'Teluk Coralbay', pos: spotOf(coralMarket, 0, 1.1) });
+    }
+    if (frostForge) {
+      caravanStopSpecs.push({ name: 'Benteng Frostpeak', pos: spotOf(frostForge, 0, 1.1) });
+    }
+    const caravanStops = caravanStopSpecs.map((s) => s.pos);
 
     const hour = getTimeHour(time);
     let backgroundEvaluationsUsed = 0;
@@ -371,15 +389,28 @@ export const NpcLifeSimulator = {
         chosenActionId = utilityOutcome.chosenId;
       }
 
+      const regFarm = findBuilding(BuildingType.FARM, cur.homeRegionId) ?? farm;
+      const regMarket = findBuilding(BuildingType.MARKET, cur.homeRegionId) ?? market;
+      const regQuarry = findBuilding(BuildingType.QUARRY, cur.homeRegionId) ?? quarry;
+      const regWorkshop = findBuilding(BuildingType.WORKSHOP, cur.homeRegionId) ?? workshop;
+      const regWell = findBuilding(BuildingType.WELL, cur.homeRegionId) ?? well;
+      const regGuardhouse = findBuilding(BuildingType.GUARDHOUSE, cur.homeRegionId) ?? guardhouse;
+      const regDock = findBuilding(BuildingType.DOCK, cur.homeRegionId) ?? dock;
+      const regForge = findBuilding(BuildingType.FORGE, cur.homeRegionId) ?? forge;
+      const regClinic = findBuilding(BuildingType.CLINIC, cur.homeRegionId) ?? clinic;
+      const regSpire = findBuilding(BuildingType.AETHER_SPIRE, cur.homeRegionId);
+      const regInn = findBuilding(BuildingType.INN, cur.homeRegionId);
+      const regCenter = regions.find((r) => r.id === cur.homeRegionId);
+
       if (chosenActionId === 'SHELTER_OR_CLINIC' && (isIsolated || isInfected)) {
-        const shelter = clinic ?? home;
+        const shelter = regClinic ?? home;
         if (shelter) {
           [destX, destZ] = spotOf(shelter, lateralSlot, 1.0);
         } else {
           destX = cur.x;
           destZ = cur.z;
         }
-        actionText = clinic ? 'Dirawat & Isolasi di Klinik Herbal' : 'Beristirahat Sakit di Rumah';
+        actionText = regClinic ? 'Dirawat & Isolasi di Klinik Herbal' : 'Beristirahat Sakit di Rumah';
       } else if (chosenActionId === 'REST' && home) {
         [destX, destZ] = spotOf(home, lateralSlot, 0.95);
         actionText =
@@ -393,76 +424,92 @@ export const NpcLifeSimulator = {
         destZ = activeProject.z + 2.2;
         actionText = `Membangun ${activeProject.targetName}`;
       } else if (chosenActionId === 'RETIRE_LEISURE' || isRetired) {
-        const porch = home ?? well;
+        const porch = home ?? regWell;
         if (porch) {
           [destX, destZ] = spotOf(porch, lateralSlot, 1.25);
         } else {
-          destX = 18;
-          destZ = 3.0;
+          destX = regCenter?.centerX ?? 18;
+          destZ = (regCenter?.centerZ ?? 0) + 3.0;
         }
         actionText = 'Menikmati Masa Pensiun';
       } else if (cur.isCaravan) {
-        const stop = caravanStops[caravanIdx % caravanStops.length];
-        const stopName =
-          caravanIdx % caravanStops.length === 0
-            ? 'Pasar Everdale'
-            : caravanIdx % caravanStops.length === 1
-              ? 'Pelabuhan Oakhaven'
-              : 'Pos Tambang Ironcrest';
-        destX = stop[0];
-        destZ = stop[1];
-        actionText = `Karavan Dagang ke ${stopName}`;
+        const stopSpec = caravanStopSpecs[caravanIdx % caravanStopSpecs.length];
+        destX = stopSpec.pos[0];
+        destZ = stopSpec.pos[1];
+        actionText = `Karavan Dagang ke ${stopSpec.name}`;
       } else if (chosenActionId === 'EAT_OR_SOCIAL' || (hour >= 17 && hour <= 20) || newSocial < 32) {
-        const regionCenter = regions.find((r) => r.id === cur.homeRegionId);
-        const hxBase = regionCenter?.centerX ?? well?.x ?? TerrainEngine.VILLAGE_CENTER_X;
-        const hzBase = regionCenter?.centerZ ?? well?.z ?? TerrainEngine.VILLAGE_CENTER_Z;
-        const angle = idx * 0.9 + time.minuteOfDay * 0.01;
-        destX = hxBase + Math.cos(angle) * 3.6;
-        destZ = hzBase + Math.sin(angle) * 3.6;
-        actionText = 'Bersosialisasi dengan Warga';
+        if (regInn && idx % 2 === 0) {
+          [destX, destZ] = spotOf(regInn, lateralSlot, 1.15);
+          actionText = `Berkumpul di ${regInn.name}`;
+        } else {
+          const hxBase = regCenter?.centerX ?? regWell?.x ?? TerrainEngine.VILLAGE_CENTER_X;
+          const hzBase = regCenter?.centerZ ?? regWell?.z ?? TerrainEngine.VILLAGE_CENTER_Z;
+          const angle = idx * 0.9 + time.minuteOfDay * 0.01;
+          destX = hxBase + Math.cos(angle) * 3.6;
+          destZ = hzBase + Math.sin(angle) * 3.6;
+          actionText = 'Bersosialisasi dengan Warga';
+        }
       } else if (cur.homeRegionId === 'reg_oakhaven') {
         if (cur.occupation === Occupation.WOODCUTTER) {
-          destX = -47;
-          destZ = 26;
-          actionText = 'Menebang Kayu Oakhaven';
+          if (regWorkshop) [destX, destZ] = spotOf(regWorkshop, lateralSlot, 1.0);
+          else {
+            destX = -47;
+            destZ = 26;
+          }
+          actionText = 'Mengolah Kayu Oakhaven';
         } else if (cur.occupation === Occupation.GUARD) {
-          destX = -35;
-          destZ = 18;
+          if (regGuardhouse) [destX, destZ] = spotOf(regGuardhouse, lateralSlot, 1.1);
+          else {
+            destX = -35;
+            destZ = 18;
+          }
           actionText = 'Menjaga Dermaga Oakhaven';
-        } else if (dock) {
-          [destX, destZ] = spotOf(dock, lateralSlot, 1.0);
+        } else if (regDock) {
+          [destX, destZ] = spotOf(regDock, lateralSlot, 1.0);
           actionText = 'Mengelola Dermaga Sungai';
         } else {
           destX = -34;
           destZ = 18;
           actionText = 'Mengelola Dermaga Sungai';
         }
-      } else if (cur.homeRegionId === 'reg_ironcrest') {
-        if (cur.occupation === Occupation.BLACKSMITH && forge) {
-          [destX, destZ] = spotOf(forge, lateralSlot, 1.0);
-          actionText = 'Menempa Baja Ironcrest';
+      } else if (cur.homeRegionId === 'reg_ironcrest' || cur.homeRegionId === 'reg_frostpeak') {
+        const regName = cur.homeRegionId === 'reg_frostpeak' ? 'Frostpeak' : 'Ironcrest';
+        if (cur.occupation === Occupation.BLACKSMITH && regForge) {
+          [destX, destZ] = spotOf(regForge, lateralSlot, 1.0);
+          actionText = `Menempa Baja ${regName}`;
+        } else if (cur.occupation === Occupation.GUARD && regGuardhouse) {
+          const patrolAngle = time.minuteOfDay * 0.025 + idx;
+          destX = regGuardhouse.x + Math.cos(patrolAngle) * 7.5;
+          destZ = regGuardhouse.z + Math.sin(patrolAngle) * 7.5;
+          actionText = `Berpatroli Menjaga ${regName}`;
+        } else if (regQuarry) {
+          [destX, destZ] = spotOf(regQuarry, lateralSlot, 1.0);
+          actionText = `Menambang Bijih ${regName}`;
         } else {
-          destX = 64;
-          destZ = -12;
-          actionText = 'Menambang Bijih Besi';
+          destX = (regCenter?.centerX ?? 58) + 6;
+          destZ = (regCenter?.centerZ ?? -14) + 2;
+          actionText = `Menambang Bijih ${regName}`;
         }
       } else {
         switch (cur.occupation) {
           case Occupation.FARMER:
-            if (farm) [destX, destZ] = spotOf(farm, lateralSlot, 0.95);
+            if (regFarm) [destX, destZ] = spotOf(regFarm, lateralSlot, 0.95);
             else {
-              destX = 11;
-              destZ = 11;
+              destX = (regCenter?.centerX ?? 18) - 6;
+              destZ = (regCenter?.centerZ ?? 0) + 6;
             }
-            actionText = 'Mengelola Ladang Gandum';
+            actionText = `Mengelola Ladang ${regCenter?.name ?? 'Lembah'}`;
             break;
           case Occupation.WOODCUTTER:
-            destX = 3;
-            destZ = -15;
-            actionText = 'Menebang Kayu Hutan';
+            if (regWorkshop) [destX, destZ] = spotOf(regWorkshop, lateralSlot, 0.95);
+            else {
+              destX = (regCenter?.centerX ?? 18) - 12;
+              destZ = (regCenter?.centerZ ?? 0) - 12;
+            }
+            actionText = `Mengolah Kayu ${regCenter?.name ?? 'Hutan'}`;
             break;
           case Occupation.MINER:
-            if (quarry) [destX, destZ] = spotOf(quarry, lateralSlot, 0.95);
+            if (regQuarry) [destX, destZ] = spotOf(regQuarry, lateralSlot, 0.95);
             else {
               destX = 34;
               destZ = 1;
@@ -470,16 +517,18 @@ export const NpcLifeSimulator = {
             actionText = 'Menambang Batu & Bijih';
             break;
           case Occupation.MERCHANT:
-            if (market) [destX, destZ] = spotOf(market, lateralSlot, 0.95);
+            if (regMarket) [destX, destZ] = spotOf(regMarket, lateralSlot, 0.95);
+            else if (regClinic) [destX, destZ] = spotOf(regClinic, lateralSlot, 0.95);
             else {
-              destX = 18;
-              destZ = -6;
+              destX = regCenter?.centerX ?? 18;
+              destZ = (regCenter?.centerZ ?? 0) - 5;
             }
-            actionText = 'Berdagang di Pasar Everdale';
+            actionText = `Berdagang di ${regCenter?.name ?? 'Pasar'}`;
             break;
           case Occupation.BLACKSMITH:
-            if (workshop ?? market) [destX, destZ] = spotOf((workshop ?? market)!, lateralSlot, 0.95);
-            else {
+            if (regForge ?? regWorkshop ?? regMarket) {
+              [destX, destZ] = spotOf((regForge ?? regWorkshop ?? regMarket)!, lateralSlot, 0.95);
+            } else {
               destX = 18;
               destZ = 3;
             }
@@ -487,32 +536,39 @@ export const NpcLifeSimulator = {
             break;
           case Occupation.GUARD: {
             const patrolAngle = time.minuteOfDay * 0.025 + idx;
-            destX = (guardhouse?.x ?? TerrainEngine.VILLAGE_CENTER_X) + Math.cos(patrolAngle) * 11;
-            destZ = (guardhouse?.z ?? TerrainEngine.VILLAGE_CENTER_Z) + Math.sin(patrolAngle) * 11;
-            actionText = 'Berpatroli Menjaga Desa';
+            const anchorX = regGuardhouse?.x ?? regCenter?.centerX ?? TerrainEngine.VILLAGE_CENTER_X;
+            const anchorZ = regGuardhouse?.z ?? regCenter?.centerZ ?? TerrainEngine.VILLAGE_CENTER_Z;
+            destX = anchorX + Math.cos(patrolAngle) * 10;
+            destZ = anchorZ + Math.sin(patrolAngle) * 10;
+            actionText = `Berpatroli Menjaga ${regCenter?.name ?? 'Desa'}`;
             break;
           }
           case Occupation.STUDENT:
-            if (well) [destX, destZ] = spotOf(well, lateralSlot, 1.2);
-            else {
-              destX = 18;
-              destZ = 3;
+            if (regSpire) {
+              [destX, destZ] = spotOf(regSpire, lateralSlot, 1.2);
+              actionText = 'Meneliti Kristal Aether';
+            } else if (regWell) {
+              [destX, destZ] = spotOf(regWell, lateralSlot, 1.2);
+              actionText = 'Belajar & Membantu Warga';
+            } else {
+              destX = regCenter?.centerX ?? 18;
+              destZ = (regCenter?.centerZ ?? 0) + 3;
+              actionText = 'Belajar & Membantu Warga';
             }
-            actionText = 'Belajar & Membantu Warga';
             break;
           case Occupation.BUILDER:
-            if (market) [destX, destZ] = spotOf(market, lateralSlot, 1.0);
+            if (regMarket ?? regWorkshop) [destX, destZ] = spotOf((regMarket ?? regWorkshop)!, lateralSlot, 1.0);
             else {
-              destX = 18;
-              destZ = 3;
+              destX = regCenter?.centerX ?? 18;
+              destZ = (regCenter?.centerZ ?? 0) + 3;
             }
             actionText = 'Memeriksa Infrastruktur';
             break;
           default:
-            if (well) [destX, destZ] = spotOf(well, lateralSlot, 1.2);
+            if (regWell) [destX, destZ] = spotOf(regWell, lateralSlot, 1.2);
             else {
-              destX = 18;
-              destZ = 3;
+              destX = regCenter?.centerX ?? 18;
+              destZ = (regCenter?.centerZ ?? 0) + 3;
             }
             actionText = 'Berjalan-jalan Santai';
             break;
@@ -579,9 +635,20 @@ export const NpcLifeSimulator = {
             nextFacingDeg = lerpAngleDeg(cur.facingDeg, desiredDeg, 0.35);
           }
         } else {
-          const bridge = roads.find((r) => r.isBridge);
-          const bridgeMidX = bridge ? (bridge.x1 + bridge.x2) * 0.5 : -19;
-          const bridgeMidZ = bridge ? (bridge.z1 + bridge.z2) * 0.5 : 0;
+          const bridges = roads.filter((r) => r.isBridge);
+          let bestBridge = bridges[0];
+          let bestBridgeScore = Number.MAX_VALUE;
+          for (const br of bridges) {
+            const mx = (br.x1 + br.x2) * 0.5;
+            const mz = (br.z1 + br.z2) * 0.5;
+            const score = Math.hypot(cur.x - mx, cur.z - mz) + Math.hypot(destX - mx, destZ - mz);
+            if (score < bestBridgeScore) {
+              bestBridgeScore = score;
+              bestBridge = br;
+            }
+          }
+          const bridgeMidX = bestBridge ? (bestBridge.x1 + bestBridge.x2) * 0.5 : -19;
+          const bridgeMidZ = bestBridge ? (bestBridge.z1 + bestBridge.z2) * 0.5 : 0;
           const crossesRiver =
             (cur.x < -21 && destX > -12) || (cur.x > -12 && destX < -21);
           const [stepTargetX, stepTargetZ] =
@@ -609,12 +676,7 @@ export const NpcLifeSimulator = {
           }
         }
         if (cur.isCaravan) {
-          const arrivedRegion =
-            caravanIdx % caravanStops.length === 0
-              ? 'Desa Everdale'
-              : caravanIdx % caravanStops.length === 1
-                ? 'Pelabuhan Oakhaven'
-                : 'Pos Tambang Ironcrest';
+          const arrivedRegion = caravanStopSpecs[caravanIdx % caravanStopSpecs.length].name;
           curEconomy = EconomyEngine.processCaravanTrade(curEconomy, cur.name, arrivedRegion);
           food = curEconomy.foodSupply;
           wood = curEconomy.woodSupply;

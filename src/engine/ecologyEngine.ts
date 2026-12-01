@@ -69,11 +69,13 @@ function findValidSpot(
   buildings: Building[],
   preferredBiomes?: TerrainBiome[]
 ): [number, number] | null {
+  const minB = TerrainEngine.WORLD_MIN + 4;
+  const maxB = TerrainEngine.WORLD_MAX - 4;
   for (let i = 0; i < 60; i++) {
     const ang = rng.nextFloat() * Math.PI * 2;
     const rad = Math.sqrt(rng.nextFloat()) * spreadRadius;
-    const x = Math.max(-85, Math.min(85, anchorX + Math.cos(ang) * rad));
-    const z = Math.max(-85, Math.min(85, anchorZ + Math.sin(ang) * rad));
+    const x = Math.max(minB, Math.min(maxB, anchorX + Math.cos(ang) * rad));
+    const z = Math.max(minB, Math.min(maxB, anchorZ + Math.sin(ang) * rad));
     const h = TerrainEngine.getHeight(x, z);
     if (h < TerrainEngine.WATER_LEVEL + 0.45) continue;
     if (buildings.some((b) => TerrainEngine.isPointInsideBuilding(x, z, b, 1.4))) continue;
@@ -92,7 +94,7 @@ export const EcologyEngine = {
     const list: WildlifeEntity[] = [];
 
     const plans: SpeciesSpawnPlan[] = [
-      // Domestic pastures around Everdale farm/market & Oakhaven
+      // Domestic pastures around Everdale & Oakhaven
       { kind: WildlifeKind.COW, count: 3, anchorX: 8, anchorZ: 15, spreadRadius: 12, herdId: 'herd_cattle_everdale' },
       { kind: WildlifeKind.BULL, count: 1, anchorX: 9, anchorZ: 16, spreadRadius: 8, herdId: 'herd_cattle_everdale' },
       { kind: WildlifeKind.ALPACA, count: 3, anchorX: 28, anchorZ: 14, spreadRadius: 14, herdId: 'herd_alpaca_east' },
@@ -100,11 +102,23 @@ export const EcologyEngine = {
       { kind: WildlifeKind.HORSE, count: 2, anchorX: 16, anchorZ: -20, spreadRadius: 16, herdId: 'herd_horses_north' },
       { kind: WildlifeKind.WHITE_HORSE, count: 1, anchorX: 14, anchorZ: -14, spreadRadius: 10, herdId: 'herd_horses_north' },
 
+      // Sunmeadow southeastern ranching pastures
+      { kind: WildlifeKind.COW, count: 3, anchorX: 96, anchorZ: 78, spreadRadius: 14, herdId: 'herd_cattle_sunmeadow', preferredBiomes: [TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.BULL, count: 1, anchorX: 98, anchorZ: 76, spreadRadius: 9, herdId: 'herd_cattle_sunmeadow', preferredBiomes: [TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.ALPACA, count: 3, anchorX: 66, anchorZ: 88, spreadRadius: 14, herdId: 'herd_alpaca_sunmeadow', preferredBiomes: [TerrainBiome.VALLEY, TerrainBiome.FOREST] },
+      { kind: WildlifeKind.HORSE, count: 2, anchorX: 86, anchorZ: 54, spreadRadius: 16, herdId: 'herd_horses_sunmeadow', preferredBiomes: [TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.WHITE_HORSE, count: 1, anchorX: 88, anchorZ: 56, spreadRadius: 12, herdId: 'herd_horses_sunmeadow', preferredBiomes: [TerrainBiome.VALLEY] },
+
+      // Coralbay coastal pack animals & town companions
+      { kind: WildlifeKind.DONKEY, count: 2, anchorX: -82, anchorZ: 78, spreadRadius: 14, herdId: 'herd_donkey_coralbay', preferredBiomes: [TerrainBiome.BEACH, TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.SHIBA_INU, count: 1, anchorX: -94, anchorZ: 90, spreadRadius: 8, herdId: null, ownerId: null },
+      { kind: WildlifeKind.HUSKY, count: 1, anchorX: 114, anchorZ: -88, spreadRadius: 8, herdId: null, ownerId: null },
+
       // Settlement Companions near spawn & Everdale well
       { kind: WildlifeKind.HUSKY, count: 1, anchorX: 4, anchorZ: 3, spreadRadius: 6, herdId: null, ownerId: 'hero' },
       { kind: WildlifeKind.SHIBA_INU, count: 2, anchorX: 19, anchorZ: 3, spreadRadius: 10, herdId: null, ownerId: null },
 
-      // Wild Forest & Highland ecosystems
+      // Wild Forest, Rainforest (Veridia) & Highland ecosystems
       {
         kind: WildlifeKind.DEER,
         count: 4,
@@ -112,6 +126,15 @@ export const EcologyEngine = {
         anchorZ: -26,
         spreadRadius: 24,
         herdId: 'herd_deer_forest',
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY],
+      },
+      {
+        kind: WildlifeKind.DEER,
+        count: 4,
+        anchorX: -84,
+        anchorZ: -64,
+        spreadRadius: 26,
+        herdId: 'herd_deer_veridia',
         preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY],
       },
       {
@@ -124,6 +147,15 @@ export const EcologyEngine = {
         preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.HIGHLAND],
       },
       {
+        kind: WildlifeKind.STAG,
+        count: 2,
+        anchorX: -112,
+        anchorZ: -68,
+        spreadRadius: 22,
+        herdId: 'herd_deer_veridia',
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.HIGHLAND],
+      },
+      {
         kind: WildlifeKind.FOX,
         count: 3,
         anchorX: -14,
@@ -131,6 +163,15 @@ export const EcologyEngine = {
         spreadRadius: 28,
         herdId: null,
         preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY],
+      },
+      {
+        kind: WildlifeKind.FOX,
+        count: 2,
+        anchorX: -72,
+        anchorZ: 68,
+        spreadRadius: 24,
+        herdId: null,
+        preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.BEACH, TerrainBiome.VALLEY],
       },
       {
         kind: WildlifeKind.WOLF,
@@ -141,18 +182,37 @@ export const EcologyEngine = {
         herdId: 'pack_wolf_highland',
         preferredBiomes: [TerrainBiome.HIGHLAND, TerrainBiome.MOUNTAIN, TerrainBiome.FOREST],
       },
+      {
+        kind: WildlifeKind.WOLF,
+        count: 3,
+        anchorX: 102,
+        anchorZ: -68,
+        spreadRadius: 26,
+        herdId: 'pack_wolf_frostpeak',
+        preferredBiomes: [TerrainBiome.MOUNTAIN, TerrainBiome.HIGHLAND],
+      },
     ];
 
     if (config.worldType !== WorldType.REALISTIC && config.magicRule !== MagicIntensity.LOW) {
       const wispCount = config.worldType === WorldType.FANTASY ? 4 : 2;
-      plans.push({
-        kind: WildlifeKind.SPIRIT_WISP,
-        count: wispCount,
-        anchorX: 2,
-        anchorZ: -34,
-        spreadRadius: 26,
-        herdId: null,
-      });
+      plans.push(
+        {
+          kind: WildlifeKind.SPIRIT_WISP,
+          count: wispCount,
+          anchorX: 2,
+          anchorZ: -34,
+          spreadRadius: 26,
+          herdId: null,
+        },
+        {
+          kind: WildlifeKind.SPIRIT_WISP,
+          count: 2,
+          anchorX: -102,
+          anchorZ: -78,
+          spreadRadius: 22,
+          herdId: null,
+        }
+      );
     }
 
     let idSeq = 1;
@@ -240,8 +300,9 @@ export const EcologyEngine = {
       if (distToPlayer > 64) {
         if (wRng.nextFloat() < 0.04) {
           const ang = wRng.nextFloat() * Math.PI * 2;
-          const nx = Math.max(-84, Math.min(84, w.x + Math.cos(ang) * 1.6));
-          const nz = Math.max(-84, Math.min(84, w.z + Math.sin(ang) * 1.6));
+          const lim = TerrainEngine.WORLD_HALF_EXTENT - 4;
+          const nx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 1.6));
+          const nz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 1.6));
           const nh = TerrainEngine.getHeight(nx, nz);
           if (nh > TerrainEngine.WATER_LEVEL + 0.35) {
             return {
@@ -312,8 +373,9 @@ export const EcologyEngine = {
             } else {
               nextState = 'WANDER';
               const ang = wRng.nextFloat() * Math.PI * 2;
-              tx = Math.max(-75, Math.min(75, w.x + Math.cos(ang) * 9));
-              tz = Math.max(-75, Math.min(75, w.z + Math.sin(ang) * 9));
+              const lim = TerrainEngine.WORLD_HALF_EXTENT - 6;
+              tx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 9));
+              tz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 9));
             }
           }
         }
@@ -346,8 +408,9 @@ export const EcologyEngine = {
             nextState = wRng.nextFloat() < 0.3 ? 'REST' : 'HUNT';
             if (nextState === 'HUNT') {
               const ang = wRng.nextFloat() * Math.PI * 2;
-              tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 16));
-              tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 16));
+              const lim = TerrainEngine.WORLD_HALF_EXTENT - 5;
+              tx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 16));
+              tz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 16));
             } else {
               tx = w.x;
               tz = w.z;
@@ -375,8 +438,9 @@ export const EcologyEngine = {
           nextState = roll < 0.45 ? 'GRAZE' : roll < 0.75 ? 'WANDER' : 'IDLE';
           if (nextState === 'WANDER') {
             const ang = wRng.nextFloat() * Math.PI * 2;
-            tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 10));
-            tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 10));
+            const lim = TerrainEngine.WORLD_HALF_EXTENT - 5;
+            tx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 10));
+            tz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 10));
           } else {
             tx = w.x;
             tz = w.z;
@@ -386,8 +450,9 @@ export const EcologyEngine = {
         if (Math.hypot(tx - w.x, tz - w.z) < 1.2 || nextTimer <= 0) {
           nextTimer = 3.0 + wRng.nextFloat() * 4.0;
           const ang = wRng.nextFloat() * Math.PI * 2;
-          tx = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * 10));
-          tz = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * 10));
+          const lim = TerrainEngine.WORLD_HALF_EXTENT - 5;
+          tx = Math.max(-lim, Math.min(lim, w.x + Math.cos(ang) * 10));
+          tz = Math.max(-lim, Math.min(lim, w.z + Math.sin(ang) * 10));
         }
         nextState = 'WANDER';
         nextAnim = 'WALK';
@@ -402,8 +467,9 @@ export const EcologyEngine = {
           const threatX = closeWolf ? closeWolf.x : playerX;
           const threatZ = closeWolf ? closeWolf.z : playerZ;
           const awayAng = Math.atan2(w.z - threatZ, w.x - threatX);
-          tx = Math.max(-82, Math.min(82, w.x + Math.cos(awayAng) * 16));
-          tz = Math.max(-82, Math.min(82, w.z + Math.sin(awayAng) * 16));
+          const fleeLim = TerrainEngine.WORLD_HALF_EXTENT - 4;
+          tx = Math.max(-fleeLim, Math.min(fleeLim, w.x + Math.cos(awayAng) * 16));
+          tz = Math.max(-fleeLim, Math.min(fleeLim, w.z + Math.sin(awayAng) * 16));
           speedMult = 1.65;
           nextState = 'FLEE';
           nextAnim = 'FLEE';
@@ -431,8 +497,9 @@ export const EcologyEngine = {
               w.kind === WildlifeKind.HORSE || w.kind === WildlifeKind.WHITE_HORSE
                 ? 14 + wRng.nextFloat() * 14
                 : 6 + wRng.nextFloat() * 11;
-            const candX = Math.max(-80, Math.min(80, w.x + Math.cos(ang) * radius));
-            const candZ = Math.max(-80, Math.min(80, w.z + Math.sin(ang) * radius));
+            const wanderLim = TerrainEngine.WORLD_HALF_EXTENT - 5;
+            const candX = Math.max(-wanderLim, Math.min(wanderLim, w.x + Math.cos(ang) * radius));
+            const candZ = Math.max(-wanderLim, Math.min(wanderLim, w.z + Math.sin(ang) * radius));
             if (TerrainEngine.getHeight(candX, candZ) > TerrainEngine.WATER_LEVEL + 0.35) {
               tx = candX;
               tz = candZ;

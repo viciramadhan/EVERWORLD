@@ -263,5 +263,72 @@
       "targetHeightMeters": 0.31,
       "targetFootprintMeters": 3.1
     }
+  ],
+  "packD_props": [
+    {
+      "id": "axe_battle",
+      "name": "Kapak Perang Penjaga",
+      "file": "/assets/models/weapon/axe_battle.glb",
+      "sourceFile": "axe_battle.glb",
+      "category": "WEAPON",
+      "targetHeightMeters": 1.05
+    },
+    {
+      "id": "hammer_war",
+      "name": "Palu Tempa & Perang",
+      "file": "/assets/models/weapon/hammer_war.glb",
+      "sourceFile": "hammer_war.glb",
+      "category": "WEAPON",
+      "targetHeightMeters": 0.95
+    },
+    {
+      "id": "training_mannequin",
+      "name": "Boneka Latih Gerak",
+      "file": "/assets/models/desk/training_mannequin.glb",
+      "sourceFile": "training_mannequin.glb",
+      "category": "MANNEQUIN",
+      "targetHeightMeters": 1.85
+    }
+  ],
+  "packE_structures": [
+    { "id": "house_a", "name": "Rumah Kayu Abad Pertengahan A", "file": "/assets/models/village/house_a.glb", "sourceFile": "village/house_a.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.4 },
+    { "id": "house_b", "name": "Rumah Kayu Abad Pertengahan B", "file": "/assets/models/village/house_b.glb", "sourceFile": "village/house_b.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.4 },
+    { "id": "house_c", "name": "Rumah Batu & Kayu C", "file": "/assets/models/village/house_c.glb", "sourceFile": "village/house_c.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.4 },
+    { "id": "inn", "name": "Penginapan & Kedai Desa", "file": "/assets/models/village/inn.glb", "sourceFile": "village/inn.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 7.4 },
+    { "id": "barracks", "name": "Barak & Pos Penjaga", "file": "/assets/models/village/barracks.glb", "sourceFile": "village/barracks.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 6.2 },
+    { "id": "blacksmith", "name": "Pande Besi & Tungku Tempa", "file": "/assets/models/village/blacksmith.glb", "sourceFile": "village/blacksmith.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 6.2 },
+    { "id": "sawmill", "name": "Bengkel Gergaji & Kerajinan", "file": "/assets/models/village/sawmill.glb", "sourceFile": "village/sawmill.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.8 },
+    { "id": "stable", "name": "Kandang & Gudang Desa", "file": "/assets/models/village/stable.glb", "sourceFile": "village/stable.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.2 },
+    { "id": "mill", "name": "Kincir Angin & Lumbung", "file": "/assets/models/village/mill.glb", "sourceFile": "village/mill.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.2 },
+    { "id": "bell_tower", "name": "Menara Lonceng & Puncak Aether", "file": "/assets/models/village/bell_tower.glb", "sourceFile": "village/bell_tower.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 8.6 },
+    { "id": "well", "name": "Sumur Batu Desa", "file": "/assets/models/village/well.glb", "sourceFile": "village/well.glb", "category": "BUILDING", "defaultScaleMode": "HEIGHT", "targetMeters": 3.1 },
+    { "id": "bonfire", "name": "Api Unggun Perkemahan", "file": "/assets/models/village/bonfire.glb", "sourceFile": "village/bonfire.glb", "category": "PROP", "defaultScaleMode": "FOOTPRINT", "targetMeters": 1.9 },
+    { "id": "gazebo", "name": "Pendopo Gazebo Desa", "file": "/assets/models/village/gazebo.glb", "sourceFile": "village/gazebo.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 4.2 },
+    { "id": "market_stand_a", "name": "Kios Pasar Kain A", "file": "/assets/models/village/market_stand_a.glb", "sourceFile": "village/market_stand_a.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 3.3 },
+    { "id": "market_stand_b", "name": "Kios Pasar Kain B", "file": "/assets/models/village/market_stand_b.glb", "sourceFile": "village/market_stand_b.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 3.3 },
+    { "id": "cart", "name": "Gerobak Kayu Niaga", "file": "/assets/models/village/cart.glb", "sourceFile": "village/cart.glb", "category": "PROP", "defaultScaleMode": "FOOTPRINT", "targetMeters": 2.35 },
+    { "id": "hay", "name": "Tumpukan Jerami Ladang", "file": "/assets/models/village/hay.glb", "sourceFile": "village/hay.glb", "category": "FARM", "defaultScaleMode": "FOOTPRINT", "targetMeters": 1.45 },
+    { "id": "barrel", "name": "Tong Kayu Desa", "file": "/assets/models/village/barrel.glb", "sourceFile": "village/barrel.glb", "category": "PROP", "defaultScaleMode": "HEIGHT", "targetMeters": 0.92 },
+    { "id": "crate", "name": "Peti Kayu Logistik", "file": "/assets/models/village/crate.glb", "sourceFile": "village/crate.glb", "category": "PROP", "defaultScaleMode": "HEIGHT", "targetMeters": 0.86 },
+    { "id": "cauldron", "name": "Kuali Ramuan Herbal", "file": "/assets/models/village/cauldron.glb", "sourceFile": "village/cauldron.glb", "category": "PROP", "defaultScaleMode": "HEIGHT", "targetMeters": 0.95 },
+    { "id": "bench", "name": "Bangku Kayu Alun-Alun", "file": "/assets/models/village/bench.glb", "sourceFile": "village/bench.glb", "category": "PROP", "defaultScaleMode": "FOOTPRINT", "targetMeters": 1.85 },
+    { "id": "fence", "name": "Pagar Kayu Perdesaan", "file": "/assets/models/village/fence.glb", "sourceFile": "village/fence.glb", "category": "PROP", "defaultScaleMode": "FOOTPRINT", "targetMeters": 2.4 },
+    { "id": "crops_wheat_a", "name": "Tanaman Gandum Muda", "file": "/assets/models/envkit/crops_wheat_a.glb", "sourceFile": "envkit/crops_wheat_a.glb", "category": "FARM", "defaultScaleMode": "HEIGHT", "targetMeters": 0.72 },
+    { "id": "crops_wheat_b", "name": "Tanaman Gandum Matang", "file": "/assets/models/envkit/crops_wheat_b.glb", "sourceFile": "envkit/crops_wheat_b.glb", "category": "FARM", "defaultScaleMode": "HEIGHT", "targetMeters": 0.95 },
+    { "id": "crop_pumpkin", "name": "Kebun Labu Desa", "file": "/assets/models/envkit/crop_pumpkin.glb", "sourceFile": "envkit/crop_pumpkin.glb", "category": "FARM", "defaultScaleMode": "HEIGHT", "targetMeters": 0.62 },
+    { "id": "canoe", "name": "Perahu Kano Kayu", "file": "/assets/models/envkit/canoe.glb", "sourceFile": "envkit/canoe.glb", "category": "WATERFRONT", "defaultScaleMode": "FOOTPRINT", "targetMeters": 3.1 },
+    { "id": "canoe_paddle", "name": "Dayung Kayu Sungai", "file": "/assets/models/envkit/canoe_paddle.glb", "sourceFile": "envkit/canoe_paddle.glb", "category": "WATERFRONT", "defaultScaleMode": "HEIGHT", "targetMeters": 1.55 },
+    { "id": "cliff_cave_stone", "name": "Gerbang Gua Tebing Batu", "file": "/assets/models/envkit/cliff_cave_stone.glb", "sourceFile": "envkit/cliff_cave_stone.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.2 },
+    { "id": "log_stack", "name": "Tumpukan Balok Kayu", "file": "/assets/models/envkit/log_stack.glb", "sourceFile": "envkit/log_stack.glb", "category": "PROP", "defaultScaleMode": "FOOTPRINT", "targetMeters": 2.1 },
+    { "id": "stump_round", "name": "Tunggul Pohon Hutan", "file": "/assets/models/envkit/stump_round.glb", "sourceFile": "envkit/stump_round.glb", "category": "PROP", "defaultScaleMode": "FOOTPRINT", "targetMeters": 1.15 },
+    { "id": "tent_open", "name": "Tenda Kemah Penambang", "file": "/assets/models/envkit/tent_open.glb", "sourceFile": "envkit/tent_open.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 3.4 },
+    { "id": "statue_obelisk", "name": "Obelisk Batu Monumen", "file": "/assets/models/envkit/statue_obelisk.glb", "sourceFile": "envkit/statue_obelisk.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 3.1 },
+    { "id": "statue_column_damaged", "name": "Pilar Batu Reruntuhan", "file": "/assets/models/envkit/statue_column_damaged.glb", "sourceFile": "envkit/statue_column_damaged.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 2.5 },
+    { "id": "lily_large", "name": "Teratai Sungai Lebar", "file": "/assets/models/envkit/lily_large.glb", "sourceFile": "envkit/lily_large.glb", "category": "WATERFRONT", "defaultScaleMode": "FOOTPRINT", "targetMeters": 1.35 },
+    { "id": "sign", "name": "Papan Penunjuk Jalan Kayu", "file": "/assets/models/envkit/sign.glb", "sourceFile": "envkit/sign.glb", "category": "PROP", "defaultScaleMode": "HEIGHT", "targetMeters": 1.75 },
+    { "id": "bridge_wood", "name": "Jembatan Papan Kayu Sungai", "file": "/assets/models/envkit/bridge_wood.glb", "sourceFile": "envkit/bridge_wood.glb", "category": "WATERFRONT", "defaultScaleMode": "FOOTPRINT", "targetMeters": 4.8 },
+    { "id": "ore_vein", "name": "Bongkah Bijih Besi & Mineral", "file": "/assets/models/envkit/ore_vein.glb", "sourceFile": "envkit/ore_vein.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 1.95 },
+    { "id": "mine_entrance", "name": "Mulut Gua Tambang Ironcrest", "file": "/assets/models/envkit/mine_entrance.glb", "sourceFile": "envkit/mine_entrance.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 4.8 },
+    { "id": "mana_crystal", "name": "Kristal Mana & Batu Aether", "file": "/assets/models/envkit/mana_crystal.glb", "sourceFile": "envkit/mana_crystal.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 2.1 }
   ]
 }

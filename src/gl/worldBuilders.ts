@@ -2177,8 +2177,108 @@ export function buildLandmarksGroup(): THREE.Group {
   foam.scale.set(4.6, 0.1, 4.2);
   g.add(foam);
 
+  // 3. Veridia Rainforest Grand Waterfall (-115, -95)
+  const vx = TerrainEngine.VERIDIA_WATERFALL_X;
+  const vz = TerrainEngine.VERIDIA_WATERFALL_Z;
+  const vTopY = Math.max(TerrainEngine.WATER_LEVEL + 8.5, TerrainEngine.getHeight(vx - 6, vz - 6));
+  const vFallH = vTopY - baseY;
+  const jungleRockMat = stdMat(0x56615a, 0.91, 0.03);
+  addPart(g, GEO_SPHERE, jungleRockMat, vx - 3.6, baseY + vFallH * 0.48, vz - 3.6, 11.5, vFallH * 1.18, 7.2, 0, 38, 0);
+  addPart(g, GEO_SPHERE, darkRockMat, vx - 4.4, baseY + 1.1, vz + 0.8, 3.4, 2.2, 3.0, 0, 18, 0);
+  addPart(g, GEO_SPHERE, darkRockMat, vx + 3.2, baseY + 1.2, vz - 1.4, 3.6, 2.4, 3.2, 0, -24, 0);
+  addPart(g, GEO_SPHERE, mossMat, vx - 4.2, baseY + 2.0, vz + 0.7, 2.7, 0.55, 2.4);
+  addPart(g, GEO_SPHERE, mossMat, vx + 3.0, baseY + 2.1, vz - 1.3, 2.8, 0.55, 2.4);
+  addPart(g, GEO_SPHERE, mossMat, vx - 3.4, vTopY + 0.3, vz - 3.2, 6.2, 0.85, 4.4);
+  const veridiaFallMat = new THREE.MeshStandardMaterial({
+    color: 0xaef5ea,
+    emissive: 0x16524b,
+    emissiveIntensity: 0.68,
+    transparent: true,
+    opacity: 0.82,
+    roughness: 0.14,
+  });
+  const veridiaRibbon = addPart(
+    g,
+    GEO_BOX,
+    veridiaFallMat,
+    vx - 0.5,
+    baseY + vFallH * 0.5,
+    vz - 0.5,
+    3.4,
+    vFallH,
+    0.65,
+    0,
+    42,
+    0
+  );
+  veridiaRibbon.name = 'veridia_waterfall_ribbon';
+  const veridiaFoam = new THREE.Mesh(
+    GEO_CYL,
+    new THREE.MeshBasicMaterial({ color: 0xdffcf7, transparent: true, opacity: 0.66, depthWrite: false })
+  );
+  veridiaFoam.name = 'veridia_waterfall_foam';
+  veridiaFoam.position.set(vx + 0.4, TerrainEngine.WATER_LEVEL + 0.08, vz + 0.4);
+  veridiaFoam.scale.set(5.4, 0.1, 5.0);
+  g.add(veridiaFoam);
+
+  // 4. Frostpeak Alpine Stone Arch & Watch-Beacon (102, -76)
+  const fx = TerrainEngine.FROSTPEAK_ARCH_X;
+  const fz = TerrainEngine.FROSTPEAK_ARCH_Z;
+  const frostBaseY = TerrainEngine.getHeight(fx, fz);
+  const graniteMat = stdMat(0x6d747d, 0.9, 0.05);
+  const snowCapMat = stdMat(0xe8eef5, 0.82, 0.02);
+  addPart(g, GEO_SPHERE, graniteMat, fx - 4.8, frostBaseY + 3.6, fz + 2.6, 3.8, 8.2, 3.6);
+  addPart(g, GEO_SPHERE, graniteMat, fx + 4.8, frostBaseY + 3.6, fz - 2.6, 3.8, 8.2, 3.6);
+  addPart(g, GEO_BOX, graniteMat, fx, frostBaseY + 7.4, fz, 12.2, 2.3, 3.5, 0, -28, 0);
+  addPart(g, GEO_BOX, snowCapMat, fx, frostBaseY + 8.65, fz, 11.4, 0.65, 3.2, 0, -28, 0);
+  addPart(g, GEO_SPHERE, darkRockMat, fx - 6.0, frostBaseY + 0.9, fz + 3.4, 2.8, 1.9, 2.5);
+  addPart(g, GEO_SPHERE, darkRockMat, fx + 6.0, frostBaseY + 0.9, fz - 3.4, 2.8, 1.9, 2.5);
+  // Mountain pass brazier beacon beside eastern pillar
+  addPart(g, GEO_OCT, graniteMat, fx + 6.4, frostBaseY + 1.2, fz - 1.2, 1.3, 2.4, 1.3);
+  addPart(g, GEO_CYL, stdMat(0x3a3f46, 0.45, 0.55), fx + 6.4, frostBaseY + 2.55, fz - 1.2, 1.45, 0.42, 1.45);
+  const frostBeacon = addPart(
+    g,
+    GEO_CONE,
+    stdMat(0xffa633, 0.2, 0, 0xf27b13, 1.45),
+    fx + 6.4,
+    frostBaseY + 3.35,
+    fz - 1.2,
+    0.85,
+    1.55,
+    0.85
+  );
+  frostBeacon.name = 'frostpeak_beacon_flame';
+
+  // 5. Coralbay Coastal Sea-Stack & Maritime Lighthouse Bluff (-114, 104)
+  const cx = TerrainEngine.CORALBAY_LIGHTHOUSE_X;
+  const cz = TerrainEngine.CORALBAY_LIGHTHOUSE_Z;
+  const coralBaseY = Math.max(TerrainEngine.WATER_LEVEL + 0.4, TerrainEngine.getHeight(cx, cz));
+  const limestoneMat = stdMat(0x9a9386, 0.88, 0.03);
+  const towerPlasterMat = stdMat(0xece4d4, 0.82, 0.03);
+  const roofRedMat = stdMat(0x9c4534, 0.78, 0.04);
+  addPart(g, GEO_OCT, limestoneMat, cx, coralBaseY + 0.5, cz, 5.2, 2.4, 5.0);
+  addPart(g, GEO_CYL, towerPlasterMat, cx, coralBaseY + 5.2, cz, 3.0, 7.6, 3.0);
+  addPart(g, GEO_CYL, roofRedMat, cx, coralBaseY + 6.8, cz, 3.16, 1.25, 3.16);
+  addPart(g, GEO_CYL, stdMat(0x4c3726, 0.82), cx, coralBaseY + 9.15, cz, 3.7, 0.35, 3.7);
+  addPart(g, GEO_CONE, roofRedMat, cx, coralBaseY + 11.4, cz, 3.4, 2.2, 3.4);
+  const lighthouseOrb = addPart(
+    g,
+    GEO_SPHERE,
+    stdMat(0xfff0a3, 0.15, 0.1, 0xffbe3b, 1.65),
+    cx,
+    coralBaseY + 9.95,
+    cz,
+    1.55,
+    1.55,
+    1.55
+  );
+  lighthouseOrb.name = 'coralbay_lighthouse_orb';
+
   enableShadowHierarchy(g, true, true);
   waterRibbon.castShadow = false;
+  veridiaRibbon.castShadow = false;
+  frostBeacon.castShadow = false;
+  lighthouseOrb.castShadow = false;
   return g;
 }
 
