@@ -84,3 +84,72 @@ body,
 .everworld-scroll::-webkit-scrollbar-thumb:hover {
   background: #D9AD5B;
 }
+
+/* Safe-area insets for mobile notches and gesture bars */
+.hud-safe-top {
+  padding-top: max(0.625rem, env(safe-area-inset-top));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+.hud-safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+}
+
+/* Compact HUD proportions for short mobile landscape viewports (e.g. 800x360) */
+@media (max-height: 440px) {
+  .hud-short-hide {
+    display: none !important;
+  }
+
+  .hud-safe-top {
+    padding-top: max(0.375rem, env(safe-area-inset-top));
+  }
+
+  .hud-safe-bottom {
+    padding-bottom: max(0.375rem, env(safe-area-inset-bottom));
+  }
+
+  .hud-short-joystick {
+    width: 4.75rem !important;
+    height: 4.75rem !important;
+  }
+
+  .hud-short-joystick-ring {
+    width: 3.2rem !important;
+    height: 3.2rem !important;
+  }
+
+  .hud-short-joystick-knob {
+    width: 2rem !important;
+    height: 2rem !important;
+  }
+
+  .hud-short-minimap {
+    width: 3.5rem !important;
+    height: 3.5rem !important;
+  }
+
+  .hud-short-btn-jump {
+    width: 3.25rem !important;
+    height: 3.25rem !important;
+  }
+
+  .hud-short-btn-aksi {
+    width: 2.75rem !important;
+    height: 2.75rem !important;
+  }
+
+  .hud-short-btn-sub {
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+  }
+
+  .hud-short-dock-btn {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+}
+

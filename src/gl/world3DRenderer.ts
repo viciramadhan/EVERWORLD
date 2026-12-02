@@ -29,6 +29,7 @@ import {
   OCCUPATION_INFO,
   Occupation,
   PlayerAnimState,
+  ResourceNode,
   RoadSegment,
   SettlementRegion,
   WeatherType,
@@ -48,6 +49,13 @@ import {
   mapNpcStateToCharacterAnim,
   mapPlayerAnimStateToCharacterAnim,
 } from './characterAnimationController';
+import {
+  createOrganicBioBushGeometry,
+  createOrganicBioConiferCanopyGeometry,
+  createOrganicBioDeciduousCanopyGeometry,
+  createOrganicBioSproutGeometry,
+  createOrganicBioTrunkGeometry,
+} from './organicTreeBuilder';
 import {
   GlbCharacterInstance,
   characterAssetManager,
@@ -445,17 +453,26 @@ function computeBiomeFoliageTint(
   let gMult = 1.0;
   let bMult = 0.96;
   if (biome === TerrainBiome.FOREST) {
-    rMult = 0.86;
-    gMult = 1.02;
-    bMult = 0.88;
+    rMult = 0.85;
+    gMult = 1.03;
+    bMult = 0.86;
+  } else if (biome === TerrainBiome.MOUNTAIN) {
+    rMult = 0.84;
+    gMult = 0.94;
+    bMult = 0.9;
   } else if (biome === TerrainBiome.HIGHLAND) {
-    rMult = 1.02;
-    gMult = 0.96;
-    bMult = 0.84;
+    rMult = 0.96;
+    gMult = 0.98;
+    bMult = 0.85;
   } else if (biome === TerrainBiome.BEACH) {
     rMult = 1.04;
     gMult = 1.02;
     bMult = 0.88;
+  } else {
+    // VALLEY: sunlit warm meadow variation
+    rMult = 1.01;
+    gMult = 1.02;
+    bMult = 0.9;
   }
   const r = Math.min(255, Math.round(255 * v * rMult));
   const g = Math.min(255, Math.round(255 * v * gMult));
@@ -498,7 +515,8 @@ export function generateChunkVegetationPlacements(
   roads: RoadSegment[],
   buildings: Building[],
   regions: SettlementRegion[],
-  environmentPreset?: EnvironmentPreset
+  environmentPreset?: EnvironmentPreset,
+  resourceNodes: ReadonlyArray<ResourceNode> = []
 ): ChunkPlacementItem[] {
   const minX = cx * chunkSize;
   const minZ = cz * chunkSize;
@@ -530,6 +548,12 @@ export function generateChunkVegetationPlacements(
           Math.abs(gx - b.x) < getBuildingWidth(b) * 0.65 + 1.4 &&
           Math.abs(gz - b.z) < getBuildingDepth(b) * 0.65 + 1.4
       )
+    ) {
+      continue;
+    }
+    if (
+      resourceNodes.length > 0 &&
+      resourceNodes.some((n) => Math.hypot(gx - n.x, gz - n.z) < 1.8)
     ) {
       continue;
     }
@@ -705,6 +729,12 @@ export function generateChunkVegetationPlacements(
     }
     if (buildings.some((b) => Math.hypot(tx - b.x, tz - b.z) < 7.5)) continue;
     if (regions.some((r) => Math.hypot(tx - r.centerX, tz - r.centerZ) < 12)) continue;
+    if (
+      resourceNodes.length > 0 &&
+      resourceNodes.some((n) => Math.hypot(tx - n.x, tz - n.z) < 3.6)
+    ) {
+      continue;
+    }
     if (TROPICAL_RUIN_LANDMARKS.some((ruin) => Math.hypot(tx - ruin.x, tz - ruin.z) < 5.5)) {
       continue;
     }
@@ -736,15 +766,20 @@ export function generateChunkVegetationPlacements(
       Math.round(tx * 13 + tz * 7 + t),
       effectivePreset
     );
-    const groveBoost = groveDensity > 0.68 ? 1.12 : groveDensity < 0.32 ? 0.92 : 1.0;
+    const groveBoost = groveDensity > 0.68 ? 1.14 : groveDensity < 0.32 ? 0.9 : 1.0;
+    // Alpine timberline stunting: trees near high mountain elevations stay wind-sculpted & compact
+    const alpineStunt =
+      biome === TerrainBiome.MOUNTAIN && ty > 7.6
+        ? Math.max(0.62, 1.0 - (ty - 7.6) * 0.12)
+        : 1.0;
     items.push({
       kind: 'TREE',
       x: tx,
       y: ty - 0.06 - Math.min(0.18, slope * 0.24),
       z: tz,
       yaw,
-      scale: rawScale * groveBoost,
-      scaleYMult: yMult,
+      scale: rawScale * groveBoost * alpineStunt,
+      scaleYMult: yMult * (alpineStunt < 0.9 ? 0.9 : 1.0),
       tiltX: (tiltRoll - 0.5) * 0.06,
       tiltZ: (tintRoll - 0.5) * 0.06,
       tintHex: computeBiomeFoliageTint(biome, 'TREE', tintRoll),
@@ -1130,12 +1165,14 @@ export class World3DController {
   private readonly linkedPlantStageMap = new Map<string, PlantLifecycleStage>();
   private readonly nodeRemainingMap = new Map<string, number>();
   private readonly bioGeoSeed = new THREE.SphereGeometry(0.5, 6, 5).translate(0, 0.25, 0);
-  private readonly bioGeoSprout = new THREE.ConeGeometry(0.42, 1.0, 5).translate(0, 0.5, 0);
+  private readonly bioGeoSprout = createOrganicBioSproutGeometry();
   private readonly bioGeoWheat = new THREE.CylinderGeometry(0.24, 0.42, 1.0, 5).translate(0, 0.5, 0);
   private readonly bioGeoHerb = new THREE.DodecahedronGeometry(0.5, 0).translate(0, 0.4, 0);
-  private readonly bioGeoBush = new THREE.DodecahedronGeometry(0.54, 0).translate(0, 0.42, 0);
-  private readonly bioGeoConifer = new THREE.ConeGeometry(0.5, 1.0, 7).translate(0, 0.5, 0);
-  private readonly bioGeoDeciduous = new THREE.DodecahedronGeometry(0.5, 0).translate(0, 0.62, 0);
+  private readonly bioGeoBush = createOrganicBioBushGeometry();
+  private readonly bioGeoConifer = createOrganicBioConiferCanopyGeometry();
+  private readonly bioGeoConiferTrunk = createOrganicBioTrunkGeometry('CONIFER');
+  private readonly bioGeoDeciduous = createOrganicBioDeciduousCanopyGeometry();
+  private readonly bioGeoDeciduousTrunk = createOrganicBioTrunkGeometry('DECIDUOUS');
   private readonly bioGeoDeadSnag = new THREE.CylinderGeometry(0.16, 0.36, 1.0, 6).translate(0, 0.5, 0);
   private readonly bioGeoHumus = new THREE.DodecahedronGeometry(0.55, 0).translate(0, 0.2, 0);
   private readonly bioGeoAccent = new THREE.SphereGeometry(0.45, 6, 5);
@@ -1143,6 +1180,13 @@ export class World3DController {
     color: 0xffffff,
     roughness: 0.86,
     metalness: 0.02,
+    flatShading: true,
+  });
+  private readonly bioMatBark = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    roughness: 0.94,
+    metalness: 0.02,
+    flatShading: true,
   });
   private readonly bioMatHumus = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -1869,7 +1913,8 @@ export class World3DController {
           state.roads,
           state.buildings,
           state.regions,
-          state.worldConfig.environmentPreset
+          state.worldConfig.environmentPreset,
+          state.resourceNodes
         );
 
         const batches = new Map<
@@ -2105,11 +2150,11 @@ export class World3DController {
     const deadTreeProto = glbAssetManager.getNatureVariantPrototypeSync('dead_trees_a', 0);
     const tempColor = new THREE.Color();
 
-    // 3. Build or refresh dirty chunks cleanly using InstancedMesh batches
+    // 3. Build or refresh dirty chunks cleanly using GLB prototypes + organic InstancedMesh fallbacks
     for (const [chunkId, bucket] of chunkBuckets) {
       const { cx, cz, list } = bucket;
       list.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-      let sig = `${chunkId}|${deadTreeProto ? 1 : 0}`;
+      let sig = `${chunkId}|g${this.glbRevision}|${deadTreeProto ? 1 : 0}`;
       for (const pl of list) {
         const decompBucket =
           pl.stage === PlantLifecycleStage.DECOMPOSING
@@ -2126,7 +2171,15 @@ export class World3DController {
         BioPlantVisualForm,
         Array<{ matrix: THREE.Matrix4; colorHex: number }>
       >();
-      const deadGlbMatrices: THREE.Matrix4[] = [];
+      const coniferTrunkBatch: Array<{ matrix: THREE.Matrix4; colorHex: number }> = [];
+      const deciduousTrunkBatch: Array<{ matrix: THREE.Matrix4; colorHex: number }> = [];
+      const glbBatches = new Map<
+        string,
+        {
+          proto: NonNullable<ReturnType<typeof glbAssetManager.getNatureVariantPrototypeSync>>;
+          matrices: THREE.Matrix4[];
+        }
+      >();
       const accentInstances: Array<{ matrix: THREE.Matrix4; colorHex: number }> = [];
 
       let minY = Number.POSITIVE_INFINITY;
@@ -2137,34 +2190,93 @@ export class World3DController {
         const spec = computePlantVisualSpec(pl);
         if (!spec) continue;
 
-        if (
-          spec.form === 'DEAD_WOOD' &&
-          deadTreeProto &&
-          (spec.speciesId === PlantSpeciesId.TREE_OAK ||
-            spec.speciesId === PlantSpeciesId.TREE_PINE ||
-            spec.speciesId === PlantSpeciesId.TREE_BIRCH ||
-            spec.speciesId === PlantSpeciesId.TREE_PALM)
-        ) {
-          const s = Math.max(0.4, pl.scale || 1);
-          this._dummyObj.position.set(spec.x, spec.y, spec.z);
-          this._dummyObj.rotation.set(0, spec.yaw, 0);
-          this._dummyObj.scale.set(s, s, s);
-          this._dummyObj.updateMatrix();
-          deadGlbMatrices.push(this._dummyObj.matrix.clone());
-          minY = Math.min(minY, spec.y);
-          maxY = Math.max(maxY, spec.y + deadTreeProto.boundingSize.y * s);
-          instanceCount++;
-          continue;
+        const isTreeSpecies =
+          spec.speciesId === PlantSpeciesId.TREE_OAK ||
+          spec.speciesId === PlantSpeciesId.TREE_PINE ||
+          spec.speciesId === PlantSpeciesId.TREE_BIRCH ||
+          spec.speciesId === PlantSpeciesId.TREE_PALM;
+
+        // Prioritize real loaded GLB prototypes for biological trees & dead trees!
+        if (isTreeSpecies && (spec.form === 'DEAD_WOOD' || spec.form === 'TREE_CONIFER' || spec.form === 'TREE_DECIDUOUS')) {
+          const plantHash = Math.abs(hashString(pl.id));
+          let targetAsset: NatureAssetId | null = null;
+          let targetVariant = plantHash % 5;
+
+          if (spec.form === 'DEAD_WOOD') {
+            targetAsset = plantHash % 3 === 0 ? 'dead_trees_b' : 'dead_trees_a';
+          } else if (spec.speciesId === PlantSpeciesId.TREE_PINE) {
+            targetAsset = 'pine_trees';
+          } else if (spec.speciesId === PlantSpeciesId.TREE_BIRCH) {
+            targetAsset = 'birch_trees';
+          } else if (spec.speciesId === PlantSpeciesId.TREE_PALM) {
+            targetAsset = 'palm_trees';
+          } else {
+            targetAsset = plantHash % 3 === 0 ? 'maple_trees' : 'trees';
+          }
+
+          const proto = targetAsset
+            ? glbAssetManager.getNatureVariantPrototypeSync(targetAsset, targetVariant)
+            : null;
+          if (proto) {
+            const protoH = Math.max(1.8, proto.boundingSize.y);
+            const uniformScale =
+              spec.form === 'DEAD_WOOD'
+                ? Math.max(0.4, pl.scale || 1)
+                : Math.max(0.24, spec.scaleY / protoH);
+            const droopScale = spec.stage === PlantLifecycleStage.WILTING ? 0.9 : 1.0;
+
+            this._dummyObj.position.set(spec.x, spec.y, spec.z);
+            this._dummyObj.rotation.set(
+              0,
+              spec.yaw,
+              spec.stage === PlantLifecycleStage.WILTING ? 0.08 : 0
+            );
+            this._dummyObj.scale.set(
+              uniformScale * droopScale,
+              uniformScale,
+              uniformScale * droopScale
+            );
+            this._dummyObj.updateMatrix();
+
+            const batchKey = `${targetAsset}:${targetVariant}`;
+            let batch = glbBatches.get(batchKey);
+            if (!batch) {
+              batch = { proto, matrices: [] };
+              glbBatches.set(batchKey, batch);
+            }
+            batch.matrices.push(this._dummyObj.matrix.clone());
+            minY = Math.min(minY, spec.y);
+            maxY = Math.max(maxY, spec.y + protoH * uniformScale);
+            instanceCount++;
+
+            if (spec.accentColorHex !== null && spec.accentScale > 0) {
+              this._dummyObj.position.set(
+                spec.x,
+                spec.y + protoH * uniformScale * 0.72,
+                spec.z
+              );
+              this._dummyObj.rotation.set(0, spec.yaw, 0);
+              this._dummyObj.scale.setScalar(spec.accentScale);
+              this._dummyObj.updateMatrix();
+              accentInstances.push({
+                matrix: this._dummyObj.matrix.clone(),
+                colorHex: spec.accentColorHex,
+              });
+            }
+            continue;
+          }
         }
 
+        // Organic procedural InstancedMesh path (never geometric ConeGeometry!)
         this._dummyObj.position.set(spec.x, spec.y, spec.z);
         this._dummyObj.rotation.set(
           0,
           spec.yaw,
-          spec.stage === PlantLifecycleStage.WILTING ? 0.14 : 0
+          spec.stage === PlantLifecycleStage.WILTING ? 0.12 : 0
         );
         this._dummyObj.scale.set(spec.scaleX, spec.scaleY, spec.scaleZ);
         this._dummyObj.updateMatrix();
+        const instanceMatrix = this._dummyObj.matrix.clone();
 
         let batch = formBatches.get(spec.form);
         if (!batch) {
@@ -2172,9 +2284,28 @@ export class World3DController {
           formBatches.set(spec.form, batch);
         }
         batch.push({
-          matrix: this._dummyObj.matrix.clone(),
+          matrix: instanceMatrix,
           colorHex: spec.primaryColorHex,
         });
+
+        // Pair every procedural tree canopy with a visible tapered organic bark trunk!
+        if (spec.form === 'TREE_CONIFER') {
+          coniferTrunkBatch.push({
+            matrix: instanceMatrix,
+            colorHex: 0x563924,
+          });
+        } else if (spec.form === 'TREE_DECIDUOUS') {
+          deciduousTrunkBatch.push({
+            matrix: instanceMatrix,
+            colorHex:
+              spec.speciesId === PlantSpeciesId.TREE_BIRCH
+                ? 0xd6cfc2
+                : spec.speciesId === PlantSpeciesId.TREE_PALM
+                  ? 0x7c5a3c
+                  : 0x614027,
+          });
+        }
+
         minY = Math.min(minY, spec.y);
         maxY = Math.max(maxY, spec.y + spec.scaleY);
         instanceCount++;
@@ -2182,7 +2313,7 @@ export class World3DController {
         if (spec.accentColorHex !== null && spec.accentScale > 0) {
           this._dummyObj.position.set(
             spec.x,
-            spec.y + spec.scaleY * 0.82,
+            spec.y + spec.scaleY * 0.78,
             spec.z
           );
           this._dummyObj.rotation.set(0, spec.yaw, 0);
@@ -2235,17 +2366,60 @@ export class World3DController {
         chunkGroup.add(inst);
       }
 
-      if (deadTreeProto && deadGlbMatrices.length > 0) {
-        for (const part of deadTreeProto.parts) {
-          const inst = new THREE.InstancedMesh(part.geometry, part.material, deadGlbMatrices.length);
+      // Render paired organic bark trunks for fallback procedural bio-trees
+      if (coniferTrunkBatch.length > 0) {
+        const inst = new THREE.InstancedMesh(
+          this.bioGeoConiferTrunk,
+          this.bioMatBark,
+          coniferTrunkBatch.length
+        );
+        inst.userData.sharedGlbResource = true;
+        inst.frustumCulled = true;
+        for (let i = 0; i < coniferTrunkBatch.length; i++) {
+          inst.setMatrixAt(i, coniferTrunkBatch[i].matrix);
+          tempColor.setHex(coniferTrunkBatch[i].colorHex);
+          inst.setColorAt(i, tempColor);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+        if (inst.boundingSphere) inst.boundingSphere.radius += 1.5;
+        chunkGroup.add(inst);
+      }
+
+      if (deciduousTrunkBatch.length > 0) {
+        const inst = new THREE.InstancedMesh(
+          this.bioGeoDeciduousTrunk,
+          this.bioMatBark,
+          deciduousTrunkBatch.length
+        );
+        inst.userData.sharedGlbResource = true;
+        inst.frustumCulled = true;
+        for (let i = 0; i < deciduousTrunkBatch.length; i++) {
+          inst.setMatrixAt(i, deciduousTrunkBatch[i].matrix);
+          tempColor.setHex(deciduousTrunkBatch[i].colorHex);
+          inst.setColorAt(i, tempColor);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+        if (inst.boundingSphere) inst.boundingSphere.radius += 1.5;
+        chunkGroup.add(inst);
+      }
+
+      // Render real instanced GLB prototypes for living & dead biological trees
+      for (const batch of glbBatches.values()) {
+        if (batch.matrices.length === 0) continue;
+        for (const part of batch.proto.parts) {
+          const inst = new THREE.InstancedMesh(part.geometry, part.material, batch.matrices.length);
           inst.userData.sharedGlbResource = true;
           inst.frustumCulled = true;
-          for (let i = 0; i < deadGlbMatrices.length; i++) {
-            inst.setMatrixAt(i, deadGlbMatrices[i]);
+          for (let i = 0; i < batch.matrices.length; i++) {
+            inst.setMatrixAt(i, batch.matrices[i]);
           }
           inst.instanceMatrix.needsUpdate = true;
           inst.computeBoundingSphere();
-          if (inst.boundingSphere) inst.boundingSphere.radius += 1.8;
+          if (inst.boundingSphere) inst.boundingSphere.radius += 2.0;
           chunkGroup.add(inst);
         }
       }
@@ -3122,11 +3296,14 @@ export class World3DController {
       const hx = p.x + Math.cos(p.facingAngle) * 4.0;
       const hz = p.z + Math.sin(p.facingAngle) * 4.0;
       const hy = TerrainEngine.getHeight(hx, hz);
+      const rotated = Math.abs(state.placementRotationDeg % 180) === 90;
+      const footW = rotated ? meta.depth : meta.width;
+      const footD = rotated ? meta.width : meta.depth;
       const valid = TerrainEngine.isValidBuildSite(
         hx,
         hz,
-        meta.width,
-        meta.depth,
+        footW,
+        footD,
         state.buildings,
         state.resourceNodes
       );
@@ -3792,11 +3969,14 @@ export class World3DController {
     this.bioGeoHerb.dispose();
     this.bioGeoBush.dispose();
     this.bioGeoConifer.dispose();
+    this.bioGeoConiferTrunk.dispose();
     this.bioGeoDeciduous.dispose();
+    this.bioGeoDeciduousTrunk.dispose();
     this.bioGeoDeadSnag.dispose();
     this.bioGeoHumus.dispose();
     this.bioGeoAccent.dispose();
     this.bioMatSolid.dispose();
+    this.bioMatBark.dispose();
     this.bioMatHumus.dispose();
     this.bioMatAccent.dispose();
     this.grassChunkCache.clear();

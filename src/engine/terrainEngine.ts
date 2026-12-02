@@ -492,6 +492,12 @@ export const TerrainEngine = {
     return this.getHeight(x, z) < this.WATER_LEVEL;
   },
 
+  isOnBridge(x: number, z: number, roads: RoadSegment[]): boolean {
+    return roads.some(
+      (r) => r.isBridge && this.distToSegment(x, z, r.x1, r.z1, r.x2, r.z2) < r.width * 0.9
+    );
+  },
+
   isValidBuildSite(
     x: number,
     z: number,
@@ -503,6 +509,14 @@ export const TerrainEngine = {
   ): boolean {
     const halfW = width * 0.5 + 1.2;
     const halfD = depth * 0.5 + 1.2;
+    if (
+      !Number.isFinite(x) ||
+      !Number.isFinite(z) ||
+      Math.abs(x) + halfW > 154 ||
+      Math.abs(z) + halfD > 154
+    ) {
+      return false;
+    }
     const samplePoints: Array<[number, number]> = [
       [x, z],
       [x - halfW, z - halfD],

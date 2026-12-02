@@ -1243,21 +1243,21 @@ export const ActiveSheetHost: React.FC<ActiveSheetHostProps> = (props) => {
 
   return (
     <div
-      className="fixed inset-0 z-30 flex items-center justify-center bg-black/65 p-3 sm:p-4"
+      className="fixed inset-0 z-30 flex items-center justify-center bg-[#05090C]/72 p-3 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[600px] h-[84vh] rounded-2xl bg-[#141D24] border border-[#3B4D5C] shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-[620px] h-[min(86vh,760px)] max-h-[88dvh] rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/55 shadow-[0_18px_46px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-4 py-3.5 border-b border-[#3B4D5C]/60 flex items-center justify-between">
-          <h2 className="font-display text-lg font-bold text-[#D9AD5B]">
+        <div className="px-4 py-3 border-b border-[#D9AD5B]/25 bg-[#121C24]/90 flex items-center justify-between">
+          <h2 className="font-display text-lg font-bold tracking-wide text-[#D9AD5B]">
             {SHEET_TITLES[state.activeSheet]}
           </h2>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg hover:bg-[#1B2730] flex items-center justify-center text-[#AAB8C2] hover:text-[#F2ECE0] cursor-pointer"
+            className="w-8 h-8 rounded-lg hover:bg-[#1C2A35] flex items-center justify-center text-[#AAB8C2] hover:text-[#F2ECE0] cursor-pointer transition-colors"
             aria-label="Tutup"
           >
             <X className="w-5 h-5" />

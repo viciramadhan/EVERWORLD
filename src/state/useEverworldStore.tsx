@@ -4,6 +4,7 @@ import { SaveRepository } from '../data/saveRepository';
 import { AiWorldArchitectEngine } from '../engine/aiWorldArchitectEngine';
 import { audioEngine } from '../engine/audioEngine';
 import { EcologyEngine } from '../engine/ecologyEngine';
+import { EconomyEngine } from '../engine/economyEngine';
 import { EnvironmentImpactEngine } from '../engine/EnvironmentImpactEngine';
 import { LifeSimulationKernel } from '../engine/LifeSimulationKernel';
 import { CompanionMatrixEngine } from '../engine/companionMatrixEngine';
@@ -466,6 +467,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       updateState((prev) => {
         const next = TechAndPoliticsEngine.researchTechnology(prev, tech);
         if (next.unlockedTechIds.length > prev.unlockedTechIds.length) {
+          worldMutationEpochRef.current += 1;
           audioEngine.playSuccess();
         }
         setToastDuration(3.5);
@@ -477,6 +479,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const enactPolicy = useCallback(
     (policy: VillagePolicy) => {
+      worldMutationEpochRef.current += 1;
       audioEngine.playSuccess();
       setToastDuration(3);
       updateState((prev) => TechAndPoliticsEngine.enactPolicy(prev, policy));
@@ -693,12 +696,16 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
       }
 
+      const rotated = Math.abs(prev.placementRotationDeg % 180) === 90;
+      const footW = rotated ? meta.depth : meta.width;
+      const footD = rotated ? meta.width : meta.depth;
+
       if (
         !TerrainEngine.isValidBuildSite(
           placeX,
           placeZ,
-          meta.width,
-          meta.depth,
+          footW,
+          footD,
           prev.buildings,
           prev.resourceNodes
         )
@@ -747,8 +754,45 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         furniture:
           type === BuildingType.PLAYER_CABIN
             ? ['Tempat Tidur', 'Peti Simpan']
-            : ['Lentera'],
+            : type === BuildingType.CLINIC
+              ? ['Ranjang Rawat', 'Rak Ramuan Herbal']
+              : type === BuildingType.FORGE
+                ? ['Tungku Tempa', 'Paron Besi']
+                : ['Lentera'],
       };
+
+      const nextBuildings = [...prev.buildings, built];
+      const [nextEcon, nextRegions] = EconomyEngine.updateSettlementEconomy(
+        prev.economy,
+        prev.npcs,
+        nextBuildings,
+        prev.regions
+      );
+      const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+        nextBuildings,
+        prev.npcs.length,
+        nextEcon.prosperity,
+        prev.time.year,
+        prev.unlockedTechIds.length
+      );
+      const isMajorStructure = [
+        BuildingType.PLAYER_CABIN,
+        BuildingType.FARM,
+        BuildingType.CLINIC,
+        BuildingType.FORGE,
+        BuildingType.AETHER_SPIRE,
+        BuildingType.DOCK,
+      ].includes(type);
+      const nextChronicle = isMajorStructure
+        ? TechAndPoliticsEngine.appendChronicle(
+            prev.chronicle,
+            prev.time.year,
+            prev.time.day,
+            ChronicleCategory.HERO,
+            `Konstruksi Baru: ${built.name}`,
+            `${p.profile.name} mendirikan ${built.name} untuk memperkuat permukiman.`
+          )
+        : prev.chronicle;
 
       audioEngine.playSuccess();
       const qRes = advanceQuestWithRewards(prev.quests, 'q_build_structure', 1, () =>
@@ -779,7 +823,11 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       return {
         ...prev,
         player: leveledPlayer,
-        buildings: [...prev.buildings, built],
+        buildings: nextBuildings,
+        economy: nextEcon,
+        regions: nextRegions,
+        evolutionEra: nextEra,
+        chronicle: nextChronicle,
         lifeSim: nextLifeSim,
         placementType: null,
         quests: qRes.quests,
@@ -803,11 +851,28 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           [ResourceItem.WOOD]: (prev.player.inventory[ResourceItem.WOOD] ?? 0) + refundWood,
           [ResourceItem.STONE]: (prev.player.inventory[ResourceItem.STONE] ?? 0) + refundStone,
         };
+        const nextBuildings = prev.buildings.filter((b) => b.id !== buildingId);
+        const [nextEcon, nextRegions] = EconomyEngine.updateSettlementEconomy(
+          prev.economy,
+          prev.npcs,
+          nextBuildings,
+          prev.regions
+        );
+        const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+          nextBuildings,
+          prev.npcs.length,
+          nextEcon.prosperity,
+          prev.time.year,
+          prev.unlockedTechIds.length
+        );
         worldMutationEpochRef.current += 1;
         setToastDuration(3);
         return {
           ...prev,
-          buildings: prev.buildings.filter((b) => b.id !== buildingId),
+          buildings: nextBuildings,
+          economy: nextEcon,
+          regions: nextRegions,
+          evolutionEra: nextEra,
           player: { ...prev.player, inventory: inv },
           activeSheet: WorldSheet.NONE,
           selectedTarget: null,
@@ -838,6 +903,19 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         inv[ResourceItem.STONE] = stone - 1;
         const nextBld = [...prev.buildings];
         nextBld[idx] = ObjectRepairEngine.validateAndCompleteRepair(b);
+        const [nextEcon, nextRegions] = EconomyEngine.updateSettlementEconomy(
+          prev.economy,
+          prev.npcs,
+          nextBld,
+          prev.regions
+        );
+        const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+          nextBld,
+          prev.npcs.length,
+          nextEcon.prosperity,
+          prev.time.year,
+          prev.unlockedTechIds.length
+        );
         const [leveledPlayer, levelUpMsg] = applyPlayerXp(prev.player, 20);
         worldMutationEpochRef.current += 1;
         audioEngine.playSuccess();
@@ -845,6 +923,9 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         return {
           ...prev,
           buildings: nextBld,
+          economy: nextEcon,
+          regions: nextRegions,
+          evolutionEra: nextEra,
           player: { ...leveledPlayer, inventory: inv },
           statusToast: levelUpMsg ?? `${b.name} telah diperbaiki olehmu!`,
         };
@@ -1088,6 +1169,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         },
         gained * 6 + qRes.rewardXp
       );
+      worldMutationEpochRef.current += 1;
       setToastDuration(2.8);
       const itemDisplay = RESOURCE_ITEM_META[meta.yieldItem].displayName;
       return {
@@ -1210,6 +1292,19 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             const updatedBlds = prev.buildings.map((b) =>
               b.id === nearestBld!.id ? repaired : b
             );
+            const [nextEcon, nextRegions] = EconomyEngine.updateSettlementEconomy(
+              prev.economy,
+              prev.npcs,
+              updatedBlds,
+              prev.regions
+            );
+            const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+              updatedBlds,
+              prev.npcs.length,
+              nextEcon.prosperity,
+              prev.time.year,
+              prev.unlockedTechIds.length
+            );
             const [leveledPlayer, levelMsg] = applyPlayerXp(
               {
                 ...p,
@@ -1219,11 +1314,15 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               },
               20
             );
+            worldMutationEpochRef.current += 1;
             audioEngine.playSuccess();
             setToastDuration(3);
             return {
               ...prev,
               buildings: updatedBlds,
+              economy: nextEcon,
+              regions: nextRegions,
+              evolutionEra: nextEra,
               player: leveledPlayer,
               statusToast: levelMsg ?? `${nearestBld.name} diperbaiki (+20 XP)!`,
             };
@@ -1284,6 +1383,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             ? recipe.output
             : prev.player.equippedTool;
 
+        worldMutationEpochRef.current += 1;
         audioEngine.playSuccess();
         const qRes = advanceQuestWithRewards(prev.quests, 'q_craft_item', 1, () =>
           setToastDuration(3.5)
@@ -1321,6 +1421,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const qty = inv[item] ?? 0;
         if (qty <= 0) return prev;
         inv[item] = qty - 1;
+        worldMutationEpochRef.current += 1;
         audioEngine.playClick();
         setToastDuration(2);
         return {
@@ -1344,6 +1445,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setToastDuration(2);
       updateState((prev) => {
         if ((prev.player.inventory[item] ?? 0) <= 0) return prev;
+        worldMutationEpochRef.current += 1;
         audioEngine.playClick();
         return {
           ...prev,
@@ -1370,19 +1472,27 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...prev.player.inventory,
           [item]: (prev.player.inventory[item] ?? 0) + 1,
         };
-        const econ = {
-          ...prev.economy,
-          treasury: prev.economy.treasury + price,
-          tradeHistory: [
-            ...prev.economy.tradeHistory,
-            `Pemain membeli 1x ${meta.displayName} (${price} Koin)`,
-          ].slice(-12),
-        };
+        const [econ, nextRegions] = EconomyEngine.applyPlayerBuy(
+          prev.economy,
+          item,
+          price,
+          prev.npcs,
+          prev.buildings,
+          prev.regions
+        );
+        const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+          prev.buildings,
+          prev.npcs.length,
+          econ.prosperity,
+          prev.time.year,
+          prev.unlockedTechIds.length
+        );
+        worldMutationEpochRef.current += 1;
         audioEngine.playCoin();
         const qRes = advanceQuestWithRewards(prev.quests, 'q_trade_market', 1, () =>
           setToastDuration(3.5)
         );
-        const [leveledPlayer] = applyPlayerXp(
+        const [leveledPlayer, levelMsg] = applyPlayerXp(
           { ...prev.player, coins: prev.player.coins - price + qRes.rewardCoins, inventory: inv },
           qRes.rewardXp
         );
@@ -1391,10 +1501,12 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...prev,
           player: leveledPlayer,
           economy: econ,
+          regions: nextRegions,
+          evolutionEra: nextEra,
           quests: qRes.quests,
           statusToast: qRes.completedTitle
             ? `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)`
-            : `Membeli 1x ${meta.displayName} (-${price} Koin)`,
+            : levelMsg ?? `Membeli 1x ${meta.displayName} (-${price} Koin)`,
         };
       });
     },
@@ -1418,28 +1530,27 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...prev.player.inventory,
           [item]: qty - 1,
         };
-        const econ = {
-          ...prev.economy,
-          woodSupply:
-            item === ResourceItem.WOOD ? prev.economy.woodSupply + 1 : prev.economy.woodSupply,
-          stoneSupply:
-            item === ResourceItem.STONE ? prev.economy.stoneSupply + 1 : prev.economy.stoneSupply,
-          foodSupply:
-            item === ResourceItem.WHEAT || item === ResourceItem.BREAD
-              ? prev.economy.foodSupply + 1
-              : prev.economy.foodSupply,
-          oreSupply:
-            item === ResourceItem.ORE ? prev.economy.oreSupply + 1 : prev.economy.oreSupply,
-          tradeHistory: [
-            ...prev.economy.tradeHistory,
-            `Pemain menjual 1x ${meta.displayName} (+${sellPrice} Koin)`,
-          ].slice(-12),
-        };
+        const [econ, nextRegions] = EconomyEngine.applyPlayerSell(
+          prev.economy,
+          item,
+          sellPrice,
+          prev.npcs,
+          prev.buildings,
+          prev.regions
+        );
+        const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+          prev.buildings,
+          prev.npcs.length,
+          econ.prosperity,
+          prev.time.year,
+          prev.unlockedTechIds.length
+        );
+        worldMutationEpochRef.current += 1;
         audioEngine.playCoin();
         const qRes = advanceQuestWithRewards(prev.quests, 'q_trade_market', 1, () =>
           setToastDuration(3.5)
         );
-        const [leveledPlayer] = applyPlayerXp(
+        const [leveledPlayer, levelMsg] = applyPlayerXp(
           {
             ...prev.player,
             coins: prev.player.coins + sellPrice + qRes.rewardCoins,
@@ -1452,10 +1563,12 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...prev,
           player: leveledPlayer,
           economy: econ,
+          regions: nextRegions,
+          evolutionEra: nextEra,
           quests: qRes.quests,
           statusToast: qRes.completedTitle
             ? `Menjual ${meta.displayName} • Misi ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)`
-            : `Menjual 1x ${meta.displayName} (+${sellPrice} Koin)`,
+            : levelMsg ?? `Menjual 1x ${meta.displayName} (+${sellPrice} Koin)`,
         };
       });
     },
@@ -1476,21 +1589,34 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       inv[ResourceItem.WOOD] = (inv[ResourceItem.WOOD] ?? 0) - woodGive;
       inv[ResourceItem.STONE] = (inv[ResourceItem.STONE] ?? 0) - stoneGive;
+      const [nextEcon, nextRegions] = EconomyEngine.applyPlayerDonation(
+        prev.economy,
+        woodGive,
+        stoneGive,
+        prev.npcs,
+        prev.buildings,
+        prev.regions
+      );
+      const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+        prev.buildings,
+        prev.npcs.length,
+        nextEcon.prosperity,
+        prev.time.year,
+        prev.unlockedTechIds.length
+      );
       const [leveledPlayer, levelMsg] = applyPlayerXp(
         { ...prev.player, inventory: inv },
         20
       );
+      worldMutationEpochRef.current += 1;
       audioEngine.playSuccess();
       setToastDuration(3);
       return {
         ...prev,
         player: leveledPlayer,
-        economy: {
-          ...prev.economy,
-          woodSupply: prev.economy.woodSupply + woodGive,
-          stoneSupply: prev.economy.stoneSupply + stoneGive,
-          prosperity: Math.min(100, prev.economy.prosperity + 2),
-        },
+        economy: nextEcon,
+        regions: nextRegions,
+        evolutionEra: nextEra,
         statusToast:
           levelMsg ??
           `Menyumbangkan ${woodGive} Kayu & ${stoneGive} Batu ke kas Desa Everdale!`,
@@ -2139,7 +2265,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16
           ) {
             nextDiscovered = [...nextDiscovered, reg.id];
-            p = applyPlayerXp(p, 35)[0];
+            const [leveledRegPlayer, regLvlMsg] = applyPlayerXp(p, 35);
+            p = leveledRegPlayer;
             nextChronicle = TechAndPoliticsEngine.appendChronicle(
               nextChronicle,
               authTime.year,
@@ -2148,7 +2275,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               `Penemuan Wilayah: ${reg.name}`,
               `${p.profile.name} menjelajahi ${reg.name} (${reg.specialty}).`
             );
-            nextToast = `Wilayah Baru Ditemukan: ${reg.name} (+35 XP)`;
+            nextToast = regLvlMsg ?? `Wilayah Baru Ditemukan: ${reg.name} (+35 XP)`;
             toastTimerRef.current = 3.5;
           }
         }
@@ -2161,7 +2288,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ) {
             nextDiscoveredWildlife = [...nextDiscoveredWildlife, w.kind];
             const wMeta = WILDLIFE_KIND_META[w.kind];
-            p = applyPlayerXp(p, 15)[0];
+            const [leveledWildPlayer, wildLvlMsg] = applyPlayerXp(p, 15);
+            p = leveledWildPlayer;
             nextChronicle = TechAndPoliticsEngine.appendChronicle(
               nextChronicle,
               authTime.year,
@@ -2170,25 +2298,31 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               `Penemuan Satwa: ${wMeta.displayName}`,
               `${p.profile.name} mendokumentasikan ${wMeta.displayName} di habitat ${wMeta.habitat}.`
             );
-            nextToast = `Spesies Baru Ditemukan: ${wMeta.displayName} (+15 XP)`;
+            nextToast = wildLvlMsg ?? `Spesies Baru Ditemukan: ${wMeta.displayName} (+15 XP)`;
             toastTimerRef.current = 3.2;
           }
         }
 
         let nextQuests = prev.quests;
-        const regionVisits: Array<[string, number, number]> = [
-          ['q_visit_everdale', 18, 0],
-          ['q_visit_oakhaven', -44, 16],
-          ['q_visit_ironcrest', 58, -14],
-        ];
-        for (const [qid, rx, rz] of regionVisits) {
-          if (Math.hypot(p.x - rx, p.z - rz) < 12) {
+        const visitQuestMap: Record<string, string> = {
+          reg_everdale: 'q_visit_everdale',
+          reg_oakhaven: 'q_visit_oakhaven',
+          reg_ironcrest: 'q_visit_ironcrest',
+        };
+        for (const reg of prev.regions) {
+          const qid = visitQuestMap[reg.id];
+          if (!qid) continue;
+          if (Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16) {
             const qRes = advanceQuestWithRewards(nextQuests, qid, 1, () => {
               toastTimerRef.current = 3.5;
             });
             nextQuests = qRes.quests;
             if (qRes.completedTitle) {
-              p = applyPlayerXp({ ...p, coins: p.coins + qRes.rewardCoins }, qRes.rewardXp)[0];
+              const [leveledQuestPlayer] = applyPlayerXp(
+                { ...p, coins: p.coins + qRes.rewardCoins },
+                qRes.rewardXp
+              );
+              p = leveledQuestPlayer;
               audioEngine.playSuccess();
               nextToast = `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin, +${qRes.rewardXp} XP)`;
               toastTimerRef.current = 3.5;

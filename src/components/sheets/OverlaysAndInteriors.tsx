@@ -35,7 +35,7 @@ export const OfflineCatchupDialog: React.FC<{
       onClick={onDismiss}
     >
       <div
-        className="w-full max-w-md rounded-2xl bg-[#141D24] border border-[#D9AD5B]/75 p-5 space-y-3 shadow-2xl"
+        className="w-full max-w-md rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/60 p-5 space-y-3 shadow-[0_16px_42px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05]"
         onClick={(e) => e.stopPropagation()}
       >
         <h2 className="font-display text-lg font-bold text-[#D9AD5B]">
@@ -119,7 +119,7 @@ export const PauseMenuOverlay: React.FC<PauseMenuOverlayProps> = ({
       onClick={onResume}
     >
       <div
-        className="w-full max-w-[520px] max-h-[88vh] overflow-y-auto everworld-scroll rounded-2xl bg-[#141D24] border-[1.5px] border-[#D9AD5B]/75 p-5 space-y-3.5 shadow-2xl"
+        className="w-full max-w-[520px] max-h-[88vh] overflow-y-auto everworld-scroll rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/60 p-5 space-y-3.5 shadow-[0_16px_42px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -272,6 +272,7 @@ export const BuildingInteriorOverlay: React.FC<BuildingInteriorOverlayProps> = (
 
   const canRest = [
     BuildingType.INN,
+    BuildingType.CLINIC,
     BuildingType.PLAYER_CABIN,
     BuildingType.STARTER_HOUSE,
     BuildingType.CAMPFIRE,
@@ -291,7 +292,7 @@ export const BuildingInteriorOverlay: React.FC<BuildingInteriorOverlayProps> = (
       onClick={onExitInterior}
     >
       <div
-        className="w-full max-w-[520px] rounded-2xl bg-[#141D24] border-[1.5px] border-[#D9AD5B]/75 p-5 space-y-3.5 shadow-2xl"
+        className="w-full max-w-[520px] rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/60 p-5 space-y-3.5 shadow-[0_16px_42px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">

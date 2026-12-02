@@ -660,9 +660,60 @@ export const NpcLifeSimulator = {
           const stepDist = Math.hypot(stepDx, stepDz);
           if (stepDist > 0.05) {
             const step = Math.min(stepDist, speed * dtSeconds);
-            nextX += (stepDx / stepDist) * step;
-            nextZ += (stepDz / stepDist) * step;
-            const desiredDeg = (Math.atan2(stepDx, stepDz) * 180) / Math.PI;
+            const ux = stepDx / stepDist;
+            const uz = stepDz / stepDist;
+            let candX = cur.x + ux * step;
+            let candZ = cur.z + uz * step;
+            const isBlockedByBld = (tx: number, tz: number) =>
+              buildings.some((b) => TerrainEngine.isPointInsideBuilding(tx, tz, b, 0.2));
+            const isBlockedByWater = (tx: number, tz: number) =>
+              TerrainEngine.isWater(tx, tz) && !TerrainEngine.isOnBridge(tx, tz, roads);
+
+            if (isBlockedByBld(candX, candZ)) {
+              // Slide tangentially around building corners so distant villagers keep moving cleanly
+              const leftX = cur.x - uz * step;
+              const leftZ = cur.z + ux * step;
+              const rightX = cur.x + uz * step;
+              const rightZ = cur.z - ux * step;
+              const diagLX = cur.x + (ux - uz) * 0.707 * step;
+              const diagLZ = cur.z + (uz + ux) * 0.707 * step;
+              const diagRX = cur.x + (ux + uz) * 0.707 * step;
+              const diagRZ = cur.z + (uz - ux) * 0.707 * step;
+              const candidates: Array<[number, number]> = [
+                [diagLX, diagLZ],
+                [diagRX, diagRZ],
+                [leftX, leftZ],
+                [rightX, rightZ],
+              ];
+              const clear = candidates.find(
+                ([tx, tz]) => !isBlockedByBld(tx, tz) && !isBlockedByWater(tx, tz)
+              );
+              if (clear) {
+                [candX, candZ] = clear;
+              } else {
+                const clearBldOnly = candidates.find(([tx, tz]) => !isBlockedByBld(tx, tz));
+                if (clearBldOnly) {
+                  [candX, candZ] = clearBldOnly;
+                }
+              }
+            }
+            if (isBlockedByWater(candX, candZ)) {
+              const bdx = bridgeMidX - cur.x;
+              const bdz = bridgeMidZ - cur.z;
+              const bDist = Math.hypot(bdx, bdz);
+              if (bDist > 0.1) {
+                const bStep = Math.min(bDist, speed * dtSeconds);
+                const altX = cur.x + (bdx / bDist) * bStep;
+                const altZ = cur.z + (bdz / bDist) * bStep;
+                if (!isBlockedByWater(altX, altZ) && !isBlockedByBld(altX, altZ)) {
+                  candX = altX;
+                  candZ = altZ;
+                }
+              }
+            }
+            nextX = candX;
+            nextZ = candZ;
+            const desiredDeg = (Math.atan2(nextX - cur.x, nextZ - cur.z) * 180) / Math.PI;
             nextFacingDeg = lerpAngleDeg(cur.facingDeg, desiredDeg, 0.35);
           }
         }
@@ -680,12 +731,16 @@ export const NpcLifeSimulator = {
           curEconomy = EconomyEngine.processCaravanTrade(curEconomy, cur.name, arrivedRegion);
           food = curEconomy.foodSupply;
           wood = curEconomy.woodSupply;
+          stone = curEconomy.stoneSupply;
           ore = curEconomy.oreSupply;
           treasury = curEconomy.treasury;
           caravanIdx = (caravanIdx + 1) % caravanStops.length;
         } else if (isSleepTime) {
           newEnergy = Math.min(100, newEnergy + gameMinutesElapsed * 0.28);
-        } else if (actionText.startsWith('Bersosialisasi')) {
+        } else if (
+          actionText.startsWith('Bersosialisasi') ||
+          actionText.startsWith('Berkumpul di')
+        ) {
           newSocial = Math.min(100, newSocial + gameMinutesElapsed * 0.25);
         }
       }
@@ -783,11 +838,16 @@ export const NpcLifeSimulator = {
       };
     });
 
-    // 5b. Peer relationship growth among nearby socializing citizens
+    // 5b. Peer relationship growth among nearby socializing citizens (both plaza & Inn)
     if (hour >= 17 && hour <= 20) {
       for (let i = 0; i < updated.length; i++) {
         const a = updated[i];
-        if (!a.currentAction.startsWith('Bersosialisasi')) continue;
+        if (
+          !a.currentAction.startsWith('Bersosialisasi') &&
+          !a.currentAction.startsWith('Berkumpul di')
+        ) {
+          continue;
+        }
         const peer = updated.find(
           (b) => b.id !== a.id && Math.hypot(b.x - a.x, b.z - a.z) < 5.5
         );

@@ -6,6 +6,7 @@ import {
   EverworldUiState,
   OfflineSimulationSummary,
   ResourceItem,
+  WorldSheet,
 } from '../model/worldModels';
 import { LifeSimulationKernel } from '../engine/LifeSimulationKernel';
 import { LivingMythosOrchestrator } from '../engine/livingMythosOrchestrator';
@@ -157,6 +158,9 @@ export const SaveRepository = {
         statusToast: null,
         selectedTarget: null,
         activeInteriorBuildingId: null,
+        activeSheet: WorldSheet.NONE,
+        placementType: null,
+        isPaused: false,
       };
       canonicalHash = computeCanonicalWorldHash(snapshot);
       const checksum = computeEnvelopeChecksum(snapshot, SCHEMA_VERSION, now);
@@ -376,10 +380,38 @@ export const SaveRepository = {
       return id === entry.id ? entry : { ...entry, id };
     });
 
+    const playerInv = raw.player.inventory || { [ResourceItem.WOOD]: 6 };
+    let px = Number.isFinite(raw.player.x) ? raw.player.x : 0;
+    let pz = Number.isFinite(raw.player.z) ? raw.player.z : 0;
+    if (Math.abs(px) > 155 || Math.abs(pz) > 155) {
+      px = 0;
+      pz = 0;
+    }
+    const trappedPlayerBld = buildings.find((b) =>
+      TerrainEngine.isPointInsideBuilding(px, pz, b, 0.25)
+    );
+    if (trappedPlayerBld) {
+      [px, pz] = TerrainEngine.getSafeBuildingApproachSpot(trappedPlayerBld, buildings, roads, 0, 1.35);
+    }
+    const safePy = TerrainEngine.getSurfaceHeight(px, pz, roads);
+    const py =
+      typeof raw.player.y === 'number' && Number.isFinite(raw.player.y) && raw.player.y >= safePy - 0.5
+        ? raw.player.y
+        : safePy;
+    const validEquippedTool =
+      raw.player.equippedTool && (playerInv[raw.player.equippedTool] ?? 0) > 0
+        ? raw.player.equippedTool
+        : null;
+
     const baseMigrated: EverworldUiState = {
       ...raw,
       isLoaded: true,
       hasExistingSave: true,
+      isPaused: false,
+      placementType: null,
+      activeSheet: WorldSheet.NONE,
+      activeInteriorBuildingId: null,
+      selectedTarget: null,
       npcs: rescuedNpcs,
       graphicsQuality: raw.graphicsQuality || GraphicsQualityPreset.HIGH,
       cameraSensitivity: raw.cameraSensitivity || 1.0,
@@ -390,7 +422,11 @@ export const SaveRepository = {
       wildlife: migratedWildlife,
       player: {
         ...raw.player,
-        inventory: raw.player.inventory || { [ResourceItem.WOOD]: 6 },
+        x: px,
+        z: pz,
+        y: py,
+        equippedTool: validEquippedTool,
+        inventory: playerInv,
       },
     };
     return LivingMythosOrchestrator.ensureLivingMythosState(

@@ -225,12 +225,12 @@ const World3DViewportInner: React.FC<World3DViewportProps> = ({
           }
           const styleClass =
             marker.kind === 'VILLAGE'
-              ? 'bg-[#121E17]/85 border border-[#E6B655] text-[#F2ECE0] text-[11px]'
+              ? 'bg-[#0D1419]/88 border border-[#D9AD5B]/65 text-[#F2ECE0] font-display tracking-wide text-[11px] shadow-[0_4px_14px_rgba(4,8,12,0.55)]'
               : marker.kind === 'BUILDING_ALERT'
-                ? 'bg-[#F59E0B]/85 border border-[#FFE5B4] text-[#0D1318] text-[11px]'
+                ? 'bg-[#D9AD5B]/94 border border-[#F2ECE0]/60 text-[#0D1318] text-[11px] shadow-md'
                 : marker.kind === 'CONSTRUCTION'
-                  ? 'bg-[#1A2C22]/90 border border-[#56C27D] text-[#F2ECE0] text-[11px]'
-                  : 'bg-[#0E1713]/75 border border-transparent text-[#F2ECE0] text-[10px]';
+                  ? 'bg-[#12261D]/90 border border-[#56C27D]/70 text-[#F2ECE0] text-[11px] shadow-md'
+                  : 'bg-[#0D1419]/80 border border-[#334654]/60 text-[#E5DEC9] text-[10px] shadow-sm';
 
           const clickable = marker.kind === 'NPC' || marker.kind === 'BUILDING_ALERT';
 
@@ -249,7 +249,7 @@ const World3DViewportInner: React.FC<World3DViewportProps> = ({
                   onSelectTarget({ kind: 'building', buildingId: marker.id });
                 }
               }}
-              className={`absolute left-0 top-0 rounded-xl px-2 py-0.5 font-semibold whitespace-nowrap ${styleClass} ${
+              className={`absolute left-0 top-0 rounded-lg px-2.5 py-0.5 font-semibold whitespace-nowrap ${styleClass} ${
                 clickable ? 'pointer-events-auto cursor-pointer hover:brightness-110' : 'pointer-events-none'
               }`}
             >

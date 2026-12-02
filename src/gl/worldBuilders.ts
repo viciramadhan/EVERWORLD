@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { StructureAssetId, selectTreeAssetForBiome } from '../assets/assetManifests';
 import { hashString } from '../engine/prng';
-import { TerrainBiome, TerrainEngine } from '../engine/terrainEngine';
+import { TerrainEngine } from '../engine/terrainEngine';
 import { WildlifeEntity, WildlifeKind } from '../model/blueprintModels';
 import {
   BUILDING_TYPE_META,
@@ -14,6 +14,7 @@ import {
 } from '../model/worldModels';
 import { PlantLifecycleStage } from '../model/lifeModels';
 import { StructureInstantiateOptions, glbAssetManager } from './glbAssetManager';
+import { buildOrganicProceduralTreeGroup, resolveOrganicTreeStyle } from './organicTreeBuilder';
 
 // Shared geometries for pooled builders
 const GEO_BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -1720,41 +1721,17 @@ export function buildResourceNodeGroup(
         break;
       }
 
-      const isConifer =
-        biome === TerrainBiome.HIGHLAND ||
-        node.z < -12 ||
-        ((Math.trunc(node.x) + Math.trunc(node.z)) & 1) === 0;
-      addPart(g, GEO_CONE, stdMat(isDead ? 0x52453a : 0x57361f, 0.9), 0, 0.45 * s, 0, 1.05 * s, 0.9 * s, 1.05 * s);
-      const canopyPivot = new THREE.Group();
-      canopyPivot.name = 'sway_pivot';
-      addPart(canopyPivot, GEO_CYL, stdMat(isDead ? 0x5c4d40 : 0x664024, 0.9), 0, 1.65 * s, 0, 0.5 * s, 3.3 * s, 0.5 * s);
-      if (isDead) {
-        addPart(canopyPivot, GEO_CYL, stdMat(0x5c4d40, 0.92), 0.38 * s, 2.7 * s, 0.1 * s, 0.18 * s, 1.1 * s, 0.18 * s, 0, 0, -35);
-        addPart(canopyPivot, GEO_CYL, stdMat(0x5c4d40, 0.92), -0.34 * s, 3.1 * s, -0.1 * s, 0.15 * s, 0.95 * s, 0.15 * s, 0, 0, 38);
-      } else {
-        const c1 = isWilting ? 0x7d652f : isAging ? 0x8f8737 : isConifer ? 0x24592b : 0x2e7030;
-        const c2 = isWilting ? 0x8f7438 : isAging ? 0xa3973e : isConifer ? 0x2b6933 : 0x3d873b;
-        const c3 = isWilting ? 0x9e8141 : isAging ? 0xb5a648 : isConifer ? 0x367a3b : 0x459442;
-        if (isConifer) {
-          addPart(canopyPivot, GEO_CONE, stdMat(c1, 0.86), 0, 2.6 * s, 0, 2.9 * s, 2.0 * s, 2.9 * s);
-          addPart(canopyPivot, GEO_CONE, stdMat(c2, 0.86), 0, 3.6 * s, 0, 2.3 * s, 1.9 * s, 2.3 * s);
-          addPart(canopyPivot, GEO_CONE, stdMat(c3, 0.86), 0, 4.5 * s, 0, 1.55 * s, 1.7 * s, 1.55 * s);
-        } else {
-          addPart(canopyPivot, GEO_SPHERE, stdMat(c1, 0.85), 0, 3.25 * s, 0, 2.9 * s, 2.1 * s, 2.9 * s);
-          addPart(canopyPivot, GEO_SPHERE, stdMat(c2, 0.85), 0.65 * s, 3.85 * s, -0.35 * s, 2.15 * s, 1.85 * s, 2.15 * s);
-          addPart(canopyPivot, GEO_SPHERE, stdMat(c3, 0.85), -0.55 * s, 4.35 * s, 0.4 * s, 1.75 * s, 1.6 * s, 1.75 * s);
-        }
-        if (isWilting) {
-          canopyPivot.scale.set(0.94, 0.85, 0.94);
-          canopyPivot.rotation.z = 0.06;
-        }
-        if (isFlowering || isFruiting) {
-          const accentMat = sharedAccentMat(isFruiting ? 0xd9483b : 0xfce1ef);
-          addPart(canopyPivot, GEO_SPHERE, accentMat, 0.8 * s, 3.4 * s, 0.5 * s, 0.28 * s, 0.28 * s, 0.28 * s);
-          addPart(canopyPivot, GEO_SPHERE, accentMat, -0.75 * s, 3.7 * s, -0.45 * s, 0.26 * s, 0.26 * s, 0.26 * s);
-          addPart(canopyPivot, GEO_SPHERE, accentMat, 0.1 * s, 4.25 * s, 0.6 * s, 0.24 * s, 0.24 * s, 0.24 * s);
-        }
-      }
+      const organicStyle = resolveOrganicTreeStyle(biome, pick.assetId, isDead);
+      const canopyPivot = buildOrganicProceduralTreeGroup({
+        style: organicStyle,
+        scale: s,
+        seed,
+        isDead,
+        isWilting,
+        isAging,
+        isFlowering,
+        isFruiting,
+      });
       g.add(canopyPivot);
       break;
     }
@@ -2128,9 +2105,23 @@ export function buildLandmarksGroup(): THREE.Group {
   addPart(g, GEO_SPHERE, darkRockMat, ax + 5.2, archBaseY + 0.72, az - 0.9, 2.7, 1.9, 2.3, 0, -18, 0);
   addPart(g, GEO_SPHERE, mossMat, ax - 3.9, archBaseY + 7.45, az + 0.4, 3.1, 0.55, 2.6);
   addPart(g, GEO_SPHERE, mossMat, ax + 3.6, archBaseY + 7.4, az - 0.3, 2.8, 0.5, 2.4);
-  const pineMat = stdMat(0x295c30, 0.86);
-  addPart(g, GEO_CONE, pineMat, ax - 2.6, archBaseY + 8.5, az, 2.0, 2.8, 2.0);
-  addPart(g, GEO_CONE, pineMat, ax + 2.4, archBaseY + 8.3, az + 0.4, 1.8, 2.5, 1.8);
+  const archPineLeft =
+    glbAssetManager.instantiateNatureVariant('pine_trees', 1, 0.62) ??
+    buildOrganicProceduralTreeGroup({ style: 'ARCH_PINE', scale: 0.95, seed: 4101 });
+  archPineLeft.position.set(ax - 2.6, archBaseY + 7.45, az);
+  if (archPineLeft.userData?.isGlb || archPineLeft.name !== 'sway_pivot') {
+    markSharedGlb(archPineLeft);
+  }
+  g.add(archPineLeft);
+
+  const archPineRight =
+    glbAssetManager.instantiateNatureVariant('pine_trees', 3, 0.54) ??
+    buildOrganicProceduralTreeGroup({ style: 'ARCH_PINE', scale: 0.85, seed: 4207 });
+  archPineRight.position.set(ax + 2.4, archBaseY + 7.4, az + 0.4);
+  if (archPineRight.userData?.isGlb || archPineRight.name !== 'sway_pivot') {
+    markSharedGlb(archPineRight);
+  }
+  g.add(archPineRight);
   const vineMat = stdMat(0x2e6b2e, 0.85);
   for (const vx of [-2.4, -1.3, 0.2, 1.5, 2.5]) {
     const vine = addPart(

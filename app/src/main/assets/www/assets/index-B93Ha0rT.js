@@ -14409,7 +14409,7 @@ const createLucideIcon = (iconName, iconNode) => {
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$P = [
+const __iconNode$R = [
   ["path", { d: "M19 9V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v3", key: "irtipd" }],
   [
     "path",
@@ -14421,7 +14421,29 @@ const __iconNode$P = [
   ["path", { d: "M5 18v2", key: "ppbyun" }],
   ["path", { d: "M19 18v2", key: "gy7782" }]
 ];
-const Armchair = createLucideIcon("Armchair", __iconNode$P);
+const Armchair = createLucideIcon("Armchair", __iconNode$R);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$Q = [
+  ["path", { d: "M12 5v14", key: "s699le" }],
+  ["path", { d: "m19 12-7 7-7-7", key: "1idqje" }]
+];
+const ArrowDown = createLucideIcon("ArrowDown", __iconNode$Q);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$P = [
+  ["path", { d: "m12 19-7-7 7-7", key: "1l729n" }],
+  ["path", { d: "M19 12H5", key: "x3x0zl" }]
+];
+const ArrowLeft = createLucideIcon("ArrowLeft", __iconNode$P);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14429,10 +14451,10 @@ const Armchair = createLucideIcon("Armchair", __iconNode$P);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$O = [
-  ["path", { d: "M12 5v14", key: "s699le" }],
-  ["path", { d: "m19 12-7 7-7-7", key: "1idqje" }]
+  ["path", { d: "M5 12h14", key: "1ays0h" }],
+  ["path", { d: "m12 5 7 7-7 7", key: "xquz4c" }]
 ];
-const ArrowDown = createLucideIcon("ArrowDown", __iconNode$O);
+const ArrowRight = createLucideIcon("ArrowRight", __iconNode$O);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14440,10 +14462,10 @@ const ArrowDown = createLucideIcon("ArrowDown", __iconNode$O);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$N = [
-  ["path", { d: "m12 19-7-7 7-7", key: "1l729n" }],
-  ["path", { d: "M19 12H5", key: "x3x0zl" }]
+  ["path", { d: "m5 12 7-7 7 7", key: "hav0vg" }],
+  ["path", { d: "M12 19V5", key: "x0mq9r" }]
 ];
-const ArrowLeft = createLucideIcon("ArrowLeft", __iconNode$N);
+const ArrowUp = createLucideIcon("ArrowUp", __iconNode$N);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14451,28 +14473,6 @@ const ArrowLeft = createLucideIcon("ArrowLeft", __iconNode$N);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$M = [
-  ["path", { d: "M5 12h14", key: "1ays0h" }],
-  ["path", { d: "m12 5 7 7-7 7", key: "xquz4c" }]
-];
-const ArrowRight = createLucideIcon("ArrowRight", __iconNode$M);
-/**
- * @license lucide-react v0.475.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */
-const __iconNode$L = [
-  ["path", { d: "m5 12 7-7 7 7", key: "hav0vg" }],
-  ["path", { d: "M12 19V5", key: "x0mq9r" }]
-];
-const ArrowUp = createLucideIcon("ArrowUp", __iconNode$L);
-/**
- * @license lucide-react v0.475.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */
-const __iconNode$K = [
   [
     "path",
     { d: "M4 10a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z", key: "1ol0lm" }
@@ -14482,7 +14482,28 @@ const __iconNode$K = [
   ["path", { d: "M8 22v-6a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v6", key: "1fr6do" }],
   ["path", { d: "M9 6V4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2", key: "donm21" }]
 ];
-const Backpack = createLucideIcon("Backpack", __iconNode$K);
+const Backpack = createLucideIcon("Backpack", __iconNode$M);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$L = [
+  ["path", { d: "M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8", key: "1k78r4" }],
+  ["path", { d: "M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4", key: "fb3tl2" }],
+  ["path", { d: "M12 4v6", key: "1dcgq2" }],
+  ["path", { d: "M2 18h20", key: "ajqnye" }]
+];
+const BedDouble = createLucideIcon("BedDouble", __iconNode$L);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$K = [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]];
+const Check = createLucideIcon("Check", __iconNode$K);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14490,20 +14511,22 @@ const Backpack = createLucideIcon("Backpack", __iconNode$K);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$J = [
-  ["path", { d: "M2 20v-8a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v8", key: "1k78r4" }],
-  ["path", { d: "M4 10V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v4", key: "fb3tl2" }],
-  ["path", { d: "M12 4v6", key: "1dcgq2" }],
-  ["path", { d: "M2 18h20", key: "ajqnye" }]
+  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+  ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
 ];
-const BedDouble = createLucideIcon("BedDouble", __iconNode$J);
+const CircleCheck = createLucideIcon("CircleCheck", __iconNode$J);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$I = [["path", { d: "M20 6 9 17l-5-5", key: "1gmf2c" }]];
-const Check = createLucideIcon("Check", __iconNode$I);
+const __iconNode$I = [
+  ["path", { d: "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242", key: "1pljnt" }],
+  ["path", { d: "M16 17H7", key: "pygtm1" }],
+  ["path", { d: "M17 21H9", key: "1u2q02" }]
+];
+const CloudFog = createLucideIcon("CloudFog", __iconNode$I);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14511,10 +14534,12 @@ const Check = createLucideIcon("Check", __iconNode$I);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$H = [
-  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
-  ["path", { d: "m9 12 2 2 4-4", key: "dzmm74" }]
+  ["circle", { cx: "8", cy: "8", r: "6", key: "3yglwk" }],
+  ["path", { d: "M18.09 10.37A6 6 0 1 1 10.34 18", key: "t5s6rm" }],
+  ["path", { d: "M7 6h1v4", key: "1obek4" }],
+  ["path", { d: "m16.71 13.88.7.71-2.82 2.82", key: "1rbuyh" }]
 ];
-const CircleCheck = createLucideIcon("CircleCheck", __iconNode$H);
+const Coins = createLucideIcon("Coins", __iconNode$H);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14522,18 +14547,6 @@ const CircleCheck = createLucideIcon("CircleCheck", __iconNode$H);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$G = [
-  ["path", { d: "M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242", key: "1pljnt" }],
-  ["path", { d: "M16 17H7", key: "pygtm1" }],
-  ["path", { d: "M17 21H9", key: "1u2q02" }]
-];
-const CloudFog = createLucideIcon("CloudFog", __iconNode$G);
-/**
- * @license lucide-react v0.475.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */
-const __iconNode$F = [
   [
     "path",
     {
@@ -14543,14 +14556,14 @@ const __iconNode$F = [
   ],
   ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }]
 ];
-const Compass = createLucideIcon("Compass", __iconNode$F);
+const Compass = createLucideIcon("Compass", __iconNode$G);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$E = [
+const __iconNode$F = [
   ["rect", { width: "16", height: "16", x: "4", y: "4", rx: "2", key: "14l7u7" }],
   ["rect", { width: "6", height: "6", x: "9", y: "9", rx: "1", key: "5aljv4" }],
   ["path", { d: "M15 2v2", key: "13l42r" }],
@@ -14562,7 +14575,21 @@ const __iconNode$E = [
   ["path", { d: "M9 2v2", key: "165o2o" }],
   ["path", { d: "M9 20v2", key: "i2bqo8" }]
 ];
-const Cpu = createLucideIcon("Cpu", __iconNode$E);
+const Cpu = createLucideIcon("Cpu", __iconNode$F);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$E = [
+  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+  ["line", { x1: "22", x2: "18", y1: "12", y2: "12", key: "l9bcsi" }],
+  ["line", { x1: "6", x2: "2", y1: "12", y2: "12", key: "13hhkx" }],
+  ["line", { x1: "12", x2: "12", y1: "6", y2: "2", key: "10w3f3" }],
+  ["line", { x1: "12", x2: "12", y1: "22", y2: "18", key: "15g9kq" }]
+];
+const Crosshair = createLucideIcon("Crosshair", __iconNode$E);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14570,20 +14597,6 @@ const Cpu = createLucideIcon("Cpu", __iconNode$E);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$D = [
-  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
-  ["line", { x1: "22", x2: "18", y1: "12", y2: "12", key: "l9bcsi" }],
-  ["line", { x1: "6", x2: "2", y1: "12", y2: "12", key: "13hhkx" }],
-  ["line", { x1: "12", x2: "12", y1: "6", y2: "2", key: "10w3f3" }],
-  ["line", { x1: "12", x2: "12", y1: "22", y2: "18", key: "15g9kq" }]
-];
-const Crosshair = createLucideIcon("Crosshair", __iconNode$D);
-/**
- * @license lucide-react v0.475.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */
-const __iconNode$C = [
   ["rect", { width: "12", height: "12", x: "2", y: "10", rx: "2", ry: "2", key: "6agr2n" }],
   [
     "path",
@@ -14594,14 +14607,14 @@ const __iconNode$C = [
   ["path", { d: "M15 6h.01", key: "cblpky" }],
   ["path", { d: "M18 9h.01", key: "2061c0" }]
 ];
-const Dices = createLucideIcon("Dices", __iconNode$C);
+const Dices = createLucideIcon("Dices", __iconNode$D);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$B = [
+const __iconNode$C = [
   ["path", { d: "M13 4h3a2 2 0 0 1 2 2v14", key: "hrm0s9" }],
   ["path", { d: "M2 20h3", key: "1gaodv" }],
   ["path", { d: "M13 20h9", key: "s90cdi" }],
@@ -14614,14 +14627,14 @@ const __iconNode$B = [
     }
   ]
 ];
-const DoorOpen = createLucideIcon("DoorOpen", __iconNode$B);
+const DoorOpen = createLucideIcon("DoorOpen", __iconNode$C);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$A = [
+const __iconNode$B = [
   [
     "path",
     {
@@ -14637,14 +14650,14 @@ const __iconNode$A = [
     }
   ]
 ];
-const Droplets = createLucideIcon("Droplets", __iconNode$A);
+const Droplets = createLucideIcon("Droplets", __iconNode$B);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$z = [
+const __iconNode$A = [
   ["path", { d: "M21.54 15H17a2 2 0 0 0-2 2v4.54", key: "1djwo0" }],
   [
     "path",
@@ -14656,14 +14669,14 @@ const __iconNode$z = [
   ["path", { d: "M11 21.95V18a2 2 0 0 0-2-2a2 2 0 0 1-2-2v-1a2 2 0 0 0-2-2H2.05", key: "14pb5j" }],
   ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }]
 ];
-const Earth = createLucideIcon("Earth", __iconNode$z);
+const Earth = createLucideIcon("Earth", __iconNode$A);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$y = [
+const __iconNode$z = [
   [
     "path",
     {
@@ -14674,7 +14687,18 @@ const __iconNode$y = [
   ["path", { d: "M22 21H7", key: "t4ddhn" }],
   ["path", { d: "m5 11 9 9", key: "1mo9qw" }]
 ];
-const Eraser = createLucideIcon("Eraser", __iconNode$y);
+const Eraser = createLucideIcon("Eraser", __iconNode$z);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$y = [
+  ["polygon", { points: "13 19 22 12 13 5 13 19", key: "587y9g" }],
+  ["polygon", { points: "2 19 11 12 2 5 2 19", key: "3pweh0" }]
+];
+const FastForward = createLucideIcon("FastForward", __iconNode$y);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14682,10 +14706,10 @@ const Eraser = createLucideIcon("Eraser", __iconNode$y);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$x = [
-  ["polygon", { points: "13 19 22 12 13 5 13 19", key: "587y9g" }],
-  ["polygon", { points: "2 19 11 12 2 5 2 19", key: "3pweh0" }]
+  ["path", { d: "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", key: "i9b6wo" }],
+  ["line", { x1: "4", x2: "4", y1: "22", y2: "15", key: "1cm3nv" }]
 ];
-const FastForward = createLucideIcon("FastForward", __iconNode$x);
+const Flag = createLucideIcon("Flag", __iconNode$x);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14693,17 +14717,6 @@ const FastForward = createLucideIcon("FastForward", __iconNode$x);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$w = [
-  ["path", { d: "M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", key: "i9b6wo" }],
-  ["line", { x1: "4", x2: "4", y1: "22", y2: "15", key: "1cm3nv" }]
-];
-const Flag = createLucideIcon("Flag", __iconNode$w);
-/**
- * @license lucide-react v0.475.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */
-const __iconNode$v = [
   [
     "path",
     {
@@ -14714,14 +14727,14 @@ const __iconNode$v = [
   ["path", { d: "M6.453 15h11.094", key: "3shlmq" }],
   ["path", { d: "M8.5 2h7", key: "csnxdl" }]
 ];
-const FlaskConical = createLucideIcon("FlaskConical", __iconNode$v);
+const FlaskConical = createLucideIcon("FlaskConical", __iconNode$w);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$u = [
+const __iconNode$v = [
   [
     "path",
     {
@@ -14739,7 +14752,18 @@ const __iconNode$u = [
   ["path", { d: "M16 17h4", key: "1dejxt" }],
   ["path", { d: "M4 13h4", key: "1bwh8b" }]
 ];
-const Footprints = createLucideIcon("Footprints", __iconNode$u);
+const Footprints = createLucideIcon("Footprints", __iconNode$v);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$u = [
+  ["path", { d: "m12 14 4-4", key: "9kzdfg" }],
+  ["path", { d: "M3.34 19a10 10 0 1 1 17.32 0", key: "19p75a" }]
+];
+const Gauge = createLucideIcon("Gauge", __iconNode$u);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14747,10 +14771,13 @@ const Footprints = createLucideIcon("Footprints", __iconNode$u);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$t = [
-  ["path", { d: "m12 14 4-4", key: "9kzdfg" }],
-  ["path", { d: "M3.34 19a10 10 0 1 1 17.32 0", key: "19p75a" }]
+  ["path", { d: "m14.5 12.5-8 8a2.119 2.119 0 1 1-3-3l8-8", key: "15492f" }],
+  ["path", { d: "m16 16 6-6", key: "vzrcl6" }],
+  ["path", { d: "m8 8 6-6", key: "18bi4p" }],
+  ["path", { d: "m9 7 8 8", key: "5jnvq1" }],
+  ["path", { d: "m21 11-8-8", key: "z4y7zo" }]
 ];
-const Gauge = createLucideIcon("Gauge", __iconNode$t);
+const Gavel = createLucideIcon("Gavel", __iconNode$t);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14758,20 +14785,6 @@ const Gauge = createLucideIcon("Gauge", __iconNode$t);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$s = [
-  ["path", { d: "m14.5 12.5-8 8a2.119 2.119 0 1 1-3-3l8-8", key: "15492f" }],
-  ["path", { d: "m16 16 6-6", key: "vzrcl6" }],
-  ["path", { d: "m8 8 6-6", key: "18bi4p" }],
-  ["path", { d: "m9 7 8 8", key: "5jnvq1" }],
-  ["path", { d: "m21 11-8-8", key: "z4y7zo" }]
-];
-const Gavel = createLucideIcon("Gavel", __iconNode$s);
-/**
- * @license lucide-react v0.475.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */
-const __iconNode$r = [
   ["path", { d: "m15 12-8.373 8.373a1 1 0 1 1-3-3L12 9", key: "eefl8a" }],
   ["path", { d: "m18 15 4-4", key: "16gjal" }],
   [
@@ -14782,14 +14795,14 @@ const __iconNode$r = [
     }
   ]
 ];
-const Hammer = createLucideIcon("Hammer", __iconNode$r);
+const Hammer = createLucideIcon("Hammer", __iconNode$s);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$q = [
+const __iconNode$r = [
   ["path", { d: "m11 17 2 2a1 1 0 1 0 3-3", key: "efffak" }],
   [
     "path",
@@ -14802,14 +14815,14 @@ const __iconNode$q = [
   ["path", { d: "M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3", key: "1uvwmv" }],
   ["path", { d: "M3 4h8", key: "1ep09j" }]
 ];
-const Handshake = createLucideIcon("Handshake", __iconNode$q);
+const Handshake = createLucideIcon("Handshake", __iconNode$r);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$p = [
+const __iconNode$q = [
   [
     "path",
     {
@@ -14827,14 +14840,14 @@ const __iconNode$p = [
   ["path", { d: "m18 15-2-2", key: "60u0ii" }],
   ["path", { d: "m15 18-2-2", key: "6p76be" }]
 ];
-const HeartHandshake = createLucideIcon("HeartHandshake", __iconNode$p);
+const HeartHandshake = createLucideIcon("HeartHandshake", __iconNode$q);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$o = [
+const __iconNode$p = [
   [
     "path",
     {
@@ -14843,7 +14856,19 @@ const __iconNode$o = [
     }
   ]
 ];
-const Heart = createLucideIcon("Heart", __iconNode$o);
+const Heart = createLucideIcon("Heart", __iconNode$p);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$o = [
+  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
+  ["path", { d: "M12 16v-4", key: "1dtifu" }],
+  ["path", { d: "M12 8h.01", key: "e9boi3" }]
+];
+const Info = createLucideIcon("Info", __iconNode$o);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -14851,18 +14876,6 @@ const Heart = createLucideIcon("Heart", __iconNode$o);
  * See the LICENSE file in the root directory of this source tree.
  */
 const __iconNode$n = [
-  ["circle", { cx: "12", cy: "12", r: "10", key: "1mglay" }],
-  ["path", { d: "M12 16v-4", key: "1dtifu" }],
-  ["path", { d: "M12 8h.01", key: "e9boi3" }]
-];
-const Info = createLucideIcon("Info", __iconNode$n);
-/**
- * @license lucide-react v0.475.0 - ISC
- *
- * This source code is licensed under the ISC license.
- * See the LICENSE file in the root directory of this source tree.
- */
-const __iconNode$m = [
   ["line", { x1: "3", x2: "21", y1: "22", y2: "22", key: "j8o0r" }],
   ["line", { x1: "6", x2: "6", y1: "18", y2: "11", key: "10tf0k" }],
   ["line", { x1: "10", x2: "10", y1: "18", y2: "11", key: "54lgf6" }],
@@ -14870,14 +14883,14 @@ const __iconNode$m = [
   ["line", { x1: "18", x2: "18", y1: "18", y2: "11", key: "1kevvc" }],
   ["polygon", { points: "12 2 20 7 4 7", key: "jkujk7" }]
 ];
-const Landmark = createLucideIcon("Landmark", __iconNode$m);
+const Landmark = createLucideIcon("Landmark", __iconNode$n);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
  * This source code is licensed under the ISC license.
  * See the LICENSE file in the root directory of this source tree.
  */
-const __iconNode$l = [
+const __iconNode$m = [
   [
     "path",
     {
@@ -14900,7 +14913,20 @@ const __iconNode$l = [
     }
   ]
 ];
-const Layers$1 = createLucideIcon("Layers", __iconNode$l);
+const Layers$1 = createLucideIcon("Layers", __iconNode$m);
+/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */
+const __iconNode$l = [
+  ["rect", { width: "7", height: "7", x: "3", y: "3", rx: "1", key: "1g98yp" }],
+  ["rect", { width: "7", height: "7", x: "14", y: "3", rx: "1", key: "6d4xhi" }],
+  ["rect", { width: "7", height: "7", x: "14", y: "14", rx: "1", key: "nxv5o0" }],
+  ["rect", { width: "7", height: "7", x: "3", y: "14", rx: "1", key: "1bb6yr" }]
+];
+const LayoutGrid = createLucideIcon("LayoutGrid", __iconNode$l);
 /**
  * @license lucide-react v0.475.0 - ISC
  *
@@ -17396,9 +17422,17 @@ const TerrainEngine = {
   isWater(x, z) {
     return this.getHeight(x, z) < this.WATER_LEVEL;
   },
+  isOnBridge(x, z, roads) {
+    return roads.some(
+      (r) => r.isBridge && this.distToSegment(x, z, r.x1, r.z1, r.x2, r.z2) < r.width * 0.9
+    );
+  },
   isValidBuildSite(x, z, width, depth, existingBuildings, resourceNodes, ignoreBuildingId = null) {
     const halfW = width * 0.5 + 1.2;
     const halfD = depth * 0.5 + 1.2;
+    if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) + halfW > 154 || Math.abs(z) + halfD > 154) {
+      return false;
+    }
     const samplePoints = [
       [x, z],
       [x - halfW, z - halfD],
@@ -17554,11 +17588,14 @@ const HeroPortraitCanvas = ({ profile, className = "" }) => {
   );
 };
 const VitalBar = React.memo(
-  ({ label, ratio, color }) => {
+  ({ label, ratio, color, valueText, heightClass = "h-1.5" }) => {
     const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[10px] text-[#AAB8C2] w-11 shrink-0", children: label }),
-      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-20 h-1.5 rounded-full bg-white/15 overflow-hidden", children: /* @__PURE__ */ jsxRuntimeExports.jsx(
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-0.5 min-w-0", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-1 text-[10px] leading-none", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold tracking-wide text-[#B4C1CC] uppercase", children: label }),
+        valueText && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-mono-tabular text-[#E5DEC9]/90", children: valueText })
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: `w-full ${heightClass} rounded-full bg-black/45 ring-1 ring-white/[0.06] overflow-hidden`, children: /* @__PURE__ */ jsxRuntimeExports.jsx(
         "div",
         {
           className: "h-full rounded-full transition-[width] duration-150",
@@ -17582,88 +17619,77 @@ const WorldMinimap = React.memo(
       const cx = w * 0.5;
       const cy = h * 0.5;
       const mapPt = (wx, wz) => [
-        Math.max(4, Math.min(w - 4, cx + (wx - playerX) * scale)),
-        Math.max(4, Math.min(h - 4, cy + (wz - playerZ) * scale))
+        Math.max(5, Math.min(w - 5, cx + (wx - playerX) * scale)),
+        Math.max(5, Math.min(h - 5, cy + (wz - playerZ) * scale))
       ];
       ctx.clearRect(0, 0, w, h);
-      ctx.fillStyle = "#0D1611";
+      ctx.fillStyle = "#0B1310";
       ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "rgba(217,173,91,0.12)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, w * 0.24, 0, Math.PI * 2);
+      ctx.arc(cx, cy, w * 0.43, 0, Math.PI * 2);
+      ctx.stroke();
       for (const reg of regions) {
         const [rx, ry] = mapPt(reg.centerX, reg.centerZ);
-        ctx.fillStyle = reg.id === "reg_oakhaven" ? "rgba(56,189,248,0.33)" : reg.id === "reg_ironcrest" ? "rgba(249,115,22,0.33)" : reg.id === "reg_aetherion" ? "rgba(167,139,250,0.33)" : reg.id === "reg_sunmeadow" ? "rgba(250,204,21,0.33)" : reg.id === "reg_coralbay" ? "rgba(45,212,191,0.33)" : reg.id === "reg_veridia" ? "rgba(34,197,94,0.33)" : reg.id === "reg_frostpeak" ? "rgba(148,163,184,0.38)" : "rgba(86,194,125,0.33)";
+        ctx.fillStyle = reg.id === "reg_oakhaven" ? "rgba(56,189,248,0.34)" : reg.id === "reg_ironcrest" ? "rgba(249,115,22,0.34)" : reg.id === "reg_aetherion" ? "rgba(167,139,250,0.34)" : reg.id === "reg_sunmeadow" ? "rgba(250,204,21,0.34)" : reg.id === "reg_coralbay" ? "rgba(45,212,191,0.34)" : reg.id === "reg_veridia" ? "rgba(34,197,94,0.34)" : reg.id === "reg_frostpeak" ? "rgba(148,163,184,0.38)" : "rgba(86,194,125,0.34)";
         ctx.beginPath();
         ctx.arc(rx, ry, 18, 0, Math.PI * 2);
         ctx.fill();
       }
       for (const b of buildings) {
         const [bx, by] = mapPt(b.x, b.z);
-        ctx.fillStyle = b.needsRepair ? "#F59E0B" : "#E6B655";
+        ctx.fillStyle = b.needsRepair ? "#F59E0B" : "#D9AD5B";
         ctx.beginPath();
-        ctx.arc(bx, by, 3.6, 0, Math.PI * 2);
+        ctx.arc(bx, by, 3.4, 0, Math.PI * 2);
         ctx.fill();
       }
       for (const n of npcs) {
         const [nx, ny] = mapPt(n.x, n.z);
-        ctx.fillStyle = n.isCaravan ? "#38BDF8" : "#7BE8B7";
+        ctx.fillStyle = n.isCaravan ? "#38BDF8" : "#6FD497";
         ctx.beginPath();
-        ctx.arc(nx, ny, n.isCaravan ? 3.8 : 2.8, 0, Math.PI * 2);
+        ctx.arc(nx, ny, n.isCaravan ? 3.8 : 2.6, 0, Math.PI * 2);
         ctx.fill();
       }
       if (mapWaypoint) {
         const [wx, wy] = mapPt(mapWaypoint[0], mapWaypoint[1]);
+        ctx.strokeStyle = "#F59E0B";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(wx, wy, 7, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.fillStyle = "#F59E0B";
         ctx.beginPath();
-        ctx.arc(wx, wy, 5.5, 0, Math.PI * 2);
+        ctx.arc(wx, wy, 3.8, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.fillStyle = "#FFFFFF";
       ctx.beginPath();
-      ctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 4.8, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#D9AD5B";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
     }, [playerX, playerZ, regions, buildings, npcs, mapWaypoint]);
-    return /* @__PURE__ */ jsxRuntimeExports.jsx(
-      "canvas",
-      {
-        ref: canvasRef,
-        width: 180,
-        height: 180,
-        className: "w-24 h-24 rounded-2xl border-[1.5px] border-[#3B4D5C] bg-[#0D1611]/90"
-      }
-    );
+    return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto relative rounded-2xl border border-[#D9AD5B]/45 bg-[#0A110E]/92 p-1 shadow-[0_8px_24px_rgba(4,8,12,0.58)] ring-1 ring-inset ring-white/[0.04]", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 rounded bg-[#0D1419]/90 px-1 text-[9px] font-bold tracking-wider text-[#D9AD5B]", children: "U" }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx(
+        "canvas",
+        {
+          ref: canvasRef,
+          width: 180,
+          height: 180,
+          className: "hud-short-minimap w-24 h-24 sm:w-28 sm:h-28 rounded-xl block"
+        }
+      )
+    ] });
   },
   (prev, next) => Math.round(prev.playerX * 2) === Math.round(next.playerX * 2) && Math.round(prev.playerZ * 2) === Math.round(next.playerZ * 2) && prev.regions === next.regions && prev.buildings === next.buildings && prev.npcs === next.npcs && prev.mapWaypoint === next.mapWaypoint
 );
-const CompassStripBadge = React.memo(
-  ({ bearingDeg, playerX, playerZ, waypoint }) => {
-    const cardinal = bearingDeg < 23 || bearingDeg >= 338 ? "U" : bearingDeg < 68 ? "TL" : bearingDeg < 113 ? "T" : bearingDeg < 158 ? "TG" : bearingDeg < 203 ? "S" : bearingDeg < 248 ? "BD" : bearingDeg < 293 ? "B" : "BL";
-    const wpText = waypoint ? ` • Pin ${Math.round(Math.hypot(waypoint[0] - playerX, waypoint[1] - playerZ))}m` : "";
-    return /* @__PURE__ */ jsxRuntimeExports.jsxs(
-      "div",
-      {
-        className: `rounded-xl bg-[#11181E]/90 px-2 py-0.5 text-[11px] font-mono-tabular border ${waypoint ? "border-[#D9AD5B] text-[#D9AD5B]" : "border-[#3B4D5C]/65 text-[#AAB8C2]"}`,
-        children: [
-          "Kompas: ",
-          cardinal,
-          " (",
-          bearingDeg,
-          "°)",
-          wpText
-        ]
-      }
-    );
-  },
-  (prev, next) => {
-    if (prev.bearingDeg !== next.bearingDeg || prev.waypoint !== next.waypoint) return false;
-    if (!next.waypoint) return true;
-    const prevDist = Math.round(
-      Math.hypot(next.waypoint[0] - prev.playerX, next.waypoint[1] - prev.playerZ)
-    );
-    const nextDist = Math.round(
-      Math.hypot(next.waypoint[0] - next.playerX, next.waypoint[1] - next.playerZ)
-    );
-    return prevDist === nextDist;
-  }
-);
+function formatCardinal(bearingDeg) {
+  return bearingDeg < 23 || bearingDeg >= 338 ? "U" : bearingDeg < 68 ? "TL" : bearingDeg < 113 ? "T" : bearingDeg < 158 ? "TG" : bearingDeg < 203 ? "S" : bearingDeg < 248 ? "BD" : bearingDeg < 293 ? "B" : "BL";
+}
 const TopHudOverlayInner = ({
   state,
   compassYawDeg,
@@ -17677,58 +17703,109 @@ const TopHudOverlayInner = ({
 }) => {
   const activeQuest = state.quests.find((q) => !q.isCompleted) ?? null;
   const currentBiomeLabel = TERRAIN_BIOME_DISPLAY[TerrainEngine.getBiome(state.player.x, state.player.z)];
-  let nearestWildlifeText = "";
-  let nearestDist = 36;
-  for (const w of state.wildlife) {
-    const d = Math.hypot(w.x - state.player.x, w.z - state.player.z);
-    if (d < nearestDist) {
-      nearestDist = d;
-      nearestWildlifeText = ` • ${WILDLIFE_KIND_META[w.kind].displayName} ${Math.round(d)}m`;
-    }
-  }
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-none fixed inset-x-0 top-0 z-10 px-3 pt-2.5 space-y-1.5", children: [
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-start justify-between gap-2", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto rounded-2xl bg-[#141D24]/92 border border-[#3B4D5C]/80 px-2.5 py-2 flex items-center gap-2.5 shadow-lg", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsx(HeroPortraitCanvas, { profile: state.player.profile, className: "w-11 h-11 shrink-0" }),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "space-y-0.5", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5 flex-wrap", children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-bold text-[#D9AD5B]", children: state.player.profile.name }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-[11px] font-mono-tabular text-[#56C27D]", children: [
+  const eraTitle = WORLD_EVOLUTION_ERA_META[state.evolutionEra].title;
+  const cardinal = formatCardinal(compassYawDeg);
+  const waypointDist = state.mapWaypoint ? Math.round(
+    Math.hypot(
+      state.mapWaypoint[0] - state.player.x,
+      state.mapWaypoint[1] - state.player.z
+    )
+  ) : null;
+  const hpNow = Math.max(0, Math.round(state.player.health));
+  const hpMax = Math.max(1, Math.round(state.player.maxHealth));
+  const staNow = Math.max(0, Math.round(state.player.stamina));
+  const staMax = Math.max(1, Math.round(state.player.maxStamina));
+  const hungerNow = Math.max(0, Math.round(state.player.hunger));
+  const manaNow = Math.max(0, Math.round(state.player.mana));
+  const manaMax = Math.max(1, Math.round(state.player.maxMana));
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs(jsxRuntimeExports.Fragment, { children: [
+    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "pointer-events-none fixed inset-x-0 top-0 z-10 hud-safe-top", children: /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-start justify-between gap-3", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-start gap-1.5 w-[230px] sm:w-[264px]", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto w-full rounded-2xl bg-[#0D1419]/88 border border-[#D9AD5B]/35 px-2.5 py-2 shadow-[0_6px_22px_rgba(4,8,12,0.55)] ring-1 ring-inset ring-white/[0.04] flex items-center gap-2.5", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "relative shrink-0 rounded-xl ring-1 ring-[#D9AD5B]/60 bg-[#152028] overflow-hidden", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              HeroPortraitCanvas,
+              {
+                profile: state.player.profile,
+                className: "w-11 h-11 sm:w-12 sm:h-12 block"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "absolute bottom-0 inset-x-0 bg-[#0A1014]/88 text-center font-mono-tabular text-[9px] font-bold text-[#D9AD5B] leading-tight py-[1px]", children: [
               "Lv.",
-              state.player.level,
-              " • ",
-              state.player.coins,
-              " Koin"
-            ] }),
-            state.player.isSwimming && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[10px] font-semibold text-[#3E96A8]", children: "Berenang" }),
-            !state.player.isSwimming && state.player.isCrouching && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[10px] font-semibold text-[#56C27D]", children: "Merunduk" })
+              state.player.level
+            ] })
           ] }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            VitalBar,
-            {
-              label: "HP",
-              ratio: state.player.health / Math.max(1, state.player.maxHealth),
-              color: "#DF5959"
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(VitalBar, { label: "Lapar", ratio: state.player.hunger / 100, color: "#D9AD5B" }),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            VitalBar,
-            {
-              label: "Stamina",
-              ratio: state.player.stamina / Math.max(1, state.player.maxStamina),
-              color: "#56C27D"
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            VitalBar,
-            {
-              label: "Mana",
-              ratio: state.player.mana / Math.max(1, state.player.maxMana),
-              color: "#3E96A8"
-            }
-          )
-        ] })
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex-1 min-w-0 space-y-1.5", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-1.5", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-display text-xs sm:text-[13px] font-bold tracking-wide text-[#F2ECE0] truncate", children: state.player.profile.name }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1 shrink-0 font-mono-tabular text-[11px] font-semibold text-[#E6B655]", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Coins, { className: "w-3 h-3 text-[#D9AD5B]" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: state.player.coins })
+              ] })
+            ] }),
+            (state.player.isSwimming || state.player.isCrouching || state.player.equippedTool) && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-2 text-[10px] font-semibold leading-none tracking-wide", children: [
+              (state.player.isSwimming || state.player.isCrouching) && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[#56C27D]", children: state.player.isSwimming ? "Berenang" : "Merunduk" }),
+              state.player.equippedTool && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[#D9AD5B]/90 truncate", children: RESOURCE_ITEM_META[state.player.equippedTool].displayName })
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              VitalBar,
+              {
+                label: "HP",
+                ratio: hpNow / hpMax,
+                color: "#DF5959",
+                valueText: `${hpNow}/${hpMax}`,
+                heightClass: "h-2"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              VitalBar,
+              {
+                label: "Stamina",
+                ratio: staNow / staMax,
+                color: "#56C27D",
+                valueText: `${Math.round(staNow / staMax * 100)}%`
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid grid-cols-2 gap-2 pt-0.5", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                VitalBar,
+                {
+                  label: "Lapar",
+                  ratio: hungerNow / 100,
+                  color: "#D9AD5B"
+                }
+              ),
+              /* @__PURE__ */ jsxRuntimeExports.jsx(
+                VitalBar,
+                {
+                  label: "Mana",
+                  ratio: manaNow / manaMax,
+                  color: "#4BA6B8"
+                }
+              )
+            ] })
+          ] })
+        ] }),
+        activeQuest && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: onOpenQuests,
+            className: "hud-short-hide pointer-events-auto max-w-full rounded-r-xl rounded-l-sm bg-[#0D1419]/84 border border-[#334654]/70 border-l-2 border-l-[#D9AD5B] hover:border-[#D9AD5B]/80 px-2.5 py-1.5 flex items-center gap-2 text-left shadow-[0_4px_14px_rgba(4,8,12,0.45)] cursor-pointer transition-colors",
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Flag, { className: "w-3.5 h-3.5 text-[#D9AD5B] shrink-0" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "text-[11px] font-semibold text-[#F2ECE0] truncate", children: activeQuest.title }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-[10px] font-mono-tabular text-[#D9AD5B]/90", children: [
+                  "Progres ",
+                  activeQuest.currentCount,
+                  "/",
+                  activeQuest.targetCount
+                ] })
+              ] })
+            ]
+          }
+        )
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-end gap-1.5", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5", children: [
@@ -17737,32 +17814,34 @@ const TopHudOverlayInner = ({
             {
               type: "button",
               onClick: onToggleMinimap,
-              className: "pointer-events-auto rounded-2xl bg-[#141D24]/92 border border-[#3B4D5C]/80 px-2.5 py-1.5 flex items-center gap-2 text-left cursor-pointer hover:border-[#D9AD5B]",
+              title: state.showMinimap ? "Sembunyikan Peta Mini" : "Tampilkan Peta Mini",
+              className: "pointer-events-auto rounded-2xl bg-[#0D1419]/88 border border-[#D9AD5B]/35 hover:border-[#D9AD5B]/75 px-2.5 sm:px-3 py-1.5 flex items-center gap-2 text-left shadow-[0_6px_22px_rgba(4,8,12,0.55)] ring-1 ring-inset ring-white/[0.04] cursor-pointer transition-colors",
               children: [
-                state.weather === WeatherType.CERAH ? /* @__PURE__ */ jsxRuntimeExports.jsx(Sun, { className: "w-4 h-4 text-[#D9AD5B]" }) : state.weather === WeatherType.KABUT ? /* @__PURE__ */ jsxRuntimeExports.jsx(CloudFog, { className: "w-4 h-4 text-[#AAB8C2]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Droplets, { className: "w-4 h-4 text-[#3E96A8]" }),
-                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { children: [
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-[11px] font-mono-tabular text-[#F2ECE0]", children: [
-                    "Th ",
-                    state.time.year,
-                    " • Hr ",
-                    state.time.day,
-                    " • ",
-                    formatWorldClock(state.time)
+                /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-7 h-7 rounded-xl bg-[#16222B] border border-[#334654]/70 flex items-center justify-center shrink-0", children: state.weather === WeatherType.CERAH ? /* @__PURE__ */ jsxRuntimeExports.jsx(Sun, { className: "w-4 h-4 text-[#D9AD5B]" }) : state.weather === WeatherType.KABUT ? /* @__PURE__ */ jsxRuntimeExports.jsx(CloudFog, { className: "w-4 h-4 text-[#B4C1CC]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Droplets, { className: "w-4 h-4 text-[#4BA6B8]" }) }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5 text-[11px] leading-tight", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-mono-tabular font-bold text-[#F2ECE0]", children: formatWorldClock(state.time) }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[#6F8291]", children: "•" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "font-mono-tabular text-[#D9AD5B]", children: [
+                      "Hr ",
+                      state.time.day
+                    ] }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "hidden sm:inline text-[#AAB8C2]", children: [
+                      "• ",
+                      SEASON_DISPLAY[state.time.season]
+                    ] })
                   ] }),
-                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-[10px] text-[#AAB8C2]", children: [
-                    WEATHER_INFO[state.weather].displayName,
-                    " • ",
-                    SEASON_DISPLAY[state.time.season]
-                  ] }),
-                  state.livingMythos && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-[10px] font-mono-tabular text-[#D9AD5B]", children: [
-                    state.livingMythos.clock.activeLocation,
-                    " • Drift",
-                    " ",
-                    Math.round(state.livingMythos.clock.astralDrift),
-                    " (Babak",
-                    " ",
-                    state.livingMythos.narrative.act,
-                    ")"
+                  /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-[11px] leading-tight mt-0.5 truncate max-w-[165px] sm:max-w-[230px]", children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-semibold text-[#56C27D]", children: currentBiomeLabel }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "text-[#AAB8C2]", children: [
+                      " ",
+                      "• ",
+                      WEATHER_INFO[state.weather].displayName
+                    ] }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "hidden md:inline text-[#8597A6]", children: [
+                      " • ",
+                      eraTitle
+                    ] })
                   ] })
                 ] })
               ]
@@ -17774,25 +17853,22 @@ const TopHudOverlayInner = ({
               type: "button",
               onClick: onOpenPause,
               title: "Menu Jeda (Esc)",
-              className: "pointer-events-auto w-11 h-11 rounded-full bg-[#141D24]/92 border border-[#D9AD5B]/70 flex items-center justify-center text-[#D9AD5B] hover:bg-[#1B2730] cursor-pointer",
-              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Pause, { className: "w-5 h-5" })
+              "aria-label": "Menu Jeda",
+              className: "pointer-events-auto w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#0D1419]/90 border border-[#D9AD5B]/55 hover:border-[#D9AD5B] hover:bg-[#18232C] flex items-center justify-center text-[#D9AD5B] shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors",
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Pause, { className: "w-4 h-4 sm:w-5 sm:h-5" })
             }
           )
         ] }),
-        state.livingMythos && state.livingMythos.clock.freezePhase !== "NONE" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto rounded-xl bg-[#422017]/95 border border-[#DF5959] px-3 py-1.5 text-right shadow-lg", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-[11px] font-bold text-[#F2ECE0]", children: [
-            "Jaga Kesehatan di Bumi! (",
+        state.livingMythos && state.livingMythos.clock.freezePhase !== "NONE" && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto rounded-xl bg-[#3D1D16]/94 border border-[#DF5959]/85 px-2.5 py-1 text-right shadow-lg", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-[11px] font-semibold text-[#F2ECE0]", children: [
+            "Tactical Freeze (",
             state.livingMythos.clock.freezePhase,
             ")"
           ] }),
           /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-[10px] font-mono-tabular text-[#D9AD5B]", children: [
-            "Tactical Freeze:",
+            Math.max(0, Math.ceil(15 - state.livingMythos.clock.freezeRealTimerSec)),
+            "d •",
             " ",
-            Math.max(
-              0,
-              Math.ceil(15 - state.livingMythos.clock.freezeRealTimerSec)
-            ),
-            "d • Scale ",
             state.livingMythos.clock.timeScale,
             "x"
           ] })
@@ -17808,100 +17884,81 @@ const TopHudOverlayInner = ({
             mapWaypoint: state.mapWaypoint
           }
         ),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          CompassStripBadge,
-          {
-            bearingDeg: compassYawDeg,
-            playerX: state.player.x,
-            playerZ: state.player.z,
-            waypoint: state.mapWaypoint
-          }
-        )
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto rounded-xl bg-[#0D1419]/88 border border-[#334654]/75 px-1.5 py-1 flex items-center gap-1 shadow-[0_4px_16px_rgba(4,8,12,0.5)]", children: [
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "div",
+            {
+              className: `px-1.5 flex items-center gap-1 text-[11px] font-mono-tabular ${waypointDist !== null ? "text-[#D9AD5B]" : "text-[#B4C1CC]"}`,
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Compass, { className: "w-3.5 h-3.5 text-[#D9AD5B]/85 shrink-0" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                  cardinal,
+                  " ",
+                  compassYawDeg,
+                  "°"
+                ] }),
+                waypointDist !== null && /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "font-semibold text-[#E6B655]", children: [
+                  "• ",
+                  waypointDist,
+                  "m"
+                ] })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "w-px h-4 bg-[#334654]/80" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs(
+            "button",
+            {
+              type: "button",
+              onClick: onCycleSimSpeed,
+              title: "Kecepatan Simulasi",
+              className: "h-7 px-1.5 rounded-lg hover:bg-[#1A2630] flex items-center gap-1 text-[11px] font-mono-tabular text-[#F2ECE0] cursor-pointer transition-colors",
+              children: [
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Gauge, { className: "w-3.5 h-3.5 text-[#D9AD5B]" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
+                  Math.round(state.worldConfig.simulationSpeed),
+                  "x"
+                ] })
+              ]
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: onToggleAudio,
+              title: state.audioMuted ? "Aktifkan Suara" : "Bisukan Suara",
+              "aria-label": state.audioMuted ? "Aktifkan Suara" : "Bisukan Suara",
+              className: "w-7 h-7 rounded-lg hover:bg-[#1A2630] flex items-center justify-center cursor-pointer transition-colors",
+              children: state.audioMuted ? /* @__PURE__ */ jsxRuntimeExports.jsx(VolumeX, { className: "w-3.5 h-3.5 text-[#8597A6]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Volume2, { className: "w-3.5 h-3.5 text-[#D9AD5B]" })
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: onResetCamera,
+              title: "Reset Kamera (R)",
+              "aria-label": "Reset Kamera",
+              className: "w-7 h-7 rounded-lg hover:bg-[#1A2630] flex items-center justify-center cursor-pointer transition-colors",
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Crosshair, { className: "w-3.5 h-3.5 text-[#D9AD5B]" })
+            }
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsx(
+            "button",
+            {
+              type: "button",
+              onClick: onOpenArchitect,
+              title: `AI World Architect: ${state.architect.statusLabel}`,
+              "aria-label": "Buka Desa & Arsitek Dunia",
+              className: "w-7 h-7 rounded-lg bg-[#2B2212]/90 border border-[#D9AD5B]/45 hover:border-[#D9AD5B] flex items-center justify-center cursor-pointer transition-colors",
+              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Sparkles, { className: "w-3.5 h-3.5 text-[#D9AD5B]" })
+            }
+          )
+        ] })
       ] })
-    ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs(
-        "button",
-        {
-          type: "button",
-          onClick: onOpenArchitect,
-          className: "pointer-events-auto max-w-[55%] rounded-full bg-[#423217]/92 border border-[#D9AD5B]/50 px-3 py-1.5 flex items-center gap-1.5 cursor-pointer hover:border-[#D9AD5B]",
-          children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(Sparkles, { className: "w-3.5 h-3.5 text-[#D9AD5B] shrink-0" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-xs font-medium text-[#F2ECE0] truncate", children: state.architect.statusLabel })
-          ]
-        }
-      ),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto flex items-center gap-1.5", children: [
-        /* @__PURE__ */ jsxRuntimeExports.jsxs(
-          "button",
-          {
-            type: "button",
-            onClick: onCycleSimSpeed,
-            title: "Kecepatan Simulasi",
-            className: "h-10 px-2.5 rounded-2xl bg-[#141D24]/90 border border-[#3B4D5C]/70 hover:border-[#D9AD5B] flex items-center gap-1 text-xs font-mono-tabular text-[#F2ECE0] cursor-pointer",
-            children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx(Gauge, { className: "w-4 h-4 text-[#D9AD5B]" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
-                Math.round(state.worldConfig.simulationSpeed),
-                "x"
-              ] })
-            ]
-          }
-        ),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "button",
-          {
-            type: "button",
-            onClick: onToggleAudio,
-            title: state.audioMuted ? "Aktifkan Suara" : "Bisukan Suara",
-            className: "w-10 h-10 rounded-full bg-[#141D24]/90 border border-[#3B4D5C]/70 hover:border-[#D9AD5B] flex items-center justify-center cursor-pointer",
-            children: state.audioMuted ? /* @__PURE__ */ jsxRuntimeExports.jsx(VolumeX, { className: "w-4 h-4 text-[#AAB8C2]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Volume2, { className: "w-4 h-4 text-[#D9AD5B]" })
-          }
-        ),
-        /* @__PURE__ */ jsxRuntimeExports.jsx(
-          "button",
-          {
-            type: "button",
-            onClick: onResetCamera,
-            title: "Reset Kamera (R)",
-            className: "w-10 h-10 rounded-full bg-[#141D24]/90 border border-[#3B4D5C]/70 hover:border-[#D9AD5B] flex items-center justify-center cursor-pointer",
-            children: /* @__PURE__ */ jsxRuntimeExports.jsx(Crosshair, { className: "w-4 h-4 text-[#D9AD5B]" })
-          }
-        )
-      ] })
-    ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "rounded-xl bg-[#141D24]/85 px-2.5 py-1 text-[11px] font-medium text-[#56C27D] font-mono-tabular truncate max-w-[55%]", children: [
-        WORLD_EVOLUTION_ERA_META[state.evolutionEra].title,
-        " • ",
-        currentBiomeLabel,
-        nearestWildlifeText,
-        " • ",
-        state.performance.fps,
-        " FPS"
-      ] }),
-      activeQuest && /* @__PURE__ */ jsxRuntimeExports.jsxs(
-        "button",
-        {
-          type: "button",
-          onClick: onOpenQuests,
-          className: "pointer-events-auto rounded-xl bg-[#141D24]/90 border border-[#3B4D5C]/60 hover:border-[#D9AD5B] px-2.5 py-1 flex items-center gap-1.5 text-[11px] text-[#F2ECE0] cursor-pointer max-w-[52%]",
-          children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(Flag, { className: "w-3.5 h-3.5 text-[#D9AD5B] shrink-0" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "truncate", children: [
-              activeQuest.title,
-              " (",
-              activeQuest.currentCount,
-              "/",
-              activeQuest.targetCount,
-              ")"
-            ] })
-          ]
-        }
-      )
-    ] }),
-    state.statusToast && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex justify-center pt-1", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rounded-xl bg-[#173D2B]/95 border border-[#56C27D]/70 px-3.5 py-1.5 text-xs font-medium text-[#F2ECE0] shadow-lg text-center max-w-md", children: state.statusToast }) })
+    ] }) }),
+    state.statusToast && /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "pointer-events-none fixed top-3 left-1/2 -translate-x-1/2 z-20 px-3 max-w-[min(92vw,420px)]", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "rounded-xl bg-[#112A1F]/94 border border-[#56C27D]/65 px-3.5 py-1.5 text-xs font-medium text-[#F2ECE0] shadow-[0_6px_20px_rgba(4,8,12,0.58)] text-center", children: state.statusToast }) })
   ] });
 };
 const TopHudOverlay = React.memo(TopHudOverlayInner, (prev, next) => {
@@ -17911,10 +17968,10 @@ const TopHudOverlay = React.memo(TopHudOverlayInner, (prev, next) => {
   if (a === b) return true;
   const pa = a.player;
   const pb = b.player;
-  if (Math.round(pa.x * 2) !== Math.round(pb.x * 2) || Math.round(pa.z * 2) !== Math.round(pb.z * 2) || Math.trunc(pa.health) !== Math.trunc(pb.health) || Math.trunc(pa.hunger) !== Math.trunc(pb.hunger) || Math.trunc(pa.stamina) !== Math.trunc(pb.stamina) || Math.trunc(pa.mana) !== Math.trunc(pb.mana) || pa.maxHealth !== pb.maxHealth || pa.maxStamina !== pb.maxStamina || pa.maxMana !== pb.maxMana || pa.coins !== pb.coins || pa.level !== pb.level || pa.isSwimming !== pb.isSwimming || pa.isCrouching !== pb.isCrouching || pa.profile !== pb.profile) {
+  if (Math.round(pa.x * 2) !== Math.round(pb.x * 2) || Math.round(pa.z * 2) !== Math.round(pb.z * 2) || Math.trunc(pa.health) !== Math.trunc(pb.health) || Math.trunc(pa.hunger) !== Math.trunc(pb.hunger) || Math.trunc(pa.stamina) !== Math.trunc(pb.stamina) || Math.trunc(pa.mana) !== Math.trunc(pb.mana) || pa.maxHealth !== pb.maxHealth || pa.maxStamina !== pb.maxStamina || pa.maxMana !== pb.maxMana || pa.coins !== pb.coins || pa.level !== pb.level || pa.isSwimming !== pb.isSwimming || pa.isCrouching !== pb.isCrouching || pa.equippedTool !== pb.equippedTool || pa.profile !== pb.profile) {
     return false;
   }
-  if (Math.floor(a.time.minuteOfDay) !== Math.floor(b.time.minuteOfDay) || a.time.day !== b.time.day || a.time.year !== b.time.year || a.time.season !== b.time.season || a.weather !== b.weather || a.performance.fps !== b.performance.fps || a.showMinimap !== b.showMinimap || a.audioMuted !== b.audioMuted || a.worldConfig.simulationSpeed !== b.worldConfig.simulationSpeed || a.evolutionEra !== b.evolutionEra || a.architect.statusLabel !== b.architect.statusLabel || a.statusToast !== b.statusToast || a.mapWaypoint !== b.mapWaypoint || a.npcs !== b.npcs || a.buildings !== b.buildings || a.wildlife !== b.wildlife || a.quests !== b.quests) {
+  if (Math.floor(a.time.minuteOfDay) !== Math.floor(b.time.minuteOfDay) || a.time.day !== b.time.day || a.time.year !== b.time.year || a.time.season !== b.time.season || a.weather !== b.weather || a.showMinimap !== b.showMinimap || a.audioMuted !== b.audioMuted || a.worldConfig.simulationSpeed !== b.worldConfig.simulationSpeed || a.evolutionEra !== b.evolutionEra || a.architect.statusLabel !== b.architect.statusLabel || a.statusToast !== b.statusToast || a.mapWaypoint !== b.mapWaypoint || a.npcs !== b.npcs || a.buildings !== b.buildings || a.quests !== b.quests) {
     return false;
   }
   return true;
@@ -17922,26 +17979,30 @@ const TopHudOverlay = React.memo(TopHudOverlayInner, (prev, next) => {
 const VirtualJoystick = React.memo(
   ({ onMove }) => {
     const [knob, setKnob] = reactExports.useState({ x: 0, y: 0 });
+    const [isActive, setIsActive] = reactExports.useState(false);
     const dragRef = reactExports.useRef({
       active: false,
       pointerId: -1,
       centerX: 0,
-      centerY: 0
+      centerY: 0,
+      maxRadius: 34
     });
-    const maxRadius = 38;
     const updateFromClient = (clientX, clientY) => {
       const dx = clientX - dragRef.current.centerX;
       const dy = clientY - dragRef.current.centerY;
+      const maxR = dragRef.current.maxRadius;
       const dist = Math.hypot(dx, dy);
-      const cx = dist > maxRadius ? dx / dist * maxRadius : dx;
-      const cy = dist > maxRadius ? dy / dist * maxRadius : dy;
+      const cx = dist > maxR ? dx / dist * maxR : dx;
+      const cy = dist > maxR ? dy / dist * maxR : dy;
       setKnob({ x: cx, y: cy });
-      onMove(cx / maxRadius, cy / maxRadius);
+      onMove(cx / maxR, cy / maxR);
     };
     return /* @__PURE__ */ jsxRuntimeExports.jsxs(
       "div",
       {
-        className: "pointer-events-auto relative w-28 h-28 rounded-full bg-[#121F18]/60 border-[1.5px] border-[#E6B655]/60 flex items-center justify-center touch-none select-none",
+        role: "application",
+        "aria-label": "Joystick Gerak",
+        className: `hud-short-joystick pointer-events-auto relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#0D1419]/72 border flex items-center justify-center touch-none select-none shadow-[0_6px_20px_rgba(4,8,12,0.5)] transition-colors ${isActive ? "border-[#D9AD5B]/85" : "border-[#D9AD5B]/45"}`,
         onPointerDown: (e) => {
           e.stopPropagation();
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -17950,8 +18011,10 @@ const VirtualJoystick = React.memo(
             active: true,
             pointerId: e.pointerId,
             centerX: rect.left + rect.width * 0.5,
-            centerY: rect.top + rect.height * 0.5
+            centerY: rect.top + rect.height * 0.5,
+            maxRadius: Math.max(24, rect.width * 0.34)
           };
+          setIsActive(true);
           updateFromClient(e.clientX, e.clientY);
         },
         onPointerMove: (e) => {
@@ -17963,20 +18026,26 @@ const VirtualJoystick = React.memo(
           e.stopPropagation();
           if (dragRef.current.pointerId !== e.pointerId) return;
           dragRef.current.active = false;
+          setIsActive(false);
           setKnob({ x: 0, y: 0 });
           onMove(0, 0);
         },
         onPointerCancel: () => {
           dragRef.current.active = false;
+          setIsActive(false);
           setKnob({ x: 0, y: 0 });
           onMove(0, 0);
         },
         children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-20 h-20 rounded-full bg-white/15 pointer-events-none" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "pointer-events-none absolute top-1.5 left-1/2 -translate-x-1/2 w-1 h-1.5 rounded-full bg-[#D9AD5B]/50" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1 h-1.5 rounded-full bg-[#D9AD5B]/50" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 w-1.5 h-1 rounded-full bg-[#D9AD5B]/50" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 w-1.5 h-1 rounded-full bg-[#D9AD5B]/50" }),
+          /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "hud-short-joystick-ring w-16 h-16 sm:w-18 sm:h-18 rounded-full border border-white/[0.08] bg-white/[0.04] pointer-events-none" }),
           /* @__PURE__ */ jsxRuntimeExports.jsx(
             "div",
             {
-              className: "absolute w-11 h-11 rounded-full bg-[#E6B655] shadow-md pointer-events-none",
+              className: "hud-short-joystick-knob absolute w-10 h-10 sm:w-11 sm:h-11 rounded-full bg-[#D9AD5B] border-2 border-[#F2ECE0]/55 shadow-[0_3px_12px_rgba(0,0,0,0.55)] pointer-events-none",
               style: { transform: `translate(${knob.x}px, ${knob.y}px)` }
             }
           )
@@ -17985,6 +18054,33 @@ const VirtualJoystick = React.memo(
     );
   }
 );
+const ALL_DOCK_ITEMS = [
+  { label: "Tas", sheet: WorldSheet.INVENTORY, Icon: Backpack },
+  { label: "Rakit", sheet: WorldSheet.CRAFTING, Icon: Wrench },
+  { label: "Bangun", sheet: WorldSheet.BUILD_MODE, Icon: Hammer },
+  { label: "Pasar", sheet: WorldSheet.MARKET, Icon: Store },
+  { label: "Peta", sheet: WorldSheet.WORLD_MAP, Icon: Map$1 },
+  { label: "Satwa", sheet: WorldSheet.WILDLIFE_ENCYCLOPEDIA, Icon: PawPrint },
+  { label: "Flora", sheet: WorldSheet.NATURE_CATALOGUE, Icon: Trees },
+  { label: "Tekno", sheet: WorldSheet.TECH_MAGIC, Icon: FlaskConical },
+  { label: "Politik", sheet: WorldSheet.SOCIETY_POLITICS, Icon: Scale },
+  { label: "Desa", sheet: WorldSheet.VILLAGE_ARCHITECT, Icon: Landmark },
+  { label: "Misi", sheet: WorldSheet.QUESTS, Icon: Flag }
+];
+const TABLET_PRIMARY_SHEETS = /* @__PURE__ */ new Set([
+  WorldSheet.INVENTORY,
+  WorldSheet.CRAFTING,
+  WorldSheet.BUILD_MODE,
+  WorldSheet.MARKET,
+  WorldSheet.WORLD_MAP,
+  WorldSheet.QUESTS
+]);
+const MOBILE_PRIMARY_SHEETS = /* @__PURE__ */ new Set([
+  WorldSheet.INVENTORY,
+  WorldSheet.CRAFTING,
+  WorldSheet.BUILD_MODE,
+  WorldSheet.WORLD_MAP
+]);
 const BottomTouchControlsAndDockInner = ({
   state,
   onMoveInput,
@@ -17997,28 +18093,29 @@ const BottomTouchControlsAndDockInner = ({
   onConfirmPlacement,
   onCancelPlacement
 }) => {
+  const [drawerOpen, setDrawerOpen] = reactExports.useState(false);
   const hint = getActiveInteractionHint(state);
-  const dockItems = [
-    { label: "Tas", sheet: WorldSheet.INVENTORY, Icon: Backpack },
-    { label: "Rakit", sheet: WorldSheet.CRAFTING, Icon: Wrench },
-    { label: "Bangun", sheet: WorldSheet.BUILD_MODE, Icon: Hammer },
-    { label: "Pasar", sheet: WorldSheet.MARKET, Icon: Store },
-    { label: "Peta", sheet: WorldSheet.WORLD_MAP, Icon: Map$1 },
-    { label: "Satwa", sheet: WorldSheet.WILDLIFE_ENCYCLOPEDIA, Icon: PawPrint },
-    { label: "Flora", sheet: WorldSheet.NATURE_CATALOGUE, Icon: Trees },
-    { label: "Tekno", sheet: WorldSheet.TECH_MAGIC, Icon: FlaskConical },
-    { label: "Politik", sheet: WorldSheet.SOCIETY_POLITICS, Icon: Scale },
-    { label: "Desa", sheet: WorldSheet.VILLAGE_ARCHITECT, Icon: Landmark },
-    { label: "Misi", sheet: WorldSheet.QUESTS, Icon: Flag }
-  ];
-  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-none fixed inset-x-0 bottom-0 z-10 px-3 pb-2.5 space-y-2.5", children: [
-    state.placementType && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto rounded-2xl bg-[#141D24]/95 border border-[#D9AD5B] px-3 py-2 flex items-center justify-between gap-2 shadow-xl", children: [
+  const handleSelectSheet = (sheet) => {
+    setDrawerOpen(false);
+    onOpenSheet(sheet);
+  };
+  const tabletPrimary = ALL_DOCK_ITEMS.filter((i) => TABLET_PRIMARY_SHEETS.has(i.sheet));
+  const tabletOverflow = ALL_DOCK_ITEMS.filter((i) => !TABLET_PRIMARY_SHEETS.has(i.sheet));
+  const mobilePrimary = ALL_DOCK_ITEMS.filter((i) => MOBILE_PRIMARY_SHEETS.has(i.sheet));
+  const mobileOverflow = ALL_DOCK_ITEMS.filter((i) => !MOBILE_PRIMARY_SHEETS.has(i.sheet));
+  const tabletOverflowActive = tabletOverflow.some((i) => i.sheet === state.activeSheet);
+  const mobileOverflowActive = mobileOverflow.some((i) => i.sheet === state.activeSheet);
+  return /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-none fixed inset-x-0 bottom-0 z-10 hud-safe-bottom space-y-2", children: [
+    state.placementType && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto max-w-lg mx-auto rounded-2xl bg-[#0D1419]/94 border border-[#D9AD5B]/75 px-3 py-2 flex items-center justify-between gap-2 shadow-[0_8px_24px_rgba(4,8,12,0.65)]", children: [
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "text-xs sm:text-sm font-semibold text-[#F2ECE0] truncate", children: [
         "Pasang ",
         BUILDING_TYPE_META[state.placementType].displayName,
-        " (",
-        Math.round(state.placementRotationDeg),
-        "°)"
+        " ",
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { className: "font-mono-tabular text-[#D9AD5B]", children: [
+          "(",
+          Math.round(state.placementRotationDeg),
+          "°)"
+        ] })
       ] }),
       /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center gap-1.5 shrink-0", children: [
         /* @__PURE__ */ jsxRuntimeExports.jsx(
@@ -18027,7 +18124,7 @@ const BottomTouchControlsAndDockInner = ({
             type: "button",
             onClick: onRotatePlacement,
             title: "Putar Bangunan",
-            className: "w-9 h-9 rounded-xl bg-[#1B2730] border border-[#3B4D5C] flex items-center justify-center text-[#D9AD5B] cursor-pointer",
+            className: "w-9 h-9 rounded-xl bg-[#16222B] border border-[#334654] hover:border-[#D9AD5B] flex items-center justify-center text-[#D9AD5B] cursor-pointer",
             children: /* @__PURE__ */ jsxRuntimeExports.jsx(RotateCw, { className: "w-4 h-4" })
           }
         ),
@@ -18037,7 +18134,7 @@ const BottomTouchControlsAndDockInner = ({
             type: "button",
             onClick: onCancelPlacement,
             title: "Batal",
-            className: "w-9 h-9 rounded-xl bg-[#1B2730] border border-[#DF5959]/60 flex items-center justify-center text-[#DF5959] cursor-pointer",
+            className: "w-9 h-9 rounded-xl bg-[#16222B] border border-[#DF5959]/60 hover:border-[#DF5959] flex items-center justify-center text-[#DF5959] cursor-pointer",
             children: /* @__PURE__ */ jsxRuntimeExports.jsx(X, { className: "w-4 h-4" })
           }
         ),
@@ -18046,7 +18143,7 @@ const BottomTouchControlsAndDockInner = ({
           {
             type: "button",
             onClick: onConfirmPlacement,
-            className: "px-3 h-9 rounded-xl bg-[#56C27D] text-[#0D1318] font-semibold text-xs flex items-center gap-1 cursor-pointer",
+            className: "px-3 h-9 rounded-xl bg-[#56C27D] hover:bg-[#66cf8c] text-[#0A1115] font-bold text-xs flex items-center gap-1 cursor-pointer",
             children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "w-4 h-4" }),
               "Pasang"
@@ -18055,84 +18152,205 @@ const BottomTouchControlsAndDockInner = ({
         )
       ] })
     ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-end justify-between gap-3", children: [
-      /* @__PURE__ */ jsxRuntimeExports.jsx(VirtualJoystick, { onMove: onMoveInput }),
-      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-end gap-2", children: [
-        hint && /* @__PURE__ */ jsxRuntimeExports.jsxs(
+    drawerOpen && /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "lg:hidden pointer-events-auto max-w-md mx-auto rounded-2xl bg-[#0D1419]/95 border border-[#D9AD5B]/55 p-2.5 shadow-[0_10px_30px_rgba(4,8,12,0.75)] ring-1 ring-inset ring-white/[0.05]", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between px-1 pb-2 mb-2 border-b border-[#334654]/60", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "font-display text-xs font-bold tracking-wider text-[#D9AD5B]", children: "MENU DUNIA EVERWORLD" }),
+        /* @__PURE__ */ jsxRuntimeExports.jsx(
           "button",
           {
             type: "button",
-            onClick: onInteract,
-            className: "pointer-events-auto rounded-2xl bg-[#D9AD5B] hover:bg-[#e5ba6b] text-[#0D1318] px-3.5 py-2 font-semibold text-xs flex items-center gap-1.5 shadow-lg cursor-pointer",
-            children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx(Handshake, { className: "w-4 h-4" }),
-              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { children: hint })
-            ]
+            onClick: () => setDrawerOpen(false),
+            "aria-label": "Tutup Menu",
+            className: "w-6 h-6 rounded-lg hover:bg-[#1A2630] flex items-center justify-center text-[#AAB8C2] cursor-pointer",
+            children: /* @__PURE__ */ jsxRuntimeExports.jsx(X, { className: "w-4 h-4" })
           }
-        ),
-        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto flex items-center gap-2", children: [
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "button",
-            {
-              type: "button",
-              onClick: onToggleCrouch,
-              title: "Merunduk (C)",
-              className: `w-12 h-12 rounded-full border-[1.5px] flex items-center justify-center cursor-pointer transition-colors ${state.player.isCrouching ? "bg-[#423217] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#141D24]/90 border-[#3B4D5C] text-[#F2ECE0]"}`,
-              children: /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowDown, { className: "w-5 h-5" })
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
-            "button",
-            {
-              type: "button",
-              onClick: onToggleSprint,
-              title: "Lari (Shift)",
-              className: `w-12 h-12 rounded-full border-[1.5px] flex items-center justify-center cursor-pointer transition-colors ${state.player.isRunning ? "bg-[#56C27D] border-[#56C27D] text-[#0D1318]" : "bg-[#141D24]/90 border-[#3B4D5C] text-[#F2ECE0]"}`,
-              children: /* @__PURE__ */ jsxRuntimeExports.jsx(Footprints, { className: "w-5 h-5" })
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsx(
+        )
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "grid grid-cols-4 sm:hidden gap-1.5", children: mobileOverflow.map(({ label, sheet, Icon: Icon2 }) => {
+        const selected = state.activeSheet === sheet;
+        return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => handleSelectSheet(sheet),
+            className: `min-h-[48px] rounded-xl border px-1.5 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#141E26] border-[#334654]/55 text-[#D2DCE3] hover:border-[#D9AD5B]/60"}`,
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-none", children: label })
+            ]
+          },
+          sheet
+        );
+      }) }),
+      /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "hidden sm:grid grid-cols-5 gap-1.5", children: tabletOverflow.map(({ label, sheet, Icon: Icon2 }) => {
+        const selected = state.activeSheet === sheet;
+        return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+          "button",
+          {
+            type: "button",
+            onClick: () => handleSelectSheet(sheet),
+            className: `min-h-[48px] rounded-xl border px-2 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#141E26] border-[#334654]/55 text-[#D2DCE3] hover:border-[#D9AD5B]/60"}`,
+            children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
+              /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-none", children: label })
+            ]
+          },
+          sheet
+        );
+      }) })
+    ] }),
+    /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col gap-2 xl:grid xl:grid-cols-[auto_1fr_auto] xl:items-end xl:gap-4", children: [
+      /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-end justify-between gap-3 xl:contents", children: [
+        /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "xl:order-1", children: /* @__PURE__ */ jsxRuntimeExports.jsx(VirtualJoystick, { onMove: onMoveInput }) }),
+        /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex flex-col items-end gap-1.5 sm:gap-2 xl:order-3", children: [
+          hint && /* @__PURE__ */ jsxRuntimeExports.jsxs(
             "button",
             {
               type: "button",
               onClick: onInteract,
-              title: "Interaksi (E)",
-              className: "w-13 h-13 rounded-full bg-[#1B2730]/92 border-[1.5px] border-[#D9AD5B] text-[#D9AD5B] text-xs font-bold flex items-center justify-center cursor-pointer hover:bg-[#243440]",
-              children: "AKSI"
-            }
-          ),
-          /* @__PURE__ */ jsxRuntimeExports.jsxs(
-            "button",
-            {
-              type: "button",
-              onClick: onJump,
-              title: "Lompat (Spasi)",
-              className: "w-16 h-16 rounded-full bg-[#D9AD5B] hover:bg-[#e5ba6b] text-[#0D1318] flex flex-col items-center justify-center shadow-xl cursor-pointer",
+              className: "pointer-events-auto rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] text-[#0D1318] border border-[#F2ECE0]/45 px-3 py-1.5 font-bold text-xs flex items-center gap-1.5 shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors",
               children: [
-                /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowUp, { className: "w-5 h-5" }),
-                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[9px] font-bold tracking-wide", children: "LOMPAT" })
+                /* @__PURE__ */ jsxRuntimeExports.jsx(Handshake, { className: "w-4 h-4 shrink-0" }),
+                /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "max-w-[190px] sm:max-w-[250px] truncate", children: hint })
               ]
             }
-          )
+          ),
+          /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "pointer-events-auto flex items-end gap-2 sm:gap-2.5", children: [
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: onToggleCrouch,
+                title: "Merunduk (C)",
+                "aria-label": "Merunduk",
+                className: `hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-colors ${state.player.isCrouching ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#0D1419]/88 border-[#3B4D5C] hover:border-[#D9AD5B]/70 text-[#E5DEC9]"}`,
+                children: /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowDown, { className: "w-4 h-4 sm:w-5 sm:h-5" })
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: onToggleSprint,
+                title: "Lari (Shift)",
+                "aria-label": "Lari",
+                className: `hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-colors ${state.player.isRunning ? "bg-[#56C27D] border-[#82E0A3] text-[#0A1115]" : "bg-[#0D1419]/88 border-[#3B4D5C] hover:border-[#56C27D]/70 text-[#E5DEC9]"}`,
+                children: /* @__PURE__ */ jsxRuntimeExports.jsx(Footprints, { className: "w-4 h-4 sm:w-5 sm:h-5" })
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsx(
+              "button",
+              {
+                type: "button",
+                onClick: onInteract,
+                title: "Interaksi (E)",
+                className: "hud-short-btn-aksi w-13 h-13 rounded-full bg-[#152028]/92 border-[1.5px] border-[#D9AD5B]/85 hover:bg-[#1E2E3A] text-[#D9AD5B] text-[11px] font-bold tracking-wider flex items-center justify-center shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors",
+                children: "AKSI"
+              }
+            ),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs(
+              "button",
+              {
+                type: "button",
+                onClick: onJump,
+                title: "Lompat (Spasi)",
+                className: "hud-short-btn-jump w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-[#D9AD5B] hover:bg-[#e5ba6b] border-2 border-[#F2ECE0]/45 text-[#0D1318] flex flex-col items-center justify-center shadow-[0_8px_22px_rgba(4,8,12,0.6)] cursor-pointer transition-colors",
+                children: [
+                  /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowUp, { className: "w-5 h-5" }),
+                  /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[10px] font-extrabold tracking-wide leading-none mt-0.5", children: "LOMPAT" })
+                ]
+              }
+            )
+          ] })
         ] })
-      ] })
-    ] }),
-    /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "pointer-events-auto rounded-2xl bg-[#141D24]/95 border border-[#3B4D5C]/80 px-1.5 py-1.5 shadow-xl overflow-x-auto", children: /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "flex items-center justify-between sm:justify-around gap-1 min-w-max", children: dockItems.map(({ label, sheet, Icon: Icon2 }) => {
-      const selected = state.activeSheet === sheet;
-      return /* @__PURE__ */ jsxRuntimeExports.jsxs(
-        "button",
+      ] }),
+      /* @__PURE__ */ jsxRuntimeExports.jsxs(
+        "nav",
         {
-          type: "button",
-          onClick: () => onOpenSheet(sheet),
-          className: `min-w-[54px] px-2.5 py-1.5 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${selected ? "bg-[#423217] text-[#D9AD5B]" : "text-[#AAB8C2] hover:text-[#F2ECE0] hover:bg-[#1B2730]"}`,
+          "aria-label": "Navigasi Utama",
+          className: "xl:order-2 pointer-events-auto w-full max-w-[740px] mx-auto rounded-2xl bg-[#0D1419]/92 border border-[#D9AD5B]/35 px-1.5 py-1 shadow-[0_8px_24px_rgba(4,8,12,0.62)] ring-1 ring-inset ring-white/[0.04]",
           children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
-            /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium", children: label })
+            /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "hidden lg:grid grid-cols-11 gap-0.5", children: ALL_DOCK_ITEMS.map(({ label, sheet, Icon: Icon2 }) => {
+              const selected = state.activeSheet === sheet;
+              return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => handleSelectSheet(sheet),
+                  className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                  children: [
+                    selected && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2px] rounded-full bg-[#D9AD5B]" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-tight", children: label })
+                  ]
+                },
+                sheet
+              );
+            }) }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "hidden sm:grid lg:hidden grid-cols-7 gap-1", children: [
+              tabletPrimary.map(({ label, sheet, Icon: Icon2 }) => {
+                const selected = state.activeSheet === sheet;
+                return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => handleSelectSheet(sheet),
+                    className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-tight", children: label })
+                    ]
+                  },
+                  sheet
+                );
+              }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setDrawerOpen((v) => !v),
+                  className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${drawerOpen || tabletOverflowActive ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#D9AD5B]/90 hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(LayoutGrid, { className: "w-4 h-4" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-semibold leading-tight", children: "Lainnya" })
+                  ]
+                }
+              )
+            ] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "grid sm:hidden grid-cols-5 gap-1", children: [
+              mobilePrimary.map(({ label, sheet, Icon: Icon2 }) => {
+                const selected = state.activeSheet === sheet;
+                return /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                  "button",
+                  {
+                    type: "button",
+                    onClick: () => handleSelectSheet(sheet),
+                    className: `min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                    children: [
+                      /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
+                      /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-tight", children: label })
+                    ]
+                  },
+                  sheet
+                );
+              }),
+              /* @__PURE__ */ jsxRuntimeExports.jsxs(
+                "button",
+                {
+                  type: "button",
+                  onClick: () => setDrawerOpen((v) => !v),
+                  className: `min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${drawerOpen || mobileOverflowActive ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#D9AD5B]/90 hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                  children: [
+                    /* @__PURE__ */ jsxRuntimeExports.jsx(LayoutGrid, { className: "w-4 h-4" }),
+                    /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-semibold leading-tight", children: "Menu" })
+                  ]
+                }
+              )
+            ] })
           ]
-        },
-        sheet
-      );
-    }) }) })
+        }
+      )
+    ] })
   ] });
 };
 const BottomTouchControlsAndDock = React.memo(
@@ -42576,6 +42794,154 @@ class WebGLRenderer {
     gl.unpackColorSpace = ColorManagement._getUnpackColorSpace();
   }
 }
+function mergeGeometries(geometries, useGroups = false) {
+  const isIndexed = geometries[0].index !== null;
+  const attributesUsed = new Set(Object.keys(geometries[0].attributes));
+  const morphAttributesUsed = new Set(Object.keys(geometries[0].morphAttributes));
+  const attributes = {};
+  const morphAttributes = {};
+  const morphTargetsRelative = geometries[0].morphTargetsRelative;
+  const mergedGeometry = new BufferGeometry();
+  let offset = 0;
+  for (let i = 0; i < geometries.length; ++i) {
+    const geometry = geometries[i];
+    let attributesCount = 0;
+    if (isIndexed !== (geometry.index !== null)) {
+      console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". All geometries must have compatible attributes; make sure index attribute exists among all geometries, or in none of them.");
+      return null;
+    }
+    for (const name in geometry.attributes) {
+      if (!attributesUsed.has(name)) {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + '. All geometries must have compatible attributes; make sure "' + name + '" attribute exists among all geometries, or in none of them.');
+        return null;
+      }
+      if (attributes[name] === void 0) attributes[name] = [];
+      attributes[name].push(geometry.attributes[name]);
+      attributesCount++;
+    }
+    if (attributesCount !== attributesUsed.size) {
+      console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". Make sure all geometries have the same number of attributes.");
+      return null;
+    }
+    if (morphTargetsRelative !== geometry.morphTargetsRelative) {
+      console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". .morphTargetsRelative must be consistent throughout all geometries.");
+      return null;
+    }
+    for (const name in geometry.morphAttributes) {
+      if (!morphAttributesUsed.has(name)) {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ".  .morphAttributes must be consistent throughout all geometries.");
+        return null;
+      }
+      if (morphAttributes[name] === void 0) morphAttributes[name] = [];
+      morphAttributes[name].push(geometry.morphAttributes[name]);
+    }
+    if (useGroups) {
+      let count;
+      if (isIndexed) {
+        count = geometry.index.count;
+      } else if (geometry.attributes.position !== void 0) {
+        count = geometry.attributes.position.count;
+      } else {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed with geometry at index " + i + ". The geometry must have either an index or a position attribute");
+        return null;
+      }
+      mergedGeometry.addGroup(offset, count, i);
+      offset += count;
+    }
+  }
+  if (isIndexed) {
+    let indexOffset = 0;
+    const mergedIndex = [];
+    for (let i = 0; i < geometries.length; ++i) {
+      const index = geometries[i].index;
+      for (let j = 0; j < index.count; ++j) {
+        mergedIndex.push(index.getX(j) + indexOffset);
+      }
+      indexOffset += geometries[i].attributes.position.count;
+    }
+    mergedGeometry.setIndex(mergedIndex);
+  }
+  for (const name in attributes) {
+    const mergedAttribute = mergeAttributes(attributes[name]);
+    if (!mergedAttribute) {
+      console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed while trying to merge the " + name + " attribute.");
+      return null;
+    }
+    mergedGeometry.setAttribute(name, mergedAttribute);
+  }
+  for (const name in morphAttributes) {
+    const numMorphTargets = morphAttributes[name][0].length;
+    if (numMorphTargets === 0) break;
+    mergedGeometry.morphAttributes = mergedGeometry.morphAttributes || {};
+    mergedGeometry.morphAttributes[name] = [];
+    for (let i = 0; i < numMorphTargets; ++i) {
+      const morphAttributesToMerge = [];
+      for (let j = 0; j < morphAttributes[name].length; ++j) {
+        morphAttributesToMerge.push(morphAttributes[name][j][i]);
+      }
+      const mergedMorphAttribute = mergeAttributes(morphAttributesToMerge);
+      if (!mergedMorphAttribute) {
+        console.error("THREE.BufferGeometryUtils: .mergeGeometries() failed while trying to merge the " + name + " morphAttribute.");
+        return null;
+      }
+      mergedGeometry.morphAttributes[name].push(mergedMorphAttribute);
+    }
+  }
+  return mergedGeometry;
+}
+function mergeAttributes(attributes) {
+  let TypedArray;
+  let itemSize;
+  let normalized;
+  let gpuType = -1;
+  let arrayLength = 0;
+  for (let i = 0; i < attributes.length; ++i) {
+    const attribute = attributes[i];
+    if (TypedArray === void 0) TypedArray = attribute.array.constructor;
+    if (TypedArray !== attribute.array.constructor) {
+      console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.array must be of consistent array types across matching attributes.");
+      return null;
+    }
+    if (itemSize === void 0) itemSize = attribute.itemSize;
+    if (itemSize !== attribute.itemSize) {
+      console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.itemSize must be consistent across matching attributes.");
+      return null;
+    }
+    if (normalized === void 0) normalized = attribute.normalized;
+    if (normalized !== attribute.normalized) {
+      console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.normalized must be consistent across matching attributes.");
+      return null;
+    }
+    if (gpuType === -1) gpuType = attribute.gpuType;
+    if (gpuType !== attribute.gpuType) {
+      console.error("THREE.BufferGeometryUtils: .mergeAttributes() failed. BufferAttribute.gpuType must be consistent across matching attributes.");
+      return null;
+    }
+    arrayLength += attribute.count * itemSize;
+  }
+  const array = new TypedArray(arrayLength);
+  const result = new BufferAttribute(array, itemSize, normalized);
+  let offset = 0;
+  for (let i = 0; i < attributes.length; ++i) {
+    const attribute = attributes[i];
+    if (attribute.isInterleavedBufferAttribute) {
+      const tupleOffset = offset / itemSize;
+      for (let j = 0, l = attribute.count; j < l; j++) {
+        for (let c = 0; c < itemSize; c++) {
+          const value = attribute.getComponent(j, c);
+          result.setComponent(j + tupleOffset, c, value);
+        }
+      }
+    } else {
+      array.set(attribute.array, offset);
+    }
+    offset += attribute.count * itemSize;
+  }
+  if (gpuType !== void 0) {
+    result.gpuType = gpuType;
+  }
+  return result;
+}
 function toTrianglesDrawMode(geometry, drawMode) {
   if (drawMode === TrianglesDrawMode) {
     console.warn("THREE.BufferGeometryUtils.toTrianglesDrawMode(): Geometry already defined as triangles.");
@@ -53792,10 +54158,17 @@ const EconomyEngine = {
     const adultsTotal = Math.max(1, npcs.filter((n) => n.occupation !== Occupation.STUDENT).length);
     const employmentRate = Math.max(0, Math.min(100, Math.round(adultWorkers.length / adultsTotal * 100)));
     const newPrices = { ...economy.marketPrices };
-    newPrices[ResourceItem.WHEAT] = economy.foodSupply < 15 ? 6 : economy.foodSupply > 60 ? 2 : 3;
-    newPrices[ResourceItem.WOOD] = economy.woodSupply < 10 ? 7 : economy.woodSupply > 45 ? 3 : 4;
-    newPrices[ResourceItem.STONE] = economy.stoneSupply < 10 ? 8 : economy.stoneSupply > 40 ? 4 : 5;
-    newPrices[ResourceItem.ORE] = economy.oreSupply < 4 ? 15 : economy.oreSupply > 20 ? 9 : 11;
+    const wheatPrice = economy.foodSupply < 15 ? 6 : economy.foodSupply > 60 ? 2 : 3;
+    const woodPrice = economy.woodSupply < 10 ? 7 : economy.woodSupply > 45 ? 3 : 4;
+    const stonePrice = economy.stoneSupply < 10 ? 8 : economy.stoneSupply > 40 ? 4 : 5;
+    const orePrice = economy.oreSupply < 4 ? 15 : economy.oreSupply > 20 ? 9 : 11;
+    newPrices[ResourceItem.WHEAT] = wheatPrice;
+    newPrices[ResourceItem.BREAD] = Math.max(4, wheatPrice * 2 + 2);
+    newPrices[ResourceItem.WOOD] = woodPrice;
+    newPrices[ResourceItem.PLANK] = Math.max(5, woodPrice * 2);
+    newPrices[ResourceItem.STONE] = stonePrice;
+    newPrices[ResourceItem.ORE] = orePrice;
+    newPrices[ResourceItem.INGOT] = Math.max(14, orePrice * 2);
     const avgHappiness = npcs.length > 0 ? npcs.reduce((acc, n) => acc + n.happiness, 0) / npcs.length : 55;
     const avgCond = buildings.length > 0 ? buildings.reduce((acc, b) => acc + b.condition, 0) / buildings.length : 80;
     const prosperity = Math.max(
@@ -53827,15 +54200,98 @@ const EconomyEngine = {
       updatedRegions
     ];
   },
+  applyPlayerBuy(economy, item, price, npcs, buildings, regions) {
+    const meta = RESOURCE_ITEM_META[item];
+    const nextEcon = {
+      ...economy,
+      woodSupply: item === ResourceItem.WOOD ? Math.max(0, economy.woodSupply - 1) : item === ResourceItem.PLANK ? Math.max(0, economy.woodSupply - 2) : economy.woodSupply,
+      stoneSupply: item === ResourceItem.STONE ? Math.max(0, economy.stoneSupply - 1) : economy.stoneSupply,
+      foodSupply: item === ResourceItem.WHEAT || item === ResourceItem.BREAD || item === ResourceItem.BERRIES ? Math.max(0, economy.foodSupply - 1) : economy.foodSupply,
+      oreSupply: item === ResourceItem.ORE ? Math.max(0, economy.oreSupply - 1) : item === ResourceItem.INGOT ? Math.max(0, economy.oreSupply - 2) : economy.oreSupply,
+      treasury: economy.treasury + price,
+      tradeHistory: [
+        ...economy.tradeHistory,
+        `Pemain membeli 1x ${meta.displayName} (${price} Koin)`
+      ].slice(-12)
+    };
+    return this.updateSettlementEconomy(nextEcon, npcs, buildings, regions);
+  },
+  applyPlayerSell(economy, item, sellPrice, npcs, buildings, regions) {
+    const meta = RESOURCE_ITEM_META[item];
+    const nextEcon = {
+      ...economy,
+      woodSupply: item === ResourceItem.WOOD ? economy.woodSupply + 1 : item === ResourceItem.PLANK ? economy.woodSupply + 2 : economy.woodSupply,
+      stoneSupply: item === ResourceItem.STONE ? economy.stoneSupply + 1 : economy.stoneSupply,
+      foodSupply: item === ResourceItem.WHEAT || item === ResourceItem.BREAD || item === ResourceItem.BERRIES ? economy.foodSupply + 1 : economy.foodSupply,
+      oreSupply: item === ResourceItem.ORE ? economy.oreSupply + 1 : item === ResourceItem.INGOT ? economy.oreSupply + 2 : economy.oreSupply,
+      treasury: Math.max(0, economy.treasury - sellPrice),
+      tradeHistory: [
+        ...economy.tradeHistory,
+        `Pemain menjual 1x ${meta.displayName} (+${sellPrice} Koin)`
+      ].slice(-12)
+    };
+    return this.updateSettlementEconomy(nextEcon, npcs, buildings, regions);
+  },
+  applyPlayerDonation(economy, woodGive, stoneGive, npcs, buildings, regions) {
+    const donated = {
+      ...economy,
+      woodSupply: economy.woodSupply + woodGive,
+      stoneSupply: economy.stoneSupply + stoneGive,
+      tradeHistory: [
+        ...economy.tradeHistory,
+        `Pemain menyumbang ${woodGive} Kayu & ${stoneGive} Batu untuk desa`
+      ].slice(-12)
+    };
+    const [recalculated, updatedRegions] = this.updateSettlementEconomy(
+      donated,
+      npcs,
+      buildings,
+      regions
+    );
+    return [
+      {
+        ...recalculated,
+        prosperity: Math.min(100, Math.max(recalculated.prosperity, economy.prosperity + 2))
+      },
+      updatedRegions
+    ];
+  },
   processCaravanTrade(economy, caravanName, regionName) {
-    const bonusFood = regionName.includes("Oakhaven") ? 4 : 1;
-    const bonusOre = regionName.includes("Ironcrest") ? 2 : 0;
-    const bonusWood = regionName.includes("Oakhaven") ? 3 : 1;
-    const profit = 14;
+    let bonusFood = 1;
+    let bonusWood = 1;
+    let bonusStone = 0;
+    let bonusOre = 0;
+    let profit = 14;
+    if (regionName.includes("Oakhaven")) {
+      bonusFood = 4;
+      bonusWood = 3;
+      profit = 15;
+    } else if (regionName.includes("Ironcrest")) {
+      bonusStone = 2;
+      bonusOre = 2;
+      profit = 16;
+    } else if (regionName.includes("Sunmeadow")) {
+      bonusFood = 5;
+      bonusWood = 1;
+      profit = 15;
+    } else if (regionName.includes("Coralbay")) {
+      bonusFood = 3;
+      bonusWood = 1;
+      profit = 20;
+    } else if (regionName.includes("Frostpeak")) {
+      bonusStone = 2;
+      bonusOre = 3;
+      profit = 18;
+    } else if (regionName.includes("Everdale")) {
+      bonusFood = 2;
+      bonusWood = 1;
+      profit = 16;
+    }
     return {
       ...economy,
       foodSupply: economy.foodSupply + bonusFood,
       woodSupply: economy.woodSupply + bonusWood,
+      stoneSupply: economy.stoneSupply + bonusStone,
       oreSupply: economy.oreSupply + bonusOre,
       treasury: economy.treasury + profit,
       tradeHistory: [
@@ -54553,9 +55009,56 @@ const NpcLifeSimulator = {
           const stepDist = Math.hypot(stepDx, stepDz);
           if (stepDist > 0.05) {
             const step = Math.min(stepDist, speed * dtSeconds);
-            nextX += stepDx / stepDist * step;
-            nextZ += stepDz / stepDist * step;
-            const desiredDeg = Math.atan2(stepDx, stepDz) * 180 / Math.PI;
+            const ux = stepDx / stepDist;
+            const uz = stepDz / stepDist;
+            let candX = cur.x + ux * step;
+            let candZ = cur.z + uz * step;
+            const isBlockedByBld = (tx, tz) => buildings.some((b) => TerrainEngine.isPointInsideBuilding(tx, tz, b, 0.2));
+            const isBlockedByWater = (tx, tz) => TerrainEngine.isWater(tx, tz) && !TerrainEngine.isOnBridge(tx, tz, roads);
+            if (isBlockedByBld(candX, candZ)) {
+              const leftX = cur.x - uz * step;
+              const leftZ = cur.z + ux * step;
+              const rightX = cur.x + uz * step;
+              const rightZ = cur.z - ux * step;
+              const diagLX = cur.x + (ux - uz) * 0.707 * step;
+              const diagLZ = cur.z + (uz + ux) * 0.707 * step;
+              const diagRX = cur.x + (ux + uz) * 0.707 * step;
+              const diagRZ = cur.z + (uz - ux) * 0.707 * step;
+              const candidates = [
+                [diagLX, diagLZ],
+                [diagRX, diagRZ],
+                [leftX, leftZ],
+                [rightX, rightZ]
+              ];
+              const clear = candidates.find(
+                ([tx, tz]) => !isBlockedByBld(tx, tz) && !isBlockedByWater(tx, tz)
+              );
+              if (clear) {
+                [candX, candZ] = clear;
+              } else {
+                const clearBldOnly = candidates.find(([tx, tz]) => !isBlockedByBld(tx, tz));
+                if (clearBldOnly) {
+                  [candX, candZ] = clearBldOnly;
+                }
+              }
+            }
+            if (isBlockedByWater(candX, candZ)) {
+              const bdx = bridgeMidX - cur.x;
+              const bdz = bridgeMidZ - cur.z;
+              const bDist = Math.hypot(bdx, bdz);
+              if (bDist > 0.1) {
+                const bStep = Math.min(bDist, speed * dtSeconds);
+                const altX = cur.x + bdx / bDist * bStep;
+                const altZ = cur.z + bdz / bDist * bStep;
+                if (!isBlockedByWater(altX, altZ) && !isBlockedByBld(altX, altZ)) {
+                  candX = altX;
+                  candZ = altZ;
+                }
+              }
+            }
+            nextX = candX;
+            nextZ = candZ;
+            const desiredDeg = Math.atan2(nextX - cur.x, nextZ - cur.z) * 180 / Math.PI;
             nextFacingDeg = lerpAngleDeg$1(cur.facingDeg, desiredDeg, 0.35);
           }
         }
@@ -54573,12 +55076,13 @@ const NpcLifeSimulator = {
           curEconomy = EconomyEngine.processCaravanTrade(curEconomy, cur.name, arrivedRegion);
           food = curEconomy.foodSupply;
           wood = curEconomy.woodSupply;
+          stone = curEconomy.stoneSupply;
           ore = curEconomy.oreSupply;
           treasury = curEconomy.treasury;
           caravanIdx = (caravanIdx + 1) % caravanStops.length;
         } else if (isSleepTime) {
           newEnergy = Math.min(100, newEnergy + gameMinutesElapsed * 0.28);
-        } else if (actionText.startsWith("Bersosialisasi")) {
+        } else if (actionText.startsWith("Bersosialisasi") || actionText.startsWith("Berkumpul di")) {
           newSocial = Math.min(100, newSocial + gameMinutesElapsed * 0.25);
         }
       }
@@ -54657,7 +55161,9 @@ const NpcLifeSimulator = {
     if (hour >= 17 && hour <= 20) {
       for (let i = 0; i < updated.length; i++) {
         const a = updated[i];
-        if (!a.currentAction.startsWith("Bersosialisasi")) continue;
+        if (!a.currentAction.startsWith("Bersosialisasi") && !a.currentAction.startsWith("Berkumpul di")) {
+          continue;
+        }
         const peer = updated.find(
           (b) => b.id !== a.id && Math.hypot(b.x - a.x, b.z - a.z) < 5.5
         );
@@ -57849,7 +58355,10 @@ const SaveRepository = {
         lastSavedTimestamp: now,
         statusToast: null,
         selectedTarget: null,
-        activeInteriorBuildingId: null
+        activeInteriorBuildingId: null,
+        activeSheet: WorldSheet.NONE,
+        placementType: null,
+        isPaused: false
       };
       canonicalHash = computeCanonicalWorldHash(snapshot);
       const checksum = computeEnvelopeChecksum(snapshot, SCHEMA_VERSION, now);
@@ -58042,10 +58551,31 @@ const SaveRepository = {
       seenChronicleIds.add(id);
       return id === entry.id ? entry : { ...entry, id };
     });
+    const playerInv = raw.player.inventory || { [ResourceItem.WOOD]: 6 };
+    let px = Number.isFinite(raw.player.x) ? raw.player.x : 0;
+    let pz = Number.isFinite(raw.player.z) ? raw.player.z : 0;
+    if (Math.abs(px) > 155 || Math.abs(pz) > 155) {
+      px = 0;
+      pz = 0;
+    }
+    const trappedPlayerBld = buildings.find(
+      (b) => TerrainEngine.isPointInsideBuilding(px, pz, b, 0.25)
+    );
+    if (trappedPlayerBld) {
+      [px, pz] = TerrainEngine.getSafeBuildingApproachSpot(trappedPlayerBld, buildings, roads, 0, 1.35);
+    }
+    const safePy = TerrainEngine.getSurfaceHeight(px, pz, roads);
+    const py = typeof raw.player.y === "number" && Number.isFinite(raw.player.y) && raw.player.y >= safePy - 0.5 ? raw.player.y : safePy;
+    const validEquippedTool = raw.player.equippedTool && (playerInv[raw.player.equippedTool] ?? 0) > 0 ? raw.player.equippedTool : null;
     const baseMigrated = {
       ...raw,
       isLoaded: true,
       hasExistingSave: true,
+      isPaused: false,
+      placementType: null,
+      activeSheet: WorldSheet.NONE,
+      activeInteriorBuildingId: null,
+      selectedTarget: null,
       npcs: rescuedNpcs,
       graphicsQuality: raw.graphicsQuality || GraphicsQualityPreset.HIGH,
       cameraSensitivity: raw.cameraSensitivity || 1,
@@ -58056,7 +58586,11 @@ const SaveRepository = {
       wildlife: migratedWildlife,
       player: {
         ...raw.player,
-        inventory: raw.player.inventory || { [ResourceItem.WOOD]: 6 }
+        x: px,
+        z: pz,
+        y: py,
+        equippedTool: validEquippedTool,
+        inventory: playerInv
       }
     };
     return LivingMythosOrchestrator.ensureLivingMythosState(
@@ -59634,6 +60168,7 @@ const EverworldProvider = ({ children }) => {
       updateState((prev) => {
         const next = TechAndPoliticsEngine.researchTechnology(prev, tech);
         if (next.unlockedTechIds.length > prev.unlockedTechIds.length) {
+          worldMutationEpochRef.current += 1;
           audioEngine.playSuccess();
         }
         setToastDuration(3.5);
@@ -59644,6 +60179,7 @@ const EverworldProvider = ({ children }) => {
   );
   const enactPolicy = reactExports.useCallback(
     (policy) => {
+      worldMutationEpochRef.current += 1;
       audioEngine.playSuccess();
       setToastDuration(3);
       updateState((prev) => TechAndPoliticsEngine.enactPolicy(prev, policy));
@@ -59829,11 +60365,14 @@ const EverworldProvider = ({ children }) => {
           statusToast: `Bahan kurang! Butuh ${meta.woodCost} Kayu & ${meta.stoneCost} Batu.`
         };
       }
+      const rotated = Math.abs(prev.placementRotationDeg % 180) === 90;
+      const footW = rotated ? meta.depth : meta.width;
+      const footD = rotated ? meta.width : meta.depth;
       if (!TerrainEngine.isValidBuildSite(
         placeX,
         placeZ,
-        meta.width,
-        meta.depth,
+        footW,
+        footD,
         prev.buildings,
         prev.resourceNodes
       )) {
@@ -59875,8 +60414,38 @@ const EverworldProvider = ({ children }) => {
         isPlayerBuilt: true,
         builtByArchitect: false,
         hasInterior: true,
-        furniture: type === BuildingType.PLAYER_CABIN ? ["Tempat Tidur", "Peti Simpan"] : ["Lentera"]
+        furniture: type === BuildingType.PLAYER_CABIN ? ["Tempat Tidur", "Peti Simpan"] : type === BuildingType.CLINIC ? ["Ranjang Rawat", "Rak Ramuan Herbal"] : type === BuildingType.FORGE ? ["Tungku Tempa", "Paron Besi"] : ["Lentera"]
       };
+      const nextBuildings = [...prev.buildings, built];
+      const [nextEcon, nextRegions] = EconomyEngine.updateSettlementEconomy(
+        prev.economy,
+        prev.npcs,
+        nextBuildings,
+        prev.regions
+      );
+      const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+        nextBuildings,
+        prev.npcs.length,
+        nextEcon.prosperity,
+        prev.time.year,
+        prev.unlockedTechIds.length
+      );
+      const isMajorStructure = [
+        BuildingType.PLAYER_CABIN,
+        BuildingType.FARM,
+        BuildingType.CLINIC,
+        BuildingType.FORGE,
+        BuildingType.AETHER_SPIRE,
+        BuildingType.DOCK
+      ].includes(type);
+      const nextChronicle = isMajorStructure ? TechAndPoliticsEngine.appendChronicle(
+        prev.chronicle,
+        prev.time.year,
+        prev.time.day,
+        ChronicleCategory.HERO,
+        `Konstruksi Baru: ${built.name}`,
+        `${p.profile.name} mendirikan ${built.name} untuk memperkuat permukiman.`
+      ) : prev.chronicle;
       audioEngine.playSuccess();
       const qRes = advanceQuestWithRewards(
         prev.quests,
@@ -59909,7 +60478,11 @@ const EverworldProvider = ({ children }) => {
       return {
         ...prev,
         player: leveledPlayer,
-        buildings: [...prev.buildings, built],
+        buildings: nextBuildings,
+        economy: nextEcon,
+        regions: nextRegions,
+        evolutionEra: nextEra,
+        chronicle: nextChronicle,
         lifeSim: nextLifeSim,
         placementType: null,
         quests: qRes.quests,
@@ -59930,11 +60503,28 @@ const EverworldProvider = ({ children }) => {
           [ResourceItem.WOOD]: (prev.player.inventory[ResourceItem.WOOD] ?? 0) + refundWood,
           [ResourceItem.STONE]: (prev.player.inventory[ResourceItem.STONE] ?? 0) + refundStone
         };
+        const nextBuildings = prev.buildings.filter((b) => b.id !== buildingId);
+        const [nextEcon, nextRegions] = EconomyEngine.updateSettlementEconomy(
+          prev.economy,
+          prev.npcs,
+          nextBuildings,
+          prev.regions
+        );
+        const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+          nextBuildings,
+          prev.npcs.length,
+          nextEcon.prosperity,
+          prev.time.year,
+          prev.unlockedTechIds.length
+        );
         worldMutationEpochRef.current += 1;
         setToastDuration(3);
         return {
           ...prev,
-          buildings: prev.buildings.filter((b) => b.id !== buildingId),
+          buildings: nextBuildings,
+          economy: nextEcon,
+          regions: nextRegions,
+          evolutionEra: nextEra,
           player: { ...prev.player, inventory: inv },
           activeSheet: WorldSheet.NONE,
           selectedTarget: null,
@@ -59964,6 +60554,19 @@ const EverworldProvider = ({ children }) => {
         inv[ResourceItem.STONE] = stone - 1;
         const nextBld = [...prev.buildings];
         nextBld[idx] = ObjectRepairEngine.validateAndCompleteRepair(b);
+        const [nextEcon, nextRegions] = EconomyEngine.updateSettlementEconomy(
+          prev.economy,
+          prev.npcs,
+          nextBld,
+          prev.regions
+        );
+        const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+          nextBld,
+          prev.npcs.length,
+          nextEcon.prosperity,
+          prev.time.year,
+          prev.unlockedTechIds.length
+        );
         const [leveledPlayer, levelUpMsg] = applyPlayerXp(prev.player, 20);
         worldMutationEpochRef.current += 1;
         audioEngine.playSuccess();
@@ -59971,6 +60574,9 @@ const EverworldProvider = ({ children }) => {
         return {
           ...prev,
           buildings: nextBld,
+          economy: nextEcon,
+          regions: nextRegions,
+          evolutionEra: nextEra,
           player: { ...leveledPlayer, inventory: inv },
           statusToast: levelUpMsg ?? `${b.name} telah diperbaiki olehmu!`
         };
@@ -60183,6 +60789,7 @@ const EverworldProvider = ({ children }) => {
         },
         gained * 6 + qRes.rewardXp
       );
+      worldMutationEpochRef.current += 1;
       setToastDuration(2.8);
       const itemDisplay = RESOURCE_ITEM_META[meta.yieldItem].displayName;
       return {
@@ -60292,6 +60899,19 @@ const EverworldProvider = ({ children }) => {
             const updatedBlds = prev.buildings.map(
               (b) => b.id === nearestBld.id ? repaired : b
             );
+            const [nextEcon, nextRegions] = EconomyEngine.updateSettlementEconomy(
+              prev.economy,
+              prev.npcs,
+              updatedBlds,
+              prev.regions
+            );
+            const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+              updatedBlds,
+              prev.npcs.length,
+              nextEcon.prosperity,
+              prev.time.year,
+              prev.unlockedTechIds.length
+            );
             const [leveledPlayer, levelMsg] = applyPlayerXp(
               {
                 ...p,
@@ -60301,11 +60921,15 @@ const EverworldProvider = ({ children }) => {
               },
               20
             );
+            worldMutationEpochRef.current += 1;
             audioEngine.playSuccess();
             setToastDuration(3);
             return {
               ...prev,
               buildings: updatedBlds,
+              economy: nextEcon,
+              regions: nextRegions,
+              evolutionEra: nextEra,
               player: leveledPlayer,
               statusToast: levelMsg ?? `${nearestBld.name} diperbaiki (+20 XP)!`
             };
@@ -60358,6 +60982,7 @@ const EverworldProvider = ({ children }) => {
         }
         inv[recipe.output] = (inv[recipe.output] ?? 0) + recipe.outputAmount;
         const equipped = recipe.output === ResourceItem.WOOD_AXE || recipe.output === ResourceItem.STONE_PICK || recipe.output === ResourceItem.IRON_TOOLS ? recipe.output : prev.player.equippedTool;
+        worldMutationEpochRef.current += 1;
         audioEngine.playSuccess();
         const qRes = advanceQuestWithRewards(
           prev.quests,
@@ -60395,6 +61020,7 @@ const EverworldProvider = ({ children }) => {
         const qty = inv[item] ?? 0;
         if (qty <= 0) return prev;
         inv[item] = qty - 1;
+        worldMutationEpochRef.current += 1;
         audioEngine.playClick();
         setToastDuration(2);
         return {
@@ -60417,6 +61043,7 @@ const EverworldProvider = ({ children }) => {
       setToastDuration(2);
       updateState((prev) => {
         if ((prev.player.inventory[item] ?? 0) <= 0) return prev;
+        worldMutationEpochRef.current += 1;
         audioEngine.playClick();
         return {
           ...prev,
@@ -60442,14 +61069,22 @@ const EverworldProvider = ({ children }) => {
           ...prev.player.inventory,
           [item]: (prev.player.inventory[item] ?? 0) + 1
         };
-        const econ = {
-          ...prev.economy,
-          treasury: prev.economy.treasury + price,
-          tradeHistory: [
-            ...prev.economy.tradeHistory,
-            `Pemain membeli 1x ${meta.displayName} (${price} Koin)`
-          ].slice(-12)
-        };
+        const [econ, nextRegions] = EconomyEngine.applyPlayerBuy(
+          prev.economy,
+          item,
+          price,
+          prev.npcs,
+          prev.buildings,
+          prev.regions
+        );
+        const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+          prev.buildings,
+          prev.npcs.length,
+          econ.prosperity,
+          prev.time.year,
+          prev.unlockedTechIds.length
+        );
+        worldMutationEpochRef.current += 1;
         audioEngine.playCoin();
         const qRes = advanceQuestWithRewards(
           prev.quests,
@@ -60457,7 +61092,7 @@ const EverworldProvider = ({ children }) => {
           1,
           () => setToastDuration(3.5)
         );
-        const [leveledPlayer] = applyPlayerXp(
+        const [leveledPlayer, levelMsg] = applyPlayerXp(
           { ...prev.player, coins: prev.player.coins - price + qRes.rewardCoins, inventory: inv },
           qRes.rewardXp
         );
@@ -60466,8 +61101,10 @@ const EverworldProvider = ({ children }) => {
           ...prev,
           player: leveledPlayer,
           economy: econ,
+          regions: nextRegions,
+          evolutionEra: nextEra,
           quests: qRes.quests,
-          statusToast: qRes.completedTitle ? `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)` : `Membeli 1x ${meta.displayName} (-${price} Koin)`
+          statusToast: qRes.completedTitle ? `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)` : levelMsg ?? `Membeli 1x ${meta.displayName} (-${price} Koin)`
         };
       });
     },
@@ -60488,17 +61125,22 @@ const EverworldProvider = ({ children }) => {
           ...prev.player.inventory,
           [item]: qty - 1
         };
-        const econ = {
-          ...prev.economy,
-          woodSupply: item === ResourceItem.WOOD ? prev.economy.woodSupply + 1 : prev.economy.woodSupply,
-          stoneSupply: item === ResourceItem.STONE ? prev.economy.stoneSupply + 1 : prev.economy.stoneSupply,
-          foodSupply: item === ResourceItem.WHEAT || item === ResourceItem.BREAD ? prev.economy.foodSupply + 1 : prev.economy.foodSupply,
-          oreSupply: item === ResourceItem.ORE ? prev.economy.oreSupply + 1 : prev.economy.oreSupply,
-          tradeHistory: [
-            ...prev.economy.tradeHistory,
-            `Pemain menjual 1x ${meta.displayName} (+${sellPrice} Koin)`
-          ].slice(-12)
-        };
+        const [econ, nextRegions] = EconomyEngine.applyPlayerSell(
+          prev.economy,
+          item,
+          sellPrice,
+          prev.npcs,
+          prev.buildings,
+          prev.regions
+        );
+        const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+          prev.buildings,
+          prev.npcs.length,
+          econ.prosperity,
+          prev.time.year,
+          prev.unlockedTechIds.length
+        );
+        worldMutationEpochRef.current += 1;
         audioEngine.playCoin();
         const qRes = advanceQuestWithRewards(
           prev.quests,
@@ -60506,7 +61148,7 @@ const EverworldProvider = ({ children }) => {
           1,
           () => setToastDuration(3.5)
         );
-        const [leveledPlayer] = applyPlayerXp(
+        const [leveledPlayer, levelMsg] = applyPlayerXp(
           {
             ...prev.player,
             coins: prev.player.coins + sellPrice + qRes.rewardCoins,
@@ -60519,8 +61161,10 @@ const EverworldProvider = ({ children }) => {
           ...prev,
           player: leveledPlayer,
           economy: econ,
+          regions: nextRegions,
+          evolutionEra: nextEra,
           quests: qRes.quests,
-          statusToast: qRes.completedTitle ? `Menjual ${meta.displayName} • Misi ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)` : `Menjual 1x ${meta.displayName} (+${sellPrice} Koin)`
+          statusToast: qRes.completedTitle ? `Menjual ${meta.displayName} • Misi ${qRes.completedTitle} (+${qRes.rewardCoins} Koin)` : levelMsg ?? `Menjual 1x ${meta.displayName} (+${sellPrice} Koin)`
         };
       });
     },
@@ -60540,21 +61184,34 @@ const EverworldProvider = ({ children }) => {
       }
       inv[ResourceItem.WOOD] = (inv[ResourceItem.WOOD] ?? 0) - woodGive;
       inv[ResourceItem.STONE] = (inv[ResourceItem.STONE] ?? 0) - stoneGive;
+      const [nextEcon, nextRegions] = EconomyEngine.applyPlayerDonation(
+        prev.economy,
+        woodGive,
+        stoneGive,
+        prev.npcs,
+        prev.buildings,
+        prev.regions
+      );
+      const nextEra = TechAndPoliticsEngine.computeEvolutionEra(
+        prev.buildings,
+        prev.npcs.length,
+        nextEcon.prosperity,
+        prev.time.year,
+        prev.unlockedTechIds.length
+      );
       const [leveledPlayer, levelMsg] = applyPlayerXp(
         { ...prev.player, inventory: inv },
         20
       );
+      worldMutationEpochRef.current += 1;
       audioEngine.playSuccess();
       setToastDuration(3);
       return {
         ...prev,
         player: leveledPlayer,
-        economy: {
-          ...prev.economy,
-          woodSupply: prev.economy.woodSupply + woodGive,
-          stoneSupply: prev.economy.stoneSupply + stoneGive,
-          prosperity: Math.min(100, prev.economy.prosperity + 2)
-        },
+        economy: nextEcon,
+        regions: nextRegions,
+        evolutionEra: nextEra,
         statusToast: levelMsg ?? `Menyumbangkan ${woodGive} Kayu & ${stoneGive} Batu ke kas Desa Everdale!`
       };
     });
@@ -61031,7 +61688,8 @@ const EverworldProvider = ({ children }) => {
         for (const reg of prev.regions) {
           if (!nextDiscovered.includes(reg.id) && Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16) {
             nextDiscovered = [...nextDiscovered, reg.id];
-            p = applyPlayerXp(p, 35)[0];
+            const [leveledRegPlayer, regLvlMsg] = applyPlayerXp(p, 35);
+            p = leveledRegPlayer;
             nextChronicle = TechAndPoliticsEngine.appendChronicle(
               nextChronicle,
               authTime.year,
@@ -61040,7 +61698,7 @@ const EverworldProvider = ({ children }) => {
               `Penemuan Wilayah: ${reg.name}`,
               `${p.profile.name} menjelajahi ${reg.name} (${reg.specialty}).`
             );
-            nextToast = `Wilayah Baru Ditemukan: ${reg.name} (+35 XP)`;
+            nextToast = regLvlMsg ?? `Wilayah Baru Ditemukan: ${reg.name} (+35 XP)`;
             toastTimerRef.current = 3.5;
           }
         }
@@ -61049,7 +61707,8 @@ const EverworldProvider = ({ children }) => {
           if (!nextDiscoveredWildlife.includes(w.kind) && Math.hypot(p.x - w.x, p.z - w.z) < 12.5) {
             nextDiscoveredWildlife = [...nextDiscoveredWildlife, w.kind];
             const wMeta = WILDLIFE_KIND_META[w.kind];
-            p = applyPlayerXp(p, 15)[0];
+            const [leveledWildPlayer, wildLvlMsg] = applyPlayerXp(p, 15);
+            p = leveledWildPlayer;
             nextChronicle = TechAndPoliticsEngine.appendChronicle(
               nextChronicle,
               authTime.year,
@@ -61058,24 +61717,30 @@ const EverworldProvider = ({ children }) => {
               `Penemuan Satwa: ${wMeta.displayName}`,
               `${p.profile.name} mendokumentasikan ${wMeta.displayName} di habitat ${wMeta.habitat}.`
             );
-            nextToast = `Spesies Baru Ditemukan: ${wMeta.displayName} (+15 XP)`;
+            nextToast = wildLvlMsg ?? `Spesies Baru Ditemukan: ${wMeta.displayName} (+15 XP)`;
             toastTimerRef.current = 3.2;
           }
         }
         let nextQuests = prev.quests;
-        const regionVisits = [
-          ["q_visit_everdale", 18, 0],
-          ["q_visit_oakhaven", -44, 16],
-          ["q_visit_ironcrest", 58, -14]
-        ];
-        for (const [qid, rx, rz] of regionVisits) {
-          if (Math.hypot(p.x - rx, p.z - rz) < 12) {
+        const visitQuestMap = {
+          reg_everdale: "q_visit_everdale",
+          reg_oakhaven: "q_visit_oakhaven",
+          reg_ironcrest: "q_visit_ironcrest"
+        };
+        for (const reg of prev.regions) {
+          const qid = visitQuestMap[reg.id];
+          if (!qid) continue;
+          if (Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16) {
             const qRes = advanceQuestWithRewards(nextQuests, qid, 1, () => {
               toastTimerRef.current = 3.5;
             });
             nextQuests = qRes.quests;
             if (qRes.completedTitle) {
-              p = applyPlayerXp({ ...p, coins: p.coins + qRes.rewardCoins }, qRes.rewardXp)[0];
+              const [leveledQuestPlayer] = applyPlayerXp(
+                { ...p, coins: p.coins + qRes.rewardCoins },
+                qRes.rewardXp
+              );
+              p = leveledQuestPlayer;
               audioEngine.playSuccess();
               nextToast = `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin, +${qRes.rewardXp} XP)`;
               toastTimerRef.current = 3.5;
@@ -63180,22 +63845,22 @@ const ActiveSheetHost = (props) => {
   return /* @__PURE__ */ jsxRuntimeExports.jsx(
     "div",
     {
-      className: "fixed inset-0 z-30 flex items-center justify-center bg-black/65 p-3 sm:p-4",
+      className: "fixed inset-0 z-30 flex items-center justify-center bg-[#05090C]/72 p-3 sm:p-4",
       onClick: onClose,
       children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
         "div",
         {
-          className: "w-full max-w-[600px] h-[84vh] rounded-2xl bg-[#141D24] border border-[#3B4D5C] shadow-2xl flex flex-col overflow-hidden",
+          className: "w-full max-w-[620px] h-[min(86vh,760px)] max-h-[88dvh] rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/55 shadow-[0_18px_46px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05] flex flex-col overflow-hidden",
           onClick: (e) => e.stopPropagation(),
           children: [
-            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "px-4 py-3.5 border-b border-[#3B4D5C]/60 flex items-center justify-between", children: [
-              /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-lg font-bold text-[#D9AD5B]", children: SHEET_TITLES[state.activeSheet] }),
+            /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "px-4 py-3 border-b border-[#D9AD5B]/25 bg-[#121C24]/90 flex items-center justify-between", children: [
+              /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-lg font-bold tracking-wide text-[#D9AD5B]", children: SHEET_TITLES[state.activeSheet] }),
               /* @__PURE__ */ jsxRuntimeExports.jsx(
                 "button",
                 {
                   type: "button",
                   onClick: onClose,
-                  className: "w-8 h-8 rounded-lg hover:bg-[#1B2730] flex items-center justify-center text-[#AAB8C2] hover:text-[#F2ECE0] cursor-pointer",
+                  className: "w-8 h-8 rounded-lg hover:bg-[#1C2A35] flex items-center justify-center text-[#AAB8C2] hover:text-[#F2ECE0] cursor-pointer transition-colors",
                   "aria-label": "Tutup",
                   children: /* @__PURE__ */ jsxRuntimeExports.jsx(X, { className: "w-5 h-5" })
                 }
@@ -63281,7 +63946,7 @@ const OfflineCatchupDialog = ({ summary, onDismiss }) => {
       children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
         "div",
         {
-          className: "w-full max-w-md rounded-2xl bg-[#141D24] border border-[#D9AD5B]/75 p-5 space-y-3 shadow-2xl",
+          className: "w-full max-w-md rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/60 p-5 space-y-3 shadow-[0_16px_42px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05]",
           onClick: (e) => e.stopPropagation(),
           children: [
             /* @__PURE__ */ jsxRuntimeExports.jsx("h2", { className: "font-display text-lg font-bold text-[#D9AD5B]", children: "Laporan Simulasi Offline" }),
@@ -63365,7 +64030,7 @@ const PauseMenuOverlay = ({
       children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
         "div",
         {
-          className: "w-full max-w-[520px] max-h-[88vh] overflow-y-auto everworld-scroll rounded-2xl bg-[#141D24] border-[1.5px] border-[#D9AD5B]/75 p-5 space-y-3.5 shadow-2xl",
+          className: "w-full max-w-[520px] max-h-[88vh] overflow-y-auto everworld-scroll rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/60 p-5 space-y-3.5 shadow-[0_16px_42px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05]",
           onClick: (e) => e.stopPropagation(),
           children: [
             /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between", children: [
@@ -63507,6 +64172,7 @@ const BuildingInteriorOverlay = ({
   if (!bld) return null;
   const canRest = [
     BuildingType.INN,
+    BuildingType.CLINIC,
     BuildingType.PLAYER_CABIN,
     BuildingType.STARTER_HOUSE,
     BuildingType.CAMPFIRE
@@ -63526,7 +64192,7 @@ const BuildingInteriorOverlay = ({
       children: /* @__PURE__ */ jsxRuntimeExports.jsxs(
         "div",
         {
-          className: "w-full max-w-[520px] rounded-2xl bg-[#141D24] border-[1.5px] border-[#D9AD5B]/75 p-5 space-y-3.5 shadow-2xl",
+          className: "w-full max-w-[520px] rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/60 p-5 space-y-3.5 shadow-[0_16px_42px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05]",
           onClick: (e) => e.stopPropagation(),
           children: [
             /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "flex items-center justify-between gap-2", children: [
@@ -63629,6 +64295,439 @@ const BuildingInteriorOverlay = ({
     }
   );
 };
+function makeRng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = s + 1831565813 >>> 0;
+    let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+function normalizeForMerge(raw) {
+  const geo = raw.index ? raw.toNonIndexed() : raw.clone();
+  if (!geo.getAttribute("normal")) {
+    geo.computeVertexNormals();
+  }
+  const attrNames = Object.keys(geo.attributes);
+  for (const name of attrNames) {
+    if (name !== "position" && name !== "normal") {
+      geo.deleteAttribute(name);
+    }
+  }
+  return geo;
+}
+function createOrganicLobeGeometry(rx, ry, rz, tx, ty, tz, seed, detail = 1, jaggedness = 0.16, rotY = 0) {
+  const base = new DodecahedronGeometry(1, detail);
+  const pos = base.getAttribute("position");
+  const rng = makeRng(seed);
+  const dispMap = /* @__PURE__ */ new Map();
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i);
+    const vy = pos.getY(i);
+    const vz = pos.getZ(i);
+    const key = `${Math.round(vx * 100)}_${Math.round(vy * 100)}_${Math.round(vz * 100)}`;
+    let disp = dispMap.get(key);
+    if (disp === void 0) {
+      const droop = vy < -0.25 ? 0.9 : 1;
+      disp = (1 - jaggedness * 0.5 + rng() * jaggedness) * droop;
+      dispMap.set(key, disp);
+    }
+    pos.setXYZ(i, vx * rx * disp, vy * ry * disp, vz * rz * disp);
+  }
+  pos.needsUpdate = true;
+  if (rotY !== 0) {
+    base.rotateY(rotY);
+  }
+  base.translate(tx, ty, tz);
+  base.computeVertexNormals();
+  const normalized = normalizeForMerge(base);
+  base.dispose();
+  return normalized;
+}
+function createBarkSegment(radiusTop, radiusBottom, height, tx, ty, tz, rotX = 0, rotY = 0, rotZ = 0, radialSegments = 6) {
+  const cyl = new CylinderGeometry(radiusTop, radiusBottom, height, radialSegments, 1);
+  if (rotZ !== 0) cyl.rotateZ(rotZ);
+  if (rotX !== 0) cyl.rotateX(rotX);
+  if (rotY !== 0) cyl.rotateY(rotY);
+  cyl.translate(tx, ty, tz);
+  const normalized = normalizeForMerge(cyl);
+  cyl.dispose();
+  return normalized;
+}
+function safeMerge(parts) {
+  const merged = mergeGeometries(parts, false);
+  for (const p of parts) p.dispose();
+  if (!merged) {
+    throw new Error("Failed to merge organic vegetation geometry parts.");
+  }
+  merged.computeVertexNormals();
+  merged.computeBoundingBox();
+  merged.computeBoundingSphere();
+  return merged;
+}
+function createOrganicBioTrunkGeometry(kind) {
+  const parts = [];
+  if (kind === "CONIFER") {
+    parts.push(createBarkSegment(0.11, 0.17, 0.14, 0, 0.07, 0, 0, 0, 0, 6));
+    parts.push(createBarkSegment(0.04, 0.115, 0.72, 0, 0.44, 0, 0.02, 0, -0.02, 6));
+    parts.push(createBarkSegment(0.018, 0.042, 0.26, 0.12, 0.42, 0.04, 0.1, 0, -1.02, 5));
+    parts.push(createBarkSegment(0.018, 0.04, 0.24, -0.11, 0.48, -0.05, -0.12, 0, 1.05, 5));
+    parts.push(createBarkSegment(0.015, 0.034, 0.22, 0.02, 0.62, 0.11, 0.96, 0, -0.15, 5));
+  } else {
+    parts.push(createBarkSegment(0.13, 0.2, 0.14, 0, 0.07, 0, 0, 0, 0, 6));
+    parts.push(createBarkSegment(0.095, 0.13, 0.36, 0.01, 0.29, 0, 0.02, 0, -0.04, 6));
+    parts.push(createBarkSegment(0.042, 0.078, 0.32, 0.12, 0.56, 0.04, 0.14, 0, -0.58, 5));
+    parts.push(createBarkSegment(0.04, 0.074, 0.3, -0.11, 0.55, -0.06, -0.18, 0, 0.55, 5));
+    parts.push(createBarkSegment(0.035, 0.065, 0.28, -0.02, 0.58, 0.12, 0.52, 0, 0.1, 5));
+  }
+  return safeMerge(parts);
+}
+function createOrganicBioConiferCanopyGeometry() {
+  const parts = [
+    // Lower bough tier — 3 irregular spread bough clusters
+    createOrganicLobeGeometry(0.32, 0.12, 0.27, 0.16, 0.41, 0.06, 101, 0, 0.22, 0.3),
+    createOrganicLobeGeometry(0.3, 0.12, 0.28, -0.15, 0.43, -0.07, 102, 0, 0.22, 1.4),
+    createOrganicLobeGeometry(0.28, 0.11, 0.3, -0.02, 0.39, 0.15, 103, 0, 0.2, 2.5),
+    // Mid bough tier — slightly tighter, wind-offset
+    createOrganicLobeGeometry(0.26, 0.13, 0.24, -0.09, 0.6, 0.07, 104, 0, 0.2, 0.8),
+    createOrganicLobeGeometry(0.25, 0.12, 0.24, 0.1, 0.58, -0.08, 105, 0, 0.22, 2.1),
+    // Upper crown boughs — irregular alpine silhouette
+    createOrganicLobeGeometry(0.21, 0.14, 0.2, 0.03, 0.77, 0.02, 106, 0, 0.18, 0.5),
+    createOrganicLobeGeometry(0.14, 0.13, 0.14, -0.02, 0.91, -0.01, 107, 0, 0.18, 1.7)
+  ];
+  return safeMerge(parts);
+}
+function createOrganicBioDeciduousCanopyGeometry() {
+  const parts = [
+    createOrganicLobeGeometry(0.36, 0.23, 0.34, 0, 0.68, 0, 201, 1, 0.16, 0.2),
+    createOrganicLobeGeometry(0.29, 0.2, 0.28, 0.22, 0.64, 0.08, 202, 0, 0.18, 1.1),
+    createOrganicLobeGeometry(0.28, 0.19, 0.27, -0.21, 0.63, -0.1, 203, 0, 0.18, 2),
+    createOrganicLobeGeometry(0.25, 0.2, 0.26, -0.04, 0.69, 0.2, 204, 0, 0.18, 2.9),
+    createOrganicLobeGeometry(0.25, 0.21, 0.24, 0.06, 0.85, -0.05, 205, 0, 0.16, 0.7)
+  ];
+  return safeMerge(parts);
+}
+function createOrganicBioSproutGeometry() {
+  const parts = [
+    // Slender shoot stem
+    createBarkSegment(0.055, 0.085, 0.68, 0, 0.34, 0, 0.04, 0, -0.03, 5),
+    // Two unfurling opposite leaf blades
+    createOrganicLobeGeometry(0.26, 0.09, 0.15, 0.19, 0.66, 0.03, 301, 0, 0.14, 0.3),
+    createOrganicLobeGeometry(0.24, 0.085, 0.14, -0.18, 0.74, -0.04, 302, 0, 0.14, -0.4),
+    // Tiny central bud
+    createOrganicLobeGeometry(0.11, 0.13, 0.11, 0.01, 0.84, 0, 303, 0, 0.12, 0.9)
+  ];
+  return safeMerge(parts);
+}
+function createOrganicBioBushGeometry() {
+  const parts = [
+    createOrganicLobeGeometry(0.38, 0.3, 0.36, 0, 0.3, 0, 401, 0, 0.2, 0.2),
+    createOrganicLobeGeometry(0.3, 0.24, 0.28, 0.24, 0.24, 0.1, 402, 0, 0.2, 1.3),
+    createOrganicLobeGeometry(0.28, 0.25, 0.29, -0.22, 0.25, -0.09, 403, 0, 0.2, 2.4),
+    createOrganicLobeGeometry(0.24, 0.22, 0.25, -0.05, 0.44, 0.08, 404, 0, 0.18, 0.9)
+  ];
+  return safeMerge(parts);
+}
+const SHARED_LOBE_GEO = new DodecahedronGeometry(0.5, 1);
+const SHARED_CRISP_LOBE_GEO = new DodecahedronGeometry(0.5, 0);
+const SHARED_TRUNK_GEO = new CylinderGeometry(0.34, 0.5, 1, 7);
+const SHARED_BRANCH_GEO = new CylinderGeometry(0.24, 0.45, 1, 6);
+const SHARED_ACCENT_GEO = new SphereGeometry(0.5, 6, 5);
+const MAT_CACHE = /* @__PURE__ */ new Map();
+function cachedTreeMat(colorHex, roughness) {
+  const key = `${colorHex}_${Math.round(roughness * 100)}`;
+  let mat = MAT_CACHE.get(key);
+  if (!mat) {
+    mat = new MeshStandardMaterial({
+      color: colorHex,
+      roughness,
+      metalness: 0.02,
+      flatShading: true
+    });
+    MAT_CACHE.set(key, mat);
+  }
+  return mat;
+}
+function addMesh(parent, geo, mat, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
+  const m = new Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.scale.set(sx, sy, sz);
+  m.rotation.set(rx, ry, rz);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+function resolveOrganicTreeStyle(biome, assetId, isDead) {
+  if (isDead || assetId === "dead_trees_a" || assetId === "dead_trees_b") return "DEAD";
+  if (assetId === "palm_trees" || assetId === "palm_sapling" || biome === TerrainBiome.BEACH) {
+    return "PALM";
+  }
+  if (assetId === "buttress_root_tree" || assetId === "jungle_canopy_tree") {
+    return "JUNGLE";
+  }
+  if (assetId === "pine_trees" || biome === TerrainBiome.HIGHLAND || biome === TerrainBiome.MOUNTAIN) {
+    return "CONIFER";
+  }
+  if (assetId === "birch_trees") return "BIRCH";
+  if (assetId === "maple_trees") return "MAPLE";
+  return "DECIDUOUS";
+}
+function buildOrganicProceduralTreeGroup(opts) {
+  const {
+    style,
+    scale: s,
+    seed,
+    isDead = false,
+    isWilting = false,
+    isAging = false,
+    isFlowering = false,
+    isFruiting = false
+  } = opts;
+  const rng = makeRng(seed + 7919);
+  const pivot = new Group();
+  pivot.name = "sway_pivot";
+  pivot.rotation.y = rng() * Math.PI * 2;
+  const barkHex = style === "DEAD" || isDead ? 6049604 : style === "BIRCH" ? 14077890 : style === "PALM" ? 8149564 : style === "JUNGLE" ? 5519909 : style === "CONIFER" || style === "ARCH_PINE" ? 5650724 : 6373415;
+  const darkBarkHex = style === "BIRCH" ? 4933183 : style === "DEAD" || isDead ? 5062967 : 4927774;
+  const barkMat = cachedTreeMat(barkHex, 0.92);
+  const rootMat = cachedTreeMat(darkBarkHex, 0.94);
+  let foliageHexes;
+  if (isWilting) {
+    foliageHexes = [8217903, 9401400, 10387777];
+  } else if (isAging) {
+    foliageHexes = [9406263, 10721086, 11904584];
+  } else if (style === "CONIFER" || style === "ARCH_PINE") {
+    foliageHexes = [2182955, 2777396, 3502653];
+  } else if (style === "BIRCH") {
+    foliageHexes = [5017406, 6465610, 8042581];
+  } else if (style === "MAPLE") {
+    foliageHexes = [11029286, 13067304, 14255410];
+  } else if (style === "PALM") {
+    foliageHexes = [4031026, 5019963, 6269764];
+  } else if (style === "JUNGLE") {
+    foliageHexes = [2055210, 2848052, 3836477];
+  } else {
+    foliageHexes = [2844720, 3702073, 4755779];
+  }
+  const leafMatA = cachedTreeMat(foliageHexes[0], 0.86);
+  const leafMatB = cachedTreeMat(foliageHexes[1], 0.85);
+  const leafMatC = cachedTreeMat(foliageHexes[2], 0.84);
+  if (style === "DEAD" || isDead) {
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.4 * s, 0, 0.92 * s, 0.85 * s, 0.92 * s);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.04 * s, 1.7 * s, 0, 0.56 * s, 2.75 * s, 0.56 * s, 0.03, 0, -0.05);
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.45 * s, 2.55 * s, 0.12 * s, 0.24 * s, 1.35 * s, 0.24 * s, 0.12, 0, -0.78);
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.4 * s, 2.95 * s, -0.15 * s, 0.2 * s, 1.15 * s, 0.2 * s, -0.18, 0, 0.72);
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.08 * s, 3.35 * s, 0.3 * s, 0.16 * s, 0.9 * s, 0.16 * s, 0.65, 0, -0.2);
+    return pivot;
+  }
+  if (style === "PALM") {
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.35 * s, 0, 0.76 * s, 0.7 * s, 0.76 * s);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.08 * s, 1.45 * s, 0.04 * s, 0.54 * s, 1.7 * s, 0.54 * s, 0.04, 0, -0.09);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.28 * s, 2.85 * s, 0.12 * s, 0.42 * s, 1.55 * s, 0.42 * s, 0.06, 0, -0.16);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.52 * s, 4.05 * s, 0.22 * s, 0.32 * s, 1.15 * s, 0.32 * s, 0.05, 0, -0.14);
+    const cx = 0.62 * s;
+    const cy = 4.55 * s;
+    const cz = 0.26 * s;
+    for (let i = 0; i < 6; i++) {
+      const a = i / 6 * Math.PI * 2 + rng() * 0.35;
+      const fx = Math.cos(a);
+      const fz = Math.sin(a);
+      const mat = i % 2 === 0 ? leafMatB : leafMatC;
+      addMesh(
+        pivot,
+        SHARED_CRISP_LOBE_GEO,
+        mat,
+        cx + fx * 0.75 * s,
+        cy + 0.18 * s,
+        cz + fz * 0.75 * s,
+        1.55 * s,
+        0.22 * s,
+        0.55 * s,
+        0,
+        -a,
+        0.16
+      );
+      addMesh(
+        pivot,
+        SHARED_CRISP_LOBE_GEO,
+        leafMatA,
+        cx + fx * 1.45 * s,
+        cy - 0.18 * s,
+        cz + fz * 1.45 * s,
+        1.15 * s,
+        0.18 * s,
+        0.44 * s,
+        0,
+        -a,
+        -0.42
+      );
+    }
+    return pivot;
+  }
+  if (style === "CONIFER" || style === "ARCH_PINE") {
+    const isArch = style === "ARCH_PINE";
+    const hMult = isArch ? 0.68 : 1;
+    const leanZ = isArch ? -0.12 : (rng() - 0.5) * 0.07;
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.38 * s * hMult, 0, 0.9 * s, 0.8 * s * hMult, 0.9 * s);
+    addMesh(
+      pivot,
+      SHARED_TRUNK_GEO,
+      barkMat,
+      0,
+      2.15 * s * hMult,
+      0,
+      0.56 * s,
+      3.8 * s * hMult,
+      0.56 * s,
+      0.02,
+      0,
+      leanZ
+    );
+    const tiers = isArch ? [
+      { y: 1.55, r: 1.45, h: 0.78, count: 3, mat: leafMatA },
+      { y: 2.35, r: 1.15, h: 0.72, count: 3, mat: leafMatB },
+      { y: 3.1, r: 0.8, h: 0.64, count: 2, mat: leafMatC }
+    ] : [
+      { y: 2.05, r: 1.75, h: 0.85, count: 4, mat: leafMatA },
+      { y: 3, r: 1.42, h: 0.82, count: 3, mat: leafMatB },
+      { y: 3.9, r: 1.08, h: 0.78, count: 3, mat: leafMatB },
+      { y: 4.72, r: 0.72, h: 0.72, count: 2, mat: leafMatC }
+    ];
+    for (let t = 0; t < tiers.length; t++) {
+      const tier = tiers[t];
+      const baseAngle = rng() * Math.PI * 2;
+      if (t < 2) {
+        const bAngle = baseAngle + 0.5;
+        addMesh(
+          pivot,
+          SHARED_BRANCH_GEO,
+          barkMat,
+          Math.cos(bAngle) * 0.48 * s,
+          (tier.y - 0.18) * s * hMult,
+          Math.sin(bAngle) * 0.48 * s,
+          0.18 * s,
+          0.95 * s,
+          0.18 * s,
+          Math.sin(bAngle) * 0.9,
+          0,
+          -Math.cos(bAngle) * 0.9
+        );
+      }
+      for (let k = 0; k < tier.count; k++) {
+        const a = baseAngle + k / tier.count * Math.PI * 2 + (rng() - 0.5) * 0.45;
+        const offsetDist = tier.r * (0.34 + rng() * 0.16) * s;
+        const bx = Math.cos(a) * offsetDist + leanZ * -tier.y * 0.35 * s;
+        const bz = Math.sin(a) * offsetDist;
+        const by = (tier.y + (rng() - 0.5) * 0.24) * s * hMult;
+        const bw = tier.r * (0.95 + rng() * 0.32) * s;
+        const bh = tier.h * (0.85 + rng() * 0.3) * s * hMult;
+        const bd = tier.r * (0.85 + rng() * 0.32) * s;
+        addMesh(
+          pivot,
+          SHARED_CRISP_LOBE_GEO,
+          k === 0 && t === tiers.length - 1 ? leafMatC : tier.mat,
+          bx,
+          by,
+          bz,
+          bw,
+          bh,
+          bd,
+          (rng() - 0.5) * 0.22,
+          a,
+          (rng() - 0.5) * 0.22
+        );
+      }
+    }
+    addMesh(
+      pivot,
+      SHARED_CRISP_LOBE_GEO,
+      leafMatC,
+      leanZ * -3.5 * s * hMult,
+      (isArch ? 3.55 : 5.3) * s * hMult,
+      0.04 * s,
+      0.72 * s,
+      0.95 * s * hMult,
+      0.68 * s,
+      0.05,
+      rng() * 3,
+      -0.06
+    );
+  } else if (style === "JUNGLE") {
+    for (let r = 0; r < 4; r++) {
+      const ra = r / 4 * Math.PI * 2 + 0.3;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        rootMat,
+        Math.cos(ra) * 0.45 * s,
+        0.65 * s,
+        Math.sin(ra) * 0.45 * s,
+        0.34 * s,
+        1.45 * s,
+        0.34 * s,
+        -Math.sin(ra) * 0.42,
+        0,
+        Math.cos(ra) * 0.42
+      );
+    }
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0, 2.35 * s, 0, 0.72 * s, 4.5 * s, 0.72 * s, 0.02, 0, -0.03);
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.65 * s, 4.15 * s, 0.2 * s, 0.3 * s, 1.75 * s, 0.3 * s, 0.15, 0, -0.68);
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.6 * s, 4.05 * s, -0.25 * s, 0.28 * s, 1.65 * s, 0.28 * s, -0.2, 0, 0.65);
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.05 * s, 4.25 * s, 0.62 * s, 0.26 * s, 1.55 * s, 0.26 * s, 0.64, 0, 0.08);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, 0, 4.95 * s, 0, 3.6 * s, 1.65 * s, 3.3 * s, 0, 0.4, 0);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, 1.15 * s, 4.75 * s, 0.45 * s, 2.55 * s, 1.45 * s, 2.4 * s, 0.08, 1.2, -0.06);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, -1.1 * s, 4.65 * s, -0.5 * s, 2.45 * s, 1.38 * s, 2.35 * s, -0.07, 2.1, 0.05);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, 0.15 * s, 5.55 * s, 0.55 * s, 2.3 * s, 1.35 * s, 2.15 * s, 0.04, 0.8, 0);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, -0.4 * s, 5.65 * s, -0.35 * s, 1.95 * s, 1.2 * s, 1.9 * s, -0.05, 1.9, 0.05);
+  } else {
+    const isBirch = style === "BIRCH";
+    const trunkW = isBirch ? 0.44 : 0.62;
+    const crownY = isBirch ? 3.55 : 3.25;
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.35 * s, 0, (trunkW + 0.28) * s, 0.72 * s, (trunkW + 0.28) * s);
+    addMesh(
+      pivot,
+      SHARED_TRUNK_GEO,
+      barkMat,
+      0.03 * s,
+      1.55 * s,
+      0,
+      trunkW * s,
+      2.6 * s,
+      trunkW * s,
+      0.02,
+      0,
+      -0.04
+    );
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.48 * s, 2.7 * s, 0.15 * s, 0.25 * s, 1.35 * s, 0.25 * s, 0.16, 0, -0.56);
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.45 * s, 2.65 * s, -0.18 * s, 0.24 * s, 1.28 * s, 0.24 * s, -0.18, 0, 0.54);
+    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.06 * s, 2.8 * s, 0.42 * s, 0.22 * s, 1.2 * s, 0.22 * s, 0.52, 0, 0.1);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, 0, crownY * s, 0, 2.75 * s, 1.85 * s, 2.6 * s, 0, 0.3, 0);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, 0.92 * s, (crownY + 0.2) * s, 0.28 * s, 2.05 * s, 1.55 * s, 1.95 * s, 0.1, 1.1, -0.08);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, -0.88 * s, (crownY + 0.12) * s, -0.36 * s, 2 * s, 1.5 * s, 1.9 * s, -0.08, 2.2, 0.07);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, -0.22 * s, (crownY + 0.38) * s, 0.82 * s, 1.85 * s, 1.48 * s, 1.75 * s, 0.06, 2.9, 0.04);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, 0.25 * s, (crownY + 0.92) * s, -0.18 * s, 1.8 * s, 1.38 * s, 1.72 * s, -0.04, 0.8, -0.05);
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, -0.52 * s, (crownY + 0.84) * s, 0.22 * s, 1.45 * s, 1.22 * s, 1.42 * s, 0.05, 1.7, 0.06);
+  }
+  if (isWilting) {
+    pivot.scale.set(0.94, 0.85, 0.94);
+    pivot.rotation.z = 0.06;
+  }
+  if (isFlowering || isFruiting) {
+    const accentMat = cachedTreeMat(isFruiting ? 14239803 : 16572911, 0.55);
+    const accentOffsets = [
+      [0.85, 3.35, 0.55],
+      [-0.78, 3.65, -0.45],
+      [0.12, 4.15, 0.62],
+      [-0.45, 3.1, 0.72]
+    ];
+    for (const [ox, oy, oz] of accentOffsets) {
+      addMesh(pivot, SHARED_ACCENT_GEO, accentMat, ox * s, oy * s, oz * s, 0.26 * s, 0.26 * s, 0.26 * s);
+    }
+  }
+  return pivot;
+}
 const GEO_BOX = new BoxGeometry(1, 1, 1);
 const GEO_CYL = new CylinderGeometry(0.5, 0.5, 1, 10);
 const GEO_OCT = new CylinderGeometry(0.5, 0.5, 1, 8);
@@ -65140,38 +66239,17 @@ function buildResourceNodeGroup(node, enableShadows, plantStage) {
         g.userData.isGlb = true;
         break;
       }
-      const isConifer = biome === TerrainBiome.HIGHLAND || node.z < -12 || (Math.trunc(node.x) + Math.trunc(node.z) & 1) === 0;
-      addPart(g, GEO_CONE, stdMat(isDead ? 5391674 : 5715487, 0.9), 0, 0.45 * s, 0, 1.05 * s, 0.9 * s, 1.05 * s);
-      const canopyPivot = new Group();
-      canopyPivot.name = "sway_pivot";
-      addPart(canopyPivot, GEO_CYL, stdMat(isDead ? 6049088 : 6701092, 0.9), 0, 1.65 * s, 0, 0.5 * s, 3.3 * s, 0.5 * s);
-      if (isDead) {
-        addPart(canopyPivot, GEO_CYL, stdMat(6049088, 0.92), 0.38 * s, 2.7 * s, 0.1 * s, 0.18 * s, 1.1 * s, 0.18 * s, 0, 0, -35);
-        addPart(canopyPivot, GEO_CYL, stdMat(6049088, 0.92), -0.34 * s, 3.1 * s, -0.1 * s, 0.15 * s, 0.95 * s, 0.15 * s, 0, 0, 38);
-      } else {
-        const c1 = isWilting ? 8217903 : isAging ? 9406263 : isConifer ? 2382123 : 3043376;
-        const c2 = isWilting ? 9401400 : isAging ? 10721086 : isConifer ? 2844979 : 4032315;
-        const c3 = isWilting ? 10387777 : isAging ? 11904584 : isConifer ? 3570235 : 4559938;
-        if (isConifer) {
-          addPart(canopyPivot, GEO_CONE, stdMat(c1, 0.86), 0, 2.6 * s, 0, 2.9 * s, 2 * s, 2.9 * s);
-          addPart(canopyPivot, GEO_CONE, stdMat(c2, 0.86), 0, 3.6 * s, 0, 2.3 * s, 1.9 * s, 2.3 * s);
-          addPart(canopyPivot, GEO_CONE, stdMat(c3, 0.86), 0, 4.5 * s, 0, 1.55 * s, 1.7 * s, 1.55 * s);
-        } else {
-          addPart(canopyPivot, GEO_SPHERE, stdMat(c1, 0.85), 0, 3.25 * s, 0, 2.9 * s, 2.1 * s, 2.9 * s);
-          addPart(canopyPivot, GEO_SPHERE, stdMat(c2, 0.85), 0.65 * s, 3.85 * s, -0.35 * s, 2.15 * s, 1.85 * s, 2.15 * s);
-          addPart(canopyPivot, GEO_SPHERE, stdMat(c3, 0.85), -0.55 * s, 4.35 * s, 0.4 * s, 1.75 * s, 1.6 * s, 1.75 * s);
-        }
-        if (isWilting) {
-          canopyPivot.scale.set(0.94, 0.85, 0.94);
-          canopyPivot.rotation.z = 0.06;
-        }
-        if (isFlowering || isFruiting) {
-          const accentMat = sharedAccentMat(isFruiting ? 14239803 : 16572911);
-          addPart(canopyPivot, GEO_SPHERE, accentMat, 0.8 * s, 3.4 * s, 0.5 * s, 0.28 * s, 0.28 * s, 0.28 * s);
-          addPart(canopyPivot, GEO_SPHERE, accentMat, -0.75 * s, 3.7 * s, -0.45 * s, 0.26 * s, 0.26 * s, 0.26 * s);
-          addPart(canopyPivot, GEO_SPHERE, accentMat, 0.1 * s, 4.25 * s, 0.6 * s, 0.24 * s, 0.24 * s, 0.24 * s);
-        }
-      }
+      const organicStyle = resolveOrganicTreeStyle(biome, pick.assetId, isDead);
+      const canopyPivot = buildOrganicProceduralTreeGroup({
+        style: organicStyle,
+        scale: s,
+        seed,
+        isDead,
+        isWilting,
+        isAging,
+        isFlowering,
+        isFruiting
+      });
       g.add(canopyPivot);
       break;
     }
@@ -65482,6 +66560,7 @@ function buildWildlifeGroup(w) {
   return g;
 }
 function buildLandmarksGroup() {
+  var _a, _b;
   const g = new Group();
   const ax = TerrainEngine.ARCH_X;
   const az = TerrainEngine.ARCH_Z;
@@ -65496,9 +66575,18 @@ function buildLandmarksGroup() {
   addPart(g, GEO_SPHERE, darkRockMat, ax + 5.2, archBaseY + 0.72, az - 0.9, 2.7, 1.9, 2.3, 0, -18, 0);
   addPart(g, GEO_SPHERE, mossMat, ax - 3.9, archBaseY + 7.45, az + 0.4, 3.1, 0.55, 2.6);
   addPart(g, GEO_SPHERE, mossMat, ax + 3.6, archBaseY + 7.4, az - 0.3, 2.8, 0.5, 2.4);
-  const pineMat = stdMat(2710576, 0.86);
-  addPart(g, GEO_CONE, pineMat, ax - 2.6, archBaseY + 8.5, az, 2, 2.8, 2);
-  addPart(g, GEO_CONE, pineMat, ax + 2.4, archBaseY + 8.3, az + 0.4, 1.8, 2.5, 1.8);
+  const archPineLeft = glbAssetManager.instantiateNatureVariant("pine_trees", 1, 0.62) ?? buildOrganicProceduralTreeGroup({ style: "ARCH_PINE", scale: 0.95, seed: 4101 });
+  archPineLeft.position.set(ax - 2.6, archBaseY + 7.45, az);
+  if (((_a = archPineLeft.userData) == null ? void 0 : _a.isGlb) || archPineLeft.name !== "sway_pivot") {
+    markSharedGlb(archPineLeft);
+  }
+  g.add(archPineLeft);
+  const archPineRight = glbAssetManager.instantiateNatureVariant("pine_trees", 3, 0.54) ?? buildOrganicProceduralTreeGroup({ style: "ARCH_PINE", scale: 0.85, seed: 4207 });
+  archPineRight.position.set(ax + 2.4, archBaseY + 7.4, az + 0.4);
+  if (((_b = archPineRight.userData) == null ? void 0 : _b.isGlb) || archPineRight.name !== "sway_pivot") {
+    markSharedGlb(archPineRight);
+  }
+  g.add(archPineRight);
   const vineMat = stdMat(3042094, 0.85);
   for (const vx2 of [-2.4, -1.3, 0.2, 1.5, 2.5]) {
     const vine = addPart(
@@ -65907,17 +66995,25 @@ function computeBiomeFoliageTint(biome, kind, roll) {
   let gMult = 1;
   let bMult = 0.96;
   if (biome === TerrainBiome.FOREST) {
-    rMult = 0.86;
-    gMult = 1.02;
-    bMult = 0.88;
+    rMult = 0.85;
+    gMult = 1.03;
+    bMult = 0.86;
+  } else if (biome === TerrainBiome.MOUNTAIN) {
+    rMult = 0.84;
+    gMult = 0.94;
+    bMult = 0.9;
   } else if (biome === TerrainBiome.HIGHLAND) {
-    rMult = 1.02;
-    gMult = 0.96;
-    bMult = 0.84;
+    rMult = 0.96;
+    gMult = 0.98;
+    bMult = 0.85;
   } else if (biome === TerrainBiome.BEACH) {
     rMult = 1.04;
     gMult = 1.02;
     bMult = 0.88;
+  } else {
+    rMult = 1.01;
+    gMult = 1.02;
+    bMult = 0.9;
   }
   const r = Math.min(255, Math.round(255 * v * rMult));
   const g = Math.min(255, Math.round(255 * v * gMult));
@@ -65944,7 +67040,7 @@ function isNearMajorLandmark(x, z) {
   }
   return false;
 }
-function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roads, buildings, regions, environmentPreset) {
+function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roads, buildings, regions, environmentPreset, resourceNodes = []) {
   const minX = cx * chunkSize;
   const minZ = cz * chunkSize;
   const rng = new SeededRandom(hashString(`glbveg_${cx}_${cz}`) + 1337 >>> 0);
@@ -65966,6 +67062,9 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
     if (buildings.some(
       (b) => Math.abs(gx - b.x) < getBuildingWidth(b) * 0.65 + 1.4 && Math.abs(gz - b.z) < getBuildingDepth(b) * 0.65 + 1.4
     )) {
+      continue;
+    }
+    if (resourceNodes.length > 0 && resourceNodes.some((n) => Math.hypot(gx - n.x, gz - n.z) < 1.8)) {
       continue;
     }
     const biome = TerrainEngine.getBiome(gx, gz);
@@ -66108,6 +67207,9 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
     }
     if (buildings.some((b) => Math.hypot(tx - b.x, tz - b.z) < 7.5)) continue;
     if (regions.some((r) => Math.hypot(tx - r.centerX, tz - r.centerZ) < 12)) continue;
+    if (resourceNodes.length > 0 && resourceNodes.some((n) => Math.hypot(tx - n.x, tz - n.z) < 3.6)) {
+      continue;
+    }
     if (TROPICAL_RUIN_LANDMARKS.some((ruin) => Math.hypot(tx - ruin.x, tz - ruin.z) < 5.5)) {
       continue;
     }
@@ -66131,15 +67233,16 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
       Math.round(tx * 13 + tz * 7 + t),
       effectivePreset
     );
-    const groveBoost = groveDensity > 0.68 ? 1.12 : groveDensity < 0.32 ? 0.92 : 1;
+    const groveBoost = groveDensity > 0.68 ? 1.14 : groveDensity < 0.32 ? 0.9 : 1;
+    const alpineStunt = biome === TerrainBiome.MOUNTAIN && ty > 7.6 ? Math.max(0.62, 1 - (ty - 7.6) * 0.12) : 1;
     items.push({
       kind: "TREE",
       x: tx,
       y: ty - 0.06 - Math.min(0.18, slope * 0.24),
       z: tz,
       yaw,
-      scale: rawScale * groveBoost,
-      scaleYMult: yMult,
+      scale: rawScale * groveBoost * alpineStunt,
+      scaleYMult: yMult * (alpineStunt < 0.9 ? 0.9 : 1),
       tiltX: (tiltRoll - 0.5) * 0.06,
       tiltZ: (tintRoll - 0.5) * 0.06,
       tintHex: computeBiomeFoliageTint(biome, "TREE", tintRoll),
@@ -66362,19 +67465,28 @@ class World3DController {
     __publicField(this, "linkedPlantStageMap", /* @__PURE__ */ new Map());
     __publicField(this, "nodeRemainingMap", /* @__PURE__ */ new Map());
     __publicField(this, "bioGeoSeed", new SphereGeometry(0.5, 6, 5).translate(0, 0.25, 0));
-    __publicField(this, "bioGeoSprout", new ConeGeometry(0.42, 1, 5).translate(0, 0.5, 0));
+    __publicField(this, "bioGeoSprout", createOrganicBioSproutGeometry());
     __publicField(this, "bioGeoWheat", new CylinderGeometry(0.24, 0.42, 1, 5).translate(0, 0.5, 0));
     __publicField(this, "bioGeoHerb", new DodecahedronGeometry(0.5, 0).translate(0, 0.4, 0));
-    __publicField(this, "bioGeoBush", new DodecahedronGeometry(0.54, 0).translate(0, 0.42, 0));
-    __publicField(this, "bioGeoConifer", new ConeGeometry(0.5, 1, 7).translate(0, 0.5, 0));
-    __publicField(this, "bioGeoDeciduous", new DodecahedronGeometry(0.5, 0).translate(0, 0.62, 0));
+    __publicField(this, "bioGeoBush", createOrganicBioBushGeometry());
+    __publicField(this, "bioGeoConifer", createOrganicBioConiferCanopyGeometry());
+    __publicField(this, "bioGeoConiferTrunk", createOrganicBioTrunkGeometry("CONIFER"));
+    __publicField(this, "bioGeoDeciduous", createOrganicBioDeciduousCanopyGeometry());
+    __publicField(this, "bioGeoDeciduousTrunk", createOrganicBioTrunkGeometry("DECIDUOUS"));
     __publicField(this, "bioGeoDeadSnag", new CylinderGeometry(0.16, 0.36, 1, 6).translate(0, 0.5, 0));
     __publicField(this, "bioGeoHumus", new DodecahedronGeometry(0.55, 0).translate(0, 0.2, 0));
     __publicField(this, "bioGeoAccent", new SphereGeometry(0.45, 6, 5));
     __publicField(this, "bioMatSolid", new MeshStandardMaterial({
       color: 16777215,
       roughness: 0.86,
-      metalness: 0.02
+      metalness: 0.02,
+      flatShading: true
+    }));
+    __publicField(this, "bioMatBark", new MeshStandardMaterial({
+      color: 16777215,
+      roughness: 0.94,
+      metalness: 0.02,
+      flatShading: true
     }));
     __publicField(this, "bioMatHumus", new MeshStandardMaterial({
       color: 16777215,
@@ -66946,7 +68058,8 @@ class World3DController {
           state.roads,
           state.buildings,
           state.regions,
-          state.worldConfig.environmentPreset
+          state.worldConfig.environmentPreset,
+          state.resourceNodes
         );
         const batches = /* @__PURE__ */ new Map();
         let minY = Number.POSITIVE_INFINITY;
@@ -67141,7 +68254,7 @@ class World3DController {
     for (const [chunkId, bucket] of chunkBuckets) {
       const { cx, cz, list } = bucket;
       list.sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
-      let sig = `${chunkId}|${deadTreeProto ? 1 : 0}`;
+      let sig = `${chunkId}|g${this.glbRevision}|${deadTreeProto ? 1 : 0}`;
       for (const pl of list) {
         const decompBucket = pl.stage === PlantLifecycleStage.DECOMPOSING ? Math.round(pl.decomposedProgress * 10) : 0;
         sig += `|${pl.id}:${pl.stage}:${Math.round((pl.scale || 1) * 20)}:${decompBucket}`;
@@ -67150,7 +68263,9 @@ class World3DController {
       if (existing && existing.key === sig) continue;
       if (existing) this.bioPlantsContainer.remove(existing.group);
       const formBatches = /* @__PURE__ */ new Map();
-      const deadGlbMatrices = [];
+      const coniferTrunkBatch = [];
+      const deciduousTrunkBatch = [];
+      const glbBatches = /* @__PURE__ */ new Map();
       const accentInstances = [];
       let minY = Number.POSITIVE_INFINITY;
       let maxY = Number.NEGATIVE_INFINITY;
@@ -67158,42 +68273,102 @@ class World3DController {
       for (const pl of list) {
         const spec = computePlantVisualSpec(pl);
         if (!spec) continue;
-        if (spec.form === "DEAD_WOOD" && deadTreeProto && (spec.speciesId === PlantSpeciesId.TREE_OAK || spec.speciesId === PlantSpeciesId.TREE_PINE || spec.speciesId === PlantSpeciesId.TREE_BIRCH || spec.speciesId === PlantSpeciesId.TREE_PALM)) {
-          const s = Math.max(0.4, pl.scale || 1);
-          this._dummyObj.position.set(spec.x, spec.y, spec.z);
-          this._dummyObj.rotation.set(0, spec.yaw, 0);
-          this._dummyObj.scale.set(s, s, s);
-          this._dummyObj.updateMatrix();
-          deadGlbMatrices.push(this._dummyObj.matrix.clone());
-          minY = Math.min(minY, spec.y);
-          maxY = Math.max(maxY, spec.y + deadTreeProto.boundingSize.y * s);
-          instanceCount++;
-          continue;
+        const isTreeSpecies = spec.speciesId === PlantSpeciesId.TREE_OAK || spec.speciesId === PlantSpeciesId.TREE_PINE || spec.speciesId === PlantSpeciesId.TREE_BIRCH || spec.speciesId === PlantSpeciesId.TREE_PALM;
+        if (isTreeSpecies && (spec.form === "DEAD_WOOD" || spec.form === "TREE_CONIFER" || spec.form === "TREE_DECIDUOUS")) {
+          const plantHash = Math.abs(hashString(pl.id));
+          let targetAsset = null;
+          let targetVariant = plantHash % 5;
+          if (spec.form === "DEAD_WOOD") {
+            targetAsset = plantHash % 3 === 0 ? "dead_trees_b" : "dead_trees_a";
+          } else if (spec.speciesId === PlantSpeciesId.TREE_PINE) {
+            targetAsset = "pine_trees";
+          } else if (spec.speciesId === PlantSpeciesId.TREE_BIRCH) {
+            targetAsset = "birch_trees";
+          } else if (spec.speciesId === PlantSpeciesId.TREE_PALM) {
+            targetAsset = "palm_trees";
+          } else {
+            targetAsset = plantHash % 3 === 0 ? "maple_trees" : "trees";
+          }
+          const proto = targetAsset ? glbAssetManager.getNatureVariantPrototypeSync(targetAsset, targetVariant) : null;
+          if (proto) {
+            const protoH = Math.max(1.8, proto.boundingSize.y);
+            const uniformScale = spec.form === "DEAD_WOOD" ? Math.max(0.4, pl.scale || 1) : Math.max(0.24, spec.scaleY / protoH);
+            const droopScale = spec.stage === PlantLifecycleStage.WILTING ? 0.9 : 1;
+            this._dummyObj.position.set(spec.x, spec.y, spec.z);
+            this._dummyObj.rotation.set(
+              0,
+              spec.yaw,
+              spec.stage === PlantLifecycleStage.WILTING ? 0.08 : 0
+            );
+            this._dummyObj.scale.set(
+              uniformScale * droopScale,
+              uniformScale,
+              uniformScale * droopScale
+            );
+            this._dummyObj.updateMatrix();
+            const batchKey = `${targetAsset}:${targetVariant}`;
+            let batch2 = glbBatches.get(batchKey);
+            if (!batch2) {
+              batch2 = { proto, matrices: [] };
+              glbBatches.set(batchKey, batch2);
+            }
+            batch2.matrices.push(this._dummyObj.matrix.clone());
+            minY = Math.min(minY, spec.y);
+            maxY = Math.max(maxY, spec.y + protoH * uniformScale);
+            instanceCount++;
+            if (spec.accentColorHex !== null && spec.accentScale > 0) {
+              this._dummyObj.position.set(
+                spec.x,
+                spec.y + protoH * uniformScale * 0.72,
+                spec.z
+              );
+              this._dummyObj.rotation.set(0, spec.yaw, 0);
+              this._dummyObj.scale.setScalar(spec.accentScale);
+              this._dummyObj.updateMatrix();
+              accentInstances.push({
+                matrix: this._dummyObj.matrix.clone(),
+                colorHex: spec.accentColorHex
+              });
+            }
+            continue;
+          }
         }
         this._dummyObj.position.set(spec.x, spec.y, spec.z);
         this._dummyObj.rotation.set(
           0,
           spec.yaw,
-          spec.stage === PlantLifecycleStage.WILTING ? 0.14 : 0
+          spec.stage === PlantLifecycleStage.WILTING ? 0.12 : 0
         );
         this._dummyObj.scale.set(spec.scaleX, spec.scaleY, spec.scaleZ);
         this._dummyObj.updateMatrix();
+        const instanceMatrix = this._dummyObj.matrix.clone();
         let batch = formBatches.get(spec.form);
         if (!batch) {
           batch = [];
           formBatches.set(spec.form, batch);
         }
         batch.push({
-          matrix: this._dummyObj.matrix.clone(),
+          matrix: instanceMatrix,
           colorHex: spec.primaryColorHex
         });
+        if (spec.form === "TREE_CONIFER") {
+          coniferTrunkBatch.push({
+            matrix: instanceMatrix,
+            colorHex: 5650724
+          });
+        } else if (spec.form === "TREE_DECIDUOUS") {
+          deciduousTrunkBatch.push({
+            matrix: instanceMatrix,
+            colorHex: spec.speciesId === PlantSpeciesId.TREE_BIRCH ? 14077890 : spec.speciesId === PlantSpeciesId.TREE_PALM ? 8149564 : 6373415
+          });
+        }
         minY = Math.min(minY, spec.y);
         maxY = Math.max(maxY, spec.y + spec.scaleY);
         instanceCount++;
         if (spec.accentColorHex !== null && spec.accentScale > 0) {
           this._dummyObj.position.set(
             spec.x,
-            spec.y + spec.scaleY * 0.82,
+            spec.y + spec.scaleY * 0.78,
             spec.z
           );
           this._dummyObj.rotation.set(0, spec.yaw, 0);
@@ -67226,17 +68401,56 @@ class World3DController {
         if (inst.boundingSphere) inst.boundingSphere.radius += 1.5;
         chunkGroup.add(inst);
       }
-      if (deadTreeProto && deadGlbMatrices.length > 0) {
-        for (const part of deadTreeProto.parts) {
-          const inst = new InstancedMesh(part.geometry, part.material, deadGlbMatrices.length);
+      if (coniferTrunkBatch.length > 0) {
+        const inst = new InstancedMesh(
+          this.bioGeoConiferTrunk,
+          this.bioMatBark,
+          coniferTrunkBatch.length
+        );
+        inst.userData.sharedGlbResource = true;
+        inst.frustumCulled = true;
+        for (let i = 0; i < coniferTrunkBatch.length; i++) {
+          inst.setMatrixAt(i, coniferTrunkBatch[i].matrix);
+          tempColor.setHex(coniferTrunkBatch[i].colorHex);
+          inst.setColorAt(i, tempColor);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+        if (inst.boundingSphere) inst.boundingSphere.radius += 1.5;
+        chunkGroup.add(inst);
+      }
+      if (deciduousTrunkBatch.length > 0) {
+        const inst = new InstancedMesh(
+          this.bioGeoDeciduousTrunk,
+          this.bioMatBark,
+          deciduousTrunkBatch.length
+        );
+        inst.userData.sharedGlbResource = true;
+        inst.frustumCulled = true;
+        for (let i = 0; i < deciduousTrunkBatch.length; i++) {
+          inst.setMatrixAt(i, deciduousTrunkBatch[i].matrix);
+          tempColor.setHex(deciduousTrunkBatch[i].colorHex);
+          inst.setColorAt(i, tempColor);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+        inst.computeBoundingSphere();
+        if (inst.boundingSphere) inst.boundingSphere.radius += 1.5;
+        chunkGroup.add(inst);
+      }
+      for (const batch of glbBatches.values()) {
+        if (batch.matrices.length === 0) continue;
+        for (const part of batch.proto.parts) {
+          const inst = new InstancedMesh(part.geometry, part.material, batch.matrices.length);
           inst.userData.sharedGlbResource = true;
           inst.frustumCulled = true;
-          for (let i = 0; i < deadGlbMatrices.length; i++) {
-            inst.setMatrixAt(i, deadGlbMatrices[i]);
+          for (let i = 0; i < batch.matrices.length; i++) {
+            inst.setMatrixAt(i, batch.matrices[i]);
           }
           inst.instanceMatrix.needsUpdate = true;
           inst.computeBoundingSphere();
-          if (inst.boundingSphere) inst.boundingSphere.radius += 1.8;
+          if (inst.boundingSphere) inst.boundingSphere.radius += 2;
           chunkGroup.add(inst);
         }
       }
@@ -67990,11 +69204,14 @@ class World3DController {
       const hx = p.x + Math.cos(p.facingAngle) * 4;
       const hz = p.z + Math.sin(p.facingAngle) * 4;
       const hy = TerrainEngine.getHeight(hx, hz);
+      const rotated = Math.abs(state.placementRotationDeg % 180) === 90;
+      const footW = rotated ? meta.depth : meta.width;
+      const footD = rotated ? meta.width : meta.depth;
       const valid = TerrainEngine.isValidBuildSite(
         hx,
         hz,
-        meta.width,
-        meta.depth,
+        footW,
+        footD,
         state.buildings,
         state.resourceNodes
       );
@@ -68568,11 +69785,14 @@ class World3DController {
     this.bioGeoHerb.dispose();
     this.bioGeoBush.dispose();
     this.bioGeoConifer.dispose();
+    this.bioGeoConiferTrunk.dispose();
     this.bioGeoDeciduous.dispose();
+    this.bioGeoDeciduousTrunk.dispose();
     this.bioGeoDeadSnag.dispose();
     this.bioGeoHumus.dispose();
     this.bioGeoAccent.dispose();
     this.bioMatSolid.dispose();
+    this.bioMatBark.dispose();
     this.bioMatHumus.dispose();
     this.bioMatAccent.dispose();
     this.grassChunkCache.clear();
@@ -68778,7 +69998,7 @@ const World3DViewportInner = ({
           if (marker.sx < 20 || marker.sx > viewSize.w - 20 || marker.sy < 40 || marker.sy > viewSize.h - 40) {
             return null;
           }
-          const styleClass = marker.kind === "VILLAGE" ? "bg-[#121E17]/85 border border-[#E6B655] text-[#F2ECE0] text-[11px]" : marker.kind === "BUILDING_ALERT" ? "bg-[#F59E0B]/85 border border-[#FFE5B4] text-[#0D1318] text-[11px]" : marker.kind === "CONSTRUCTION" ? "bg-[#1A2C22]/90 border border-[#56C27D] text-[#F2ECE0] text-[11px]" : "bg-[#0E1713]/75 border border-transparent text-[#F2ECE0] text-[10px]";
+          const styleClass = marker.kind === "VILLAGE" ? "bg-[#0D1419]/88 border border-[#D9AD5B]/65 text-[#F2ECE0] font-display tracking-wide text-[11px] shadow-[0_4px_14px_rgba(4,8,12,0.55)]" : marker.kind === "BUILDING_ALERT" ? "bg-[#D9AD5B]/94 border border-[#F2ECE0]/60 text-[#0D1318] text-[11px] shadow-md" : marker.kind === "CONSTRUCTION" ? "bg-[#12261D]/90 border border-[#56C27D]/70 text-[#F2ECE0] text-[11px] shadow-md" : "bg-[#0D1419]/80 border border-[#334654]/60 text-[#E5DEC9] text-[10px] shadow-sm";
           const clickable = marker.kind === "NPC" || marker.kind === "BUILDING_ALERT";
           return /* @__PURE__ */ jsxRuntimeExports.jsx(
             "button",
@@ -68795,7 +70015,7 @@ const World3DViewportInner = ({
                   onSelectTarget({ kind: "building", buildingId: marker.id });
                 }
               },
-              className: `absolute left-0 top-0 rounded-xl px-2 py-0.5 font-semibold whitespace-nowrap ${styleClass} ${clickable ? "pointer-events-auto cursor-pointer hover:brightness-110" : "pointer-events-none"}`,
+              className: `absolute left-0 top-0 rounded-lg px-2.5 py-0.5 font-semibold whitespace-nowrap ${styleClass} ${clickable ? "pointer-events-auto cursor-pointer hover:brightness-110" : "pointer-events-none"}`,
               children: marker.label
             },
             `${marker.kind}_${marker.id}`
