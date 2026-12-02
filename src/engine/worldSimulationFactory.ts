@@ -41,6 +41,7 @@ import {
   createDefaultEconomy,
 } from '../model/worldModels';
 import { BurialAndLegacyEngine } from './BurialAndLegacyEngine';
+import { createRegionalMarketBaseline } from './economyEngine';
 import { EcologyEngine } from './ecologyEngine';
 import { initializeHumanDefaults } from './HumanLifeEngine';
 import { LifeSimulationKernel } from './LifeSimulationKernel';
@@ -128,7 +129,10 @@ function createRegions(config: WorldConfig): SettlementRegion[] {
       prosperity: 54,
     }
   );
-  return base;
+  return base.map((reg) => ({
+    ...reg,
+    market: createRegionalMarketBaseline(reg),
+  }));
 }
 
 function createInitialBuildings(config: WorldConfig): Building[] {

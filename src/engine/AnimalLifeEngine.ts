@@ -644,7 +644,7 @@ export const AnimalLifeEngine = {
       ).length;
       const cellCap = cell?.carryingCapacity ?? 12;
       const speciesCap = Math.max(4, spec.carryingCapacityPerKm2);
-      const underCap = sameSpeciesCount < speciesCap && cellAnimalCount < cellCap && liveAnimals.length + newOffspring.length < 72;
+      const underCap = sameSpeciesCount < speciesCap && cellAnimalCount < cellCap && liveAnimals.length + newOffspring.length < 140;
 
       if (isPregnant) {
         gestationRemaining -= deltaDays;
@@ -657,9 +657,11 @@ export const AnimalLifeEngine = {
               spec.litterMin >= spec.litterMax
                 ? spec.litterMin
                 : spec.litterMin + rng.nextInt(spec.litterMax - spec.litterMin + 1);
+            const worldMin = TerrainEngine.WORLD_MIN + 6;
+            const worldMax = TerrainEngine.WORLD_MAX - 6;
             for (let k = 0; k < count; k++) {
-              const ox = clamp(base.x + (rng.nextFloat() - 0.5) * 3.5, -84, 84);
-              const oz = clamp(base.z + (rng.nextFloat() - 0.5) * 3.5, -84, 84);
+              const ox = clamp(base.x + (rng.nextFloat() - 0.5) * 3.5, worldMin, worldMax);
+              const oz = clamp(base.z + (rng.nextFloat() - 0.5) * 3.5, worldMin, worldMax);
               const oh = TerrainEngine.getHeight(ox, oz);
               if (oh < TerrainEngine.WATER_LEVEL + 0.35) continue;
               const childId = `wild_${base.kind.toLowerCase()}_gen_${Math.round(nextAge * 10)}_${births}_${100 + rng.nextInt(900)}`;
@@ -728,19 +730,41 @@ export const AnimalLifeEngine = {
         }
       }
 
-      // Statistical territory migration if local cell food or carrying capacity is critically depleted
+      // Statistical territory migration if local cell food, water, or carrying capacity is critically depleted
       let nextX = base.x;
       let nextZ = base.z;
       let nextY = base.y;
-      if ((nextHunger < 35 || cellAnimalCount > cellCap) && rng.nextFloat() < 0.35 * deltaDays) {
-        const ang = rng.nextFloat() * Math.PI * 2;
-        const candX = clamp(base.x + Math.cos(ang) * 14, -84, 84);
-        const candZ = clamp(base.z + Math.sin(ang) * 14, -84, 84);
-        const candH = TerrainEngine.getHeight(candX, candZ);
-        if (candH > TerrainEngine.WATER_LEVEL + 0.4) {
-          nextX = candX;
-          nextZ = candZ;
-          nextY = candH;
+      if (
+        (nextHunger < 35 || nextThirst < 38 || cellAnimalCount > cellCap) &&
+        rng.nextFloat() < 0.35 * deltaDays
+      ) {
+        const worldMin = TerrainEngine.WORLD_MIN + 6;
+        const worldMax = TerrainEngine.WORLD_MAX - 6;
+        let bestX = base.x;
+        let bestZ = base.z;
+        let bestH = base.y;
+        let found = false;
+        const attempts = nextThirst < 38 ? 4 : 1;
+        let bestElevation = Infinity;
+        for (let a = 0; a < attempts; a++) {
+          const ang = rng.nextFloat() * Math.PI * 2;
+          const candX = clamp(base.x + Math.cos(ang) * 14, worldMin, worldMax);
+          const candZ = clamp(base.z + Math.sin(ang) * 14, worldMin, worldMax);
+          const candH = TerrainEngine.getHeight(candX, candZ);
+          if (candH > TerrainEngine.WATER_LEVEL + 0.4) {
+            if (!found || (nextThirst < 38 && candH < bestElevation)) {
+              bestX = candX;
+              bestZ = candZ;
+              bestH = candH;
+              bestElevation = candH;
+              found = true;
+            }
+          }
+        }
+        if (found) {
+          nextX = bestX;
+          nextZ = bestZ;
+          nextY = bestH;
         }
       }
 

@@ -1,7 +1,9 @@
 import {
   DiseaseStage,
+  ECO_CELL_SIZE,
   ECO_GRID_COLS,
   ECO_GRID_ROWS,
+  ECO_WORLD_MIN,
   EcosystemCell,
   GrassPatchStats,
   PlantEntity,
@@ -18,7 +20,7 @@ import {
   Season,
 } from '../model/worldModels';
 import { EcosystemEngine, clamp, clamp01 } from './EcosystemEngine';
-import { SeededRandom } from './prng';
+import { SeededRandom, hashString } from './prng';
 import { TerrainBiome, TerrainEngine } from './terrainEngine';
 
 export const PLANT_SPECIES_CATALOG: Record<PlantSpeciesId, PlantSpeciesParams> = {
@@ -299,8 +301,8 @@ export const PlantLifeEngine = {
     const grassPatches: GrassPatchStats[] = [];
     for (let gz = 0; gz < ECO_GRID_ROWS; gz++) {
       for (let gx = 0; gx < ECO_GRID_COLS; gx++) {
-        const cx = -96 + (gx + 0.5) * 32;
-        const cz = -96 + (gz + 0.5) * 32;
+        const cx = ECO_WORLD_MIN + (gx + 0.5) * ECO_CELL_SIZE;
+        const cz = ECO_WORLD_MIN + (gz + 0.5) * ECO_CELL_SIZE;
         const biome = TerrainEngine.getBiome(cx, cz);
         const cov =
           biome === TerrainBiome.VALLEY
@@ -539,9 +541,15 @@ export const PlantLifeEngine = {
         // Wilting when water-stressed or critically damaged (recoverable if water returns!)
         nextStage = PlantLifecycleStage.WILTING;
       } else {
-        // Healthy or recovering progression
+        // Healthy or recovering progression with natural per-plant micro-variation (0.88..1.14)
+        const plantTraitFactor = 0.88 + ((Math.abs(hashString(pl.id)) % 27) / 100);
         const effectiveGrowth =
-          spec.growthRate * envSuitability * seasonBoost * (nextHealth / 100) * deltaDays;
+          spec.growthRate *
+          plantTraitFactor *
+          envSuitability *
+          seasonBoost *
+          (nextHealth / 100) *
+          deltaDays;
 
         // Nutrient consumption proportional to growth
         cellNutrientDraw.set(pl.cellKey, (cellNutrientDraw.get(pl.cellKey) ?? 0) + effectiveGrowth * 0.04);
@@ -619,8 +627,10 @@ export const PlantLifeEngine = {
               nextSeedBank -= 1;
               const ang = rng.nextFloat() * Math.PI * 2;
               const dist = 3.5 + rng.nextFloat() * 7.5;
-              const sx = clamp(pl.x + Math.cos(ang) * dist, -86, 86);
-              const sz = clamp(pl.z + Math.sin(ang) * dist, -86, 86);
+              const worldMin = TerrainEngine.WORLD_MIN + 6;
+              const worldMax = TerrainEngine.WORLD_MAX - 6;
+              const sx = clamp(pl.x + Math.cos(ang) * dist, worldMin, worldMax);
+              const sz = clamp(pl.z + Math.sin(ang) * dist, worldMin, worldMax);
               const sh = TerrainEngine.getHeight(sx, sz);
               const sBiome = TerrainEngine.getBiome(sx, sz);
               if (sh > TerrainEngine.WATER_LEVEL + 0.5 && spec.habitats.includes(sBiome)) {

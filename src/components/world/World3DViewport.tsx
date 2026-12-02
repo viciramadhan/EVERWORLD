@@ -1,6 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ProjectedMarker, World3DController } from '../../gl/world3DRenderer';
-import { EverworldUiState, WorldSelection } from '../../model/worldModels';
+import {
+  EverworldUiState,
+  NPC_AI_ACTION_META,
+  NPC_EMOTION_META,
+  WorldSelection,
+} from '../../model/worldModels';
 
 interface World3DViewportProps {
   state: EverworldUiState;
@@ -19,6 +24,9 @@ function markersChanged(prev: ProjectedMarker[], next: ProjectedMarker[]): boole
       a.id !== b.id ||
       a.kind !== b.kind ||
       a.label !== b.label ||
+      a.emotion !== b.emotion ||
+      a.aiAction !== b.aiAction ||
+      a.speechBubble !== b.speechBubble ||
       Math.abs(a.sx - b.sx) >= 2 ||
       Math.abs(a.sy - b.sy) >= 2
     ) {
@@ -237,6 +245,57 @@ const World3DViewportInner: React.FC<World3DViewportProps> = ({
           const clickable =
             marker.kind === 'NPC' || marker.kind === 'BUILDING_ALERT' || marker.kind === 'DOOR';
 
+          if (marker.kind === 'NPC') {
+            const emotionMeta = marker.emotion ? NPC_EMOTION_META[marker.emotion] : null;
+            const actionMeta =
+              marker.aiAction && marker.aiAction !== 'diam'
+                ? NPC_AI_ACTION_META[marker.aiAction]
+                : null;
+            return (
+              <div
+                key={`NPC_${marker.id}`}
+                style={{
+                  transform: `translate3d(${Math.round(marker.sx)}px, ${Math.round(marker.sy)}px, 0) translate(-50%, -100%)`,
+                }}
+                className="absolute left-0 top-0 flex flex-col items-center gap-1 pointer-events-none"
+              >
+                {marker.speechBubble && (
+                  <div
+                    className="max-w-[230px] rounded-xl bg-[#0D151C]/94 px-2.5 py-1.5 text-[11px] leading-snug text-[#F5EFE2] shadow-[0_6px_18px_rgba(4,8,12,0.72)] border text-center"
+                    style={{ borderColor: emotionMeta?.borderHex ?? '#D9AD5B' }}
+                  >
+                    “{marker.speechBubble}”
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={(ev) => {
+                    ev.stopPropagation();
+                    onSelectTarget({ kind: 'npc', npcId: marker.id });
+                  }}
+                  className="pointer-events-auto cursor-pointer hover:brightness-110 rounded-lg px-2.5 py-0.5 font-semibold whitespace-nowrap bg-[#0D1419]/84 border text-[#E5DEC9] text-[10px] shadow-sm flex items-center gap-1.5"
+                  style={{ borderColor: emotionMeta ? `${emotionMeta.borderHex}B8` : '#33465499' }}
+                >
+                  {emotionMeta && (
+                    <span
+                      className="inline-flex items-center justify-center rounded px-1 py-0 text-[9px] font-bold"
+                      style={{
+                        backgroundColor: emotionMeta.bgHex,
+                        color: emotionMeta.colorHex,
+                      }}
+                    >
+                      {emotionMeta.label}
+                    </span>
+                  )}
+                  <span>{marker.label}</span>
+                  {actionMeta && (
+                    <span className="text-[9px] text-[#D9AD5B]">• {actionMeta.label}</span>
+                  )}
+                </button>
+              </div>
+            );
+          }
+
           return (
             <button
               key={`${marker.kind}_${marker.id}`}
@@ -246,9 +305,7 @@ const World3DViewportInner: React.FC<World3DViewportProps> = ({
               }}
               onClick={(ev) => {
                 ev.stopPropagation();
-                if (marker.kind === 'NPC') {
-                  onSelectTarget({ kind: 'npc', npcId: marker.id });
-                } else if (marker.kind === 'BUILDING_ALERT' || marker.kind === 'DOOR') {
+                if (marker.kind === 'BUILDING_ALERT' || marker.kind === 'DOOR') {
                   onSelectTarget({ kind: 'building', buildingId: marker.id });
                 }
               }}

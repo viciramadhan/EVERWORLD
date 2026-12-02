@@ -376,6 +376,28 @@ export const EcologyEngine = {
         a.lifecycleStage !== AnimalLifecycleStage.DECOMPOSING
     );
 
+    // O(N) spatial hash grid for natural herd separation (no overlapping animals)
+    const WILD_CELL = 4.0;
+    const wildGrid = new Map<number, WildlifeEntity[]>();
+    const wCellKey = (cx: number, cz: number): number => (cx + 256) * 1024 + (cz + 256);
+    for (let i = 0; i < wildlife.length; i++) {
+      const a = wildlife[i];
+      if (
+        a.health <= 0 ||
+        a.lifecycleStage === AnimalLifecycleStage.DEAD ||
+        a.lifecycleStage === AnimalLifecycleStage.DECOMPOSING
+      ) {
+        continue;
+      }
+      const key = wCellKey(Math.floor(a.x / WILD_CELL), Math.floor(a.z / WILD_CELL));
+      let bucket = wildGrid.get(key);
+      if (!bucket) {
+        bucket = [];
+        wildGrid.set(key, bucket);
+      }
+      bucket.push(a);
+    }
+
     return wildlife.map((w, idx) => {
       if (
         w.health <= 0 ||
@@ -650,27 +672,94 @@ export const EcologyEngine = {
 
       if (isGallop && speedMult < 1.25) speedMult = 1.35;
 
-      const step = Math.min(d, meta.speed * speedMult * dt);
-      const nx = w.x + (dx / d) * step;
-      const nz = w.z + (dz / d) * step;
-      const nh = TerrainEngine.getHeight(nx, nz);
-      const blocked =
-        nh < TerrainEngine.WATER_LEVEL + 0.15 ||
-        buildings.some((b) => TerrainEngine.isPointInsideBuilding(nx, nz, b, 0.5));
+      // Subtle pairwise separation from nearby animals via spatial grid so herds never stack
+      let sepX = 0;
+      let sepZ = 0;
+      const wcx = Math.floor(w.x / WILD_CELL);
+      const wcz = Math.floor(w.z / WILD_CELL);
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oz = -1; oz <= 1; oz++) {
+          const bucket = wildGrid.get(wCellKey(wcx + ox, wcz + oz));
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const other = bucket[k];
+            if (other.id === w.id) continue;
+            const rx = w.x - other.x;
+            const rz = w.z - other.z;
+            const distSq = rx * rx + rz * rz;
+            if (distSq < 1.65 * 1.65) {
+              const dist = Math.sqrt(distSq);
+              if (dist < 0.02) {
+                const tieAng = ((idx * 67) % 360) * (Math.PI / 180);
+                sepX += Math.cos(tieAng) * 0.65;
+                sepZ += Math.sin(tieAng) * 0.65;
+              } else {
+                const push = (1 - dist / 1.65) * 0.85;
+                sepX += (rx / dist) * push;
+                sepZ += (rz / dist) * push;
+              }
+            }
+          }
+        }
+      }
 
-      if (blocked) {
+      const step = Math.min(d, meta.speed * speedMult * dt);
+      let steerDx = (dx / d) * step + sepX * Math.min(0.6, dt);
+      let steerDz = (dz / d) * step + sepZ * Math.min(0.6, dt);
+      const steerMag = Math.hypot(steerDx, steerDz);
+      if (steerMag > step * 1.15 && steerMag > 0.001) {
+        steerDx = (steerDx / steerMag) * step * 1.15;
+        steerDz = (steerDz / steerMag) * step * 1.15;
+      }
+
+      const lim = TerrainEngine.WORLD_HALF_EXTENT - 4;
+      const isClear = (px: number, pz: number): { ok: boolean; h: number } => {
+        const h = TerrainEngine.getHeight(px, pz);
+        const ok =
+          h >= TerrainEngine.WATER_LEVEL + 0.15 &&
+          !buildings.some((b) => TerrainEngine.isPointInsideBuilding(px, pz, b, 0.5));
+        return { ok, h };
+      };
+
+      let nx = Math.max(-lim, Math.min(lim, w.x + steerDx));
+      let nz = Math.max(-lim, Math.min(lim, w.z + steerDz));
+      let check = isClear(nx, nz);
+
+      if (!check.ok) {
+        // Smooth tangent detour (+60 deg then -60 deg) before giving up & idling
+        const baseAng = Math.atan2(steerDz, steerDx);
+        const altAngles = [baseAng + 1.05, baseAng - 1.05];
+        for (const altAng of altAngles) {
+          const ax = Math.max(-lim, Math.min(lim, w.x + Math.cos(altAng) * step));
+          const az = Math.max(-lim, Math.min(lim, w.z + Math.sin(altAng) * step));
+          const altCheck = isClear(ax, az);
+          if (altCheck.ok) {
+            nx = ax;
+            nz = az;
+            check = altCheck;
+            break;
+          }
+        }
+      }
+
+      if (!check.ok) {
         return {
           ...w,
-          targetX: w.x - dx * 0.4,
-          targetZ: w.z - dz * 0.4,
+          targetX: w.x,
+          targetZ: w.z,
           behaviorState: 'IDLE',
           animState: 'IDLE',
-          stateTimer: 1.0,
+          stateTimer: 1.5,
           stamina: nextStamina,
         };
       }
 
-      const facing = (Math.atan2(dx, dz) * 180) / Math.PI;
+      const moveDx = nx - w.x;
+      const moveDz = nz - w.z;
+      const facing =
+        Math.hypot(moveDx, moveDz) > 0.01
+          ? (Math.atan2(moveDx, moveDz) * 180) / Math.PI
+          : w.facingDeg;
       const moveAnim: WildlifeAnimState =
         nextState === 'FLEE'
           ? 'FLEE'
@@ -684,7 +773,7 @@ export const EcologyEngine = {
         ...w,
         x: nx,
         z: nz,
-        y: nh,
+        y: check.h,
         targetX: tx,
         targetZ: tz,
         facingDeg: facing,

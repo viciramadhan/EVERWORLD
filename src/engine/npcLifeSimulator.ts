@@ -2,6 +2,7 @@ import { VillagePolicy } from '../model/blueprintModels';
 import {
   Building,
   BuildingType,
+  CaravanCargo,
   ConstructionProject,
   LIFE_STAGE_DISPLAY,
   LifeStage,
@@ -131,6 +132,7 @@ interface PlannedNpcIntent {
   exitingFromBuildingId: string | null;
   isSleepOrRest: boolean;
   isHomeBound: boolean;
+  needsRestEnergy: boolean;
   newEnergy: number;
   newHunger: number;
   newSocial: number;
@@ -138,10 +140,45 @@ interface PlannedNpcIntent {
   nextSkill: number;
   nextMemory: string[];
   caravanIdx: number;
+  caravanCargo: CaravanCargo | null;
+  lastCaravanSettledKey: string | null;
   patrolIndex: number;
   patrolWaitTimer: number;
   activityDwellTimer: number;
   baseMaxSpeed: number;
+  nextAiAction: NpcEntity['aiAction'];
+  nextAiActionTimer: number | undefined;
+  nextLastDialogue: NpcEntity['lastDialogue'];
+  nextLastDialogueTimer: number | undefined;
+}
+
+// Persistent layout-keyed navigation slot caches (invalidated automatically when buildings or roads change)
+let cachedLayoutSignature = '';
+let persistentBuildingSlotsCache = new Map<string, ExteriorActivitySlot[]>();
+let persistentPlazaSlotsCache = new Map<string, ExteriorActivitySlot[]>();
+let persistentGuardPatrolCache = new Map<string, Array<[number, number]>>();
+let persistentWoodcutterSpotCache = new Map<string, [number, number]>();
+let persistentCaravanStopsCache: Array<{ regionId: string; name: string; pos: [number, number] }> | null = null;
+
+function computeLayoutSignature(buildings: Building[], roads: RoadSegment[]): string {
+  let hash = buildings.length * 131 + roads.length * 17;
+  for (let i = 0; i < buildings.length; i++) {
+    const b = buildings[i];
+    hash = ((hash * 31) ^ (Math.round(b.x * 4) + Math.round(b.z * 7) + b.rotationDeg)) | 0;
+  }
+  return `${buildings.length}:${roads.length}:${hash}`;
+}
+
+function ensureLayoutCaches(buildings: Building[], roads: RoadSegment[]): void {
+  const sig = computeLayoutSignature(buildings, roads);
+  if (sig !== cachedLayoutSignature) {
+    cachedLayoutSignature = sig;
+    persistentBuildingSlotsCache = new Map();
+    persistentPlazaSlotsCache = new Map();
+    persistentGuardPatrolCache = new Map();
+    persistentWoodcutterSpotCache = new Map();
+    persistentCaravanStopsCache = null;
+  }
 }
 
 export const NpcLifeSimulator = {
@@ -248,6 +285,7 @@ export const NpcLifeSimulator = {
     };
 
     let curEconomy = economy;
+    let curRegions = regions;
     let food = economy.foodSupply;
     let wood = economy.woodSupply;
     let stone = economy.stoneSupply;
@@ -278,33 +316,31 @@ export const NpcLifeSimulator = {
     const spotOf = (bld: Building, lateral = 0, extra = 1.1): [number, number] =>
       TerrainEngine.getSafeBuildingApproachSpot(bld, buildings, roads, lateral, extra);
 
-    // Pre-cache exterior activity slots per building & plaza for unique non-overlapping assignment
-    const buildingSlotsCache = new Map<string, ExteriorActivitySlot[]>();
+    // Reuse persistent layout-keyed caches across ticks (eliminates redundant per-tick walkability scans)
+    ensureLayoutCaches(buildings, roads);
     const getSlotsForBuilding = (bld: Building): ExteriorActivitySlot[] => {
-      let slots = buildingSlotsCache.get(bld.id);
+      let slots = persistentBuildingSlotsCache.get(bld.id);
       if (!slots) {
         slots = getBuildingExteriorSlots(bld, buildings, roads);
-        buildingSlotsCache.set(bld.id, slots);
+        persistentBuildingSlotsCache.set(bld.id, slots);
       }
       return slots;
     };
 
-    const plazaSlotsCache = new Map<string, ExteriorActivitySlot[]>();
     const getSlotsForPlaza = (regionKey: string, cx: number, cz: number): ExteriorActivitySlot[] => {
-      let slots = plazaSlotsCache.get(regionKey);
+      let slots = persistentPlazaSlotsCache.get(regionKey);
       if (!slots) {
         slots = getPlazaSocialSlots(cx, cz, buildings, roads, regionKey);
-        plazaSlotsCache.set(regionKey, slots);
+        persistentPlazaSlotsCache.set(regionKey, slots);
       }
       return slots;
     };
 
-    const guardPatrolCache = new Map<string, Array<[number, number]>>();
     const getPatrolForRegion = (regionId: string, cx: number, cz: number): Array<[number, number]> => {
-      let pts = guardPatrolCache.get(regionId);
+      let pts = persistentGuardPatrolCache.get(regionId);
       if (!pts) {
         pts = getGuardPatrolWaypoints(regionId, cx, cz, buildings, roads);
-        guardPatrolCache.set(regionId, pts);
+        persistentGuardPatrolCache.set(regionId, pts);
       }
       return pts;
     };
@@ -377,36 +413,40 @@ export const NpcLifeSimulator = {
       };
     };
 
-    const sunMarket = findBuilding(BuildingType.MARKET, 'reg_sunmeadow');
-    const coralMarket = findBuilding(BuildingType.MARKET, 'reg_coralbay');
-    const frostForge = findBuilding(BuildingType.FORGE, 'reg_frostpeak');
-    const greenWorkshop = findBuilding(BuildingType.WORKSHOP, 'reg_greenheart');
-    const silverForge = findBuilding(BuildingType.FORGE, 'reg_silverpeak');
-    const solMarket = findBuilding(BuildingType.MARKET, 'reg_solhaven');
+    if (!persistentCaravanStopsCache) {
+      const sunMarket = findBuilding(BuildingType.MARKET, 'reg_sunmeadow');
+      const coralMarket = findBuilding(BuildingType.MARKET, 'reg_coralbay');
+      const frostForge = findBuilding(BuildingType.FORGE, 'reg_frostpeak');
+      const greenWorkshop = findBuilding(BuildingType.WORKSHOP, 'reg_greenheart');
+      const silverForge = findBuilding(BuildingType.FORGE, 'reg_silverpeak');
+      const solMarket = findBuilding(BuildingType.MARKET, 'reg_solhaven');
 
-    const caravanStopSpecs: Array<{ name: string; pos: [number, number] }> = [
-      { name: 'Pasar Everdale', pos: market ? spotOf(market, 0, 1.3) : [18, -10] },
-      { name: 'Pelabuhan Oakhaven', pos: dock ? spotOf(dock, 0, 1.3) : [-34, 14] },
-      { name: 'Pos Tambang Ironcrest', pos: forge ? spotOf(forge, 0, 1.3) : [58, -14] },
-    ];
-    if (sunMarket) {
-      caravanStopSpecs.push({ name: 'Pasar Sunmeadow', pos: spotOf(sunMarket, 0, 1.3) });
+      const builtStops: Array<{ regionId: string; name: string; pos: [number, number] }> = [
+        { regionId: 'reg_everdale', name: 'Pasar Everdale', pos: market ? spotOf(market, 0, 1.3) : [18, -10] },
+        { regionId: 'reg_oakhaven', name: 'Pelabuhan Oakhaven', pos: dock ? spotOf(dock, 0, 1.3) : [-34, 14] },
+        { regionId: 'reg_ironcrest', name: 'Pos Tambang Ironcrest', pos: forge ? spotOf(forge, 0, 1.3) : [58, -14] },
+      ];
+      if (sunMarket) {
+        builtStops.push({ regionId: 'reg_sunmeadow', name: 'Pasar Sunmeadow', pos: spotOf(sunMarket, 0, 1.3) });
+      }
+      if (coralMarket) {
+        builtStops.push({ regionId: 'reg_coralbay', name: 'Teluk Coralbay', pos: spotOf(coralMarket, 0, 1.3) });
+      }
+      if (frostForge) {
+        builtStops.push({ regionId: 'reg_frostpeak', name: 'Benteng Frostpeak', pos: spotOf(frostForge, 0, 1.3) });
+      }
+      if (greenWorkshop) {
+        builtStops.push({ regionId: 'reg_greenheart', name: 'Hutan Purba Greenheart', pos: spotOf(greenWorkshop, 0, 1.3) });
+      }
+      if (silverForge) {
+        builtStops.push({ regionId: 'reg_silverpeak', name: 'Dataran Tinggi Silverpeak', pos: spotOf(silverForge, 0, 1.3) });
+      }
+      if (solMarket) {
+        builtStops.push({ regionId: 'reg_solhaven', name: 'Kota Dagang Solhaven', pos: spotOf(solMarket, 0, 1.3) });
+      }
+      persistentCaravanStopsCache = builtStops;
     }
-    if (coralMarket) {
-      caravanStopSpecs.push({ name: 'Teluk Coralbay', pos: spotOf(coralMarket, 0, 1.3) });
-    }
-    if (frostForge) {
-      caravanStopSpecs.push({ name: 'Benteng Frostpeak', pos: spotOf(frostForge, 0, 1.3) });
-    }
-    if (greenWorkshop) {
-      caravanStopSpecs.push({ name: 'Hutan Purba Greenheart', pos: spotOf(greenWorkshop, 0, 1.3) });
-    }
-    if (silverForge) {
-      caravanStopSpecs.push({ name: 'Dataran Tinggi Silverpeak', pos: spotOf(silverForge, 0, 1.3) });
-    }
-    if (solMarket) {
-      caravanStopSpecs.push({ name: 'Kota Dagang Solhaven', pos: spotOf(solMarket, 0, 1.3) });
-    }
+    const caravanStopSpecs = persistentCaravanStopsCache;
     const caravanStops = caravanStopSpecs.map((s) => s.pos);
 
     const hour = getTimeHour(time);
@@ -651,6 +691,9 @@ export const NpcLifeSimulator = {
       const localGuardhouse = findBuilding(BuildingType.GUARDHOUSE, cur.homeRegionId) ?? guardhouse;
       const localClinic = findBuilding(BuildingType.CLINIC, cur.homeRegionId) ?? clinic;
 
+      let caravanCargo: CaravanCargo | null = cur.caravanCargo ?? null;
+      let lastCaravanSettledKey: string | null = cur.lastCaravanSettledKey ?? null;
+
       // Resolve concrete target destination & indoor/outdoor intent
       if (isIsolated || (isInfected && localClinic) || chosenActionId === 'SHELTER_OR_CLINIC') {
         const shelter = isIsolated || isInfected ? (localClinic ?? home) : home;
@@ -665,23 +708,87 @@ export const NpcLifeSimulator = {
           ? 'Karantina Pemulihan di Klinik'
           : isInfected
             ? 'Sakit — Berobat di Klinik'
-            : 'Berteduh dari Badai di Dalam Rumah';
+            : 'Berteduh dari Badai Petir';
         newEnergy = Math.min(100, newEnergy + gameMinutesElapsed * 0.22);
       } else if (cur.isCaravan) {
-        const stop = caravanStops[caravanIdx % caravanStops.length];
-        const stopName = caravanStopSpecs[caravanIdx % caravanStopSpecs.length]?.name ?? 'Pos Niaga';
+        const stopIdx = caravanIdx % caravanStops.length;
+        const stop = caravanStops[stopIdx];
+        const stopSpec = caravanStopSpecs[stopIdx];
+        const stopName = stopSpec?.name ?? 'Pos Niaga';
+        const stopRegionId = stopSpec?.regionId ?? 'reg_everdale';
+
+        if (!caravanCargo) {
+          const originReg = curRegions.find((r) => r.id === cur.homeRegionId);
+          const initKey = `${cur.id}_y${time.year}_d${time.day}_init${stopIdx}`;
+          caravanCargo = EconomyEngine.buildCaravanCargo(originReg, stopRegionId, initKey);
+        }
+
         if (Math.hypot(cur.x - stop[0], cur.z - stop[1]) < 3.4) {
           if (activityDwellTimer <= 0) {
+            const settlementKey = `${cur.id}_y${time.year}_d${time.day}_leg${stopIdx}_m${Math.floor(time.minuteOfDay / 10)}`;
+            if (lastCaravanSettledKey !== settlementKey) {
+              const destRegion = curRegions.find((r) => r.id === stopRegionId);
+              const priceMult = destRegion?.market?.priceIndex ?? 1.0;
+              const cargoToDeliver: CaravanCargo = {
+                ...caravanCargo,
+                destinationRegionId: stopRegionId,
+                settlementKey,
+              };
+              const beforeTreasury = curEconomy.treasury;
+              const tradedEcon = EconomyEngine.processCaravanTrade(
+                {
+                  ...curEconomy,
+                  foodSupply: food,
+                  woodSupply: wood,
+                  stoneSupply: stone,
+                  oreSupply: ore,
+                  treasury,
+                },
+                cur.name,
+                stopName,
+                {
+                  settlementKey,
+                  cargo: cargoToDeliver,
+                  priceMultiplier: priceMult,
+                }
+              );
+              if (tradedEcon.treasury !== beforeTreasury) {
+                curEconomy = tradedEcon;
+                food = tradedEcon.foodSupply;
+                wood = tradedEcon.woodSupply;
+                stone = tradedEcon.stoneSupply;
+                ore = tradedEcon.oreSupply;
+                treasury = tradedEcon.treasury;
+                curRegions = EconomyEngine.applyCaravanRegionalDelivery(
+                  curRegions,
+                  cargoToDeliver,
+                  time.day
+                );
+                coins += Math.max(4, Math.round((tradedEcon.treasury - beforeTreasury) * 0.35));
+                lastCaravanSettledKey = settlementKey;
+              }
+            }
+
             caravanIdx = (caravanIdx + 1) % caravanStops.length;
+            const nextSpec = caravanStopSpecs[caravanIdx % caravanStopSpecs.length];
+            const originReg = curRegions.find((r) => r.id === stopRegionId);
+            const nextKey = `${cur.id}_y${time.year}_d${time.day}_to${caravanIdx}`;
+            caravanCargo = EconomyEngine.buildCaravanCargo(
+              originReg,
+              nextSpec?.regionId ?? 'reg_everdale',
+              nextKey
+            );
             activityDwellTimer = 6.0;
-            treasury += 4;
-            coins += 4;
           }
         }
         const nextStop = caravanStops[caravanIdx % caravanStops.length];
+        const nextStopName = caravanStopSpecs[caravanIdx % caravanStopSpecs.length]?.name ?? stopName;
         destX = nextStop[0];
         destZ = nextStop[1];
-        actionText = `Karavan Niaga menuju ${stopName}`;
+        actionText =
+          weather === WeatherType.BADAI_PETIR
+            ? `Karavan Niaga (Tertahan Badai) menuju ${nextStopName}`
+            : `Karavan Niaga menuju ${nextStopName}`;
       } else if (isNightSleepWindow || isMorningPrepWindow || chosenActionId === 'REST') {
         isHomeBound = true;
         isSleepOrRest = true;
@@ -707,8 +814,9 @@ export const NpcLifeSimulator = {
         cur.lifeStage === LifeStage.STUDENT ||
         cur.occupation === Occupation.STUDENT
       ) {
-        if (personalHour >= 8.0 && personalHour <= 13.5) {
-          const studyBld = well ?? localGuardhouse ?? home;
+        if (personalHour >= 7.4 && personalHour <= 13.5) {
+          const localWell = findBuilding(BuildingType.WELL, cur.homeRegionId);
+          const studyBld = localWell ?? localGuardhouse ?? well ?? home;
           assignBuildingSlot(studyBld, ['SOCIAL', 'QUEUE', 'WORK'], regCenterX + 2.5, regCenterZ + 2.5);
           actionText = 'Belajar & Mengamati Desa';
         } else if (isEveningSocialWindow && home && isEnterableBuilding(home) && personalHour >= 19.2) {
@@ -849,16 +957,27 @@ export const NpcLifeSimulator = {
               assignBuildingSlot(localWorkshop, ['WORK', 'QUEUE'], cur.workSpotX, cur.workSpotZ);
               actionText = 'Mengantar Kayu ke Bengkel';
             } else {
-              const angle = (npcHash % 8) * 0.78;
-              const wx = cur.workSpotX + Math.cos(angle) * 1.35;
-              const wz = cur.workSpotZ + Math.sin(angle) * 1.35;
-              if (NavigationEngine.isWalkablePoint(wx, wz, buildings, roads, 0.45)) {
-                destX = wx;
-                destZ = wz;
-              } else {
-                destX = cur.workSpotX;
-                destZ = cur.workSpotZ;
+              // Walk to a genuine woodland clearing at the settlement edge (cached per NPC + layout)
+              const wcCacheKey = `${cur.id}:${cur.homeRegionId}`;
+              let cachedSpot = persistentWoodcutterSpotCache.get(wcCacheKey);
+              if (!cachedSpot) {
+                const baseAngle = ((npcHash % 12) / 12) * Math.PI * 2 + 0.45;
+                let logX = regCenterX + Math.cos(baseAngle) * 12.5;
+                let logZ = regCenterZ + Math.sin(baseAngle) * 12.5;
+                if (home && Math.hypot(logX - home.x, logZ - home.z) < 6.5) {
+                  logX = regCenterX - Math.cos(baseAngle) * 13.0;
+                  logZ = regCenterZ - Math.sin(baseAngle) * 13.0;
+                }
+                const clampedLogX = clamp(logX, TerrainEngine.WORLD_MIN + 8, TerrainEngine.WORLD_MAX - 8);
+                const clampedLogZ = clamp(logZ, TerrainEngine.WORLD_MIN + 8, TerrainEngine.WORLD_MAX - 8);
+                cachedSpot = NavigationEngine.isWalkablePoint(clampedLogX, clampedLogZ, buildings, roads, 0.45)
+                  ? [clampedLogX, clampedLogZ]
+                  : NavigationEngine.findNearestWalkablePoint(clampedLogX, clampedLogZ, buildings, roads, 10);
+                persistentWoodcutterSpotCache.set(wcCacheKey, cachedSpot);
               }
+              destX = cachedSpot[0];
+              destZ = cachedSpot[1];
+              assignedSlotId = `timber_${cur.homeRegionId}_${npcHash % 8}`;
               actionText = 'Menebang Kayu di Hutan';
             }
             break;
@@ -892,16 +1011,29 @@ export const NpcLifeSimulator = {
         }
       }
 
-      // Guard against leaving a building when target changed
-      const currentInsideId = cur.insideBuildingId ?? null;
-      let exitingFromBuildingId: string | null = null;
-      if (currentInsideId && wantsIndoorsBuildingId !== currentInsideId) {
-        exitingFromBuildingId = currentInsideId;
-      }
+      // Autonomous Gemini AI reaction override (mendekati_pemain, menjauh, diam, memberi_item)
+      const hadAiAction = cur.aiAction !== undefined || cur.aiActionTimer !== undefined;
+      const hadDialogue = cur.lastDialogue !== undefined || cur.lastDialogueTimer !== undefined;
+      const rawNextAiTimer = hadAiAction ? Math.max(0, (cur.aiActionTimer ?? 0) - safeDt) : undefined;
+      const nextAiAction =
+        hadAiAction && rawNextAiTimer !== undefined && rawNextAiTimer > 0 ? cur.aiAction ?? null : hadAiAction ? null : undefined;
+      const nextAiActionTimer = hadAiAction ? rawNextAiTimer : undefined;
 
-      // Base movement speed by role & urgency
-      const baseMaxSpeed = cur.isCaravan
-        ? 2.85
+      const rawNextDialogueTimer = hadDialogue
+        ? Math.max(0, (cur.lastDialogueTimer ?? 0) - safeDt)
+        : undefined;
+      const nextLastDialogue =
+        hadDialogue && rawNextDialogueTimer !== undefined && rawNextDialogueTimer > 0
+          ? cur.lastDialogue ?? null
+          : hadDialogue
+            ? null
+            : undefined;
+      const nextLastDialogueTimer = hadDialogue ? rawNextDialogueTimer : undefined;
+
+      // Base movement speed by role & urgency (caravans slow down during severe thunderstorms)
+      const caravanStormFactor = weather === WeatherType.BADAI_PETIR ? 0.65 : 1.0;
+      let baseMaxSpeed = cur.isCaravan
+        ? 2.85 * caravanStormFactor
         : cur.occupation === Occupation.GUARD
           ? 2.25
           : isStormShelter
@@ -909,6 +1041,114 @@ export const NpcLifeSimulator = {
             : isRetired
               ? 1.55
               : 2.05;
+
+      if (
+        nextAiAction &&
+        nextAiActionTimer !== undefined &&
+        nextAiActionTimer > 0 &&
+        !isIsolated &&
+        !isStormShelter &&
+        !cur.insideBuildingId
+      ) {
+        const toPlayerX = playerX - cur.x;
+        const toPlayerZ = playerZ - cur.z;
+        const distPlayer = Math.hypot(toPlayerX, toPlayerZ);
+        const facePlayerDeg =
+          distPlayer > 0.01
+            ? ((Math.atan2(toPlayerX, toPlayerZ) * 180) / Math.PI + 360) % 360
+            : cur.facingDeg;
+
+        wantsIndoorsBuildingId = null;
+        isSleepOrRest = false;
+        isHomeBound = false;
+
+        if (nextAiAction === 'mendekati_pemain') {
+          const dirX = distPlayer > 0.01 ? toPlayerX / distPlayer : 0;
+          const dirZ = distPlayer > 0.01 ? toPlayerZ / distPlayer : 1;
+          const desiredX = clamp(
+            playerX - dirX * 2.1,
+            TerrainEngine.WORLD_MIN + 3,
+            TerrainEngine.WORLD_MAX - 3
+          );
+          const desiredZ = clamp(
+            playerZ - dirZ * 2.1,
+            TerrainEngine.WORLD_MIN + 3,
+            TerrainEngine.WORLD_MAX - 3
+          );
+          const [wx, wz] = NavigationEngine.isWalkablePoint(desiredX, desiredZ, buildings, roads, 0.35)
+            ? [desiredX, desiredZ]
+            : NavigationEngine.findNearestWalkablePoint(desiredX, desiredZ, buildings, roads, 8);
+          destX = distPlayer <= 2.3 ? cur.x : wx;
+          destZ = distPlayer <= 2.3 ? cur.z : wz;
+          desiredFacingDeg = facePlayerDeg;
+          assignedSlotId = `ai_approach_${cur.id}`;
+          actionText = 'Mendekati Pemain';
+          baseMaxSpeed = 2.35;
+        } else if (nextAiAction === 'menjauh') {
+          const awayDirX = distPlayer > 0.01 ? -toPlayerX / distPlayer : Math.cos(npcHash);
+          const awayDirZ = distPlayer > 0.01 ? -toPlayerZ / distPlayer : Math.sin(npcHash);
+          const fleeX = clamp(
+            playerX + awayDirX * 12.5,
+            TerrainEngine.WORLD_MIN + 4,
+            TerrainEngine.WORLD_MAX - 4
+          );
+          const fleeZ = clamp(
+            playerZ + awayDirZ * 12.5,
+            TerrainEngine.WORLD_MIN + 4,
+            TerrainEngine.WORLD_MAX - 4
+          );
+          const [fx, fz] = NavigationEngine.isWalkablePoint(fleeX, fleeZ, buildings, roads, 0.35)
+            ? [fleeX, fleeZ]
+            : NavigationEngine.findNearestWalkablePoint(fleeX, fleeZ, buildings, roads, 10);
+          destX = fx;
+          destZ = fz;
+          desiredFacingDeg = null;
+          assignedSlotId = `ai_flee_${cur.id}`;
+          actionText = 'Menjauh dari Pemain';
+          baseMaxSpeed = 2.85;
+        } else if (nextAiAction === 'memberi_item') {
+          if (distPlayer > 2.6) {
+            const dirX = toPlayerX / distPlayer;
+            const dirZ = toPlayerZ / distPlayer;
+            const giveX = clamp(
+              playerX - dirX * 2.1,
+              TerrainEngine.WORLD_MIN + 3,
+              TerrainEngine.WORLD_MAX - 3
+            );
+            const giveZ = clamp(
+              playerZ - dirZ * 2.1,
+              TerrainEngine.WORLD_MIN + 3,
+              TerrainEngine.WORLD_MAX - 3
+            );
+            const [gx, gz] = NavigationEngine.isWalkablePoint(giveX, giveZ, buildings, roads, 0.35)
+              ? [giveX, giveZ]
+              : NavigationEngine.findNearestWalkablePoint(giveX, giveZ, buildings, roads, 8);
+            destX = gx;
+            destZ = gz;
+          } else {
+            destX = cur.x;
+            destZ = cur.z;
+          }
+          desiredFacingDeg = facePlayerDeg;
+          assignedSlotId = `ai_gift_${cur.id}`;
+          actionText = 'Memberikan Hadiah kepada Pemain';
+          baseMaxSpeed = 2.15;
+        } else {
+          // 'diam' — pause politely and listen to player
+          destX = cur.x;
+          destZ = cur.z;
+          desiredFacingDeg = facePlayerDeg;
+          assignedSlotId = `ai_listen_${cur.id}`;
+          actionText = 'Berbincang dengan Pemain';
+        }
+      }
+
+      // Guard against leaving a building when target changed
+      const currentInsideId = cur.insideBuildingId ?? null;
+      let exitingFromBuildingId: string | null = null;
+      if (currentInsideId && wantsIndoorsBuildingId !== currentInsideId) {
+        exitingFromBuildingId = currentInsideId;
+      }
 
       // 5. Economic work production
       const distToDestGuess = Math.hypot(destX - cur.x, destZ - cur.z);
@@ -984,6 +1224,7 @@ export const NpcLifeSimulator = {
         exitingFromBuildingId,
         isSleepOrRest,
         isHomeBound,
+        needsRestEnergy,
         newEnergy,
         newHunger,
         newSocial,
@@ -991,10 +1232,16 @@ export const NpcLifeSimulator = {
         nextSkill,
         nextMemory,
         caravanIdx,
+        caravanCargo,
+        lastCaravanSettledKey,
         patrolIndex,
         patrolWaitTimer,
         activityDwellTimer,
         baseMaxSpeed,
+        nextAiAction,
+        nextAiActionTimer,
+        nextLastDialogue,
+        nextLastDialogueTimer,
       };
     });
 
@@ -1083,6 +1330,7 @@ export const NpcLifeSimulator = {
         waypoints = [];
         repathCooldown = 0;
         stuckTimer = 0;
+        diagnostics.stuckRecoveries++;
       }
 
       const distToDest = Math.hypot(intent.destX - curX, intent.destZ - curZ);
@@ -1218,9 +1466,26 @@ export const NpcLifeSimulator = {
       };
     });
 
-    // PASS 3: Pairwise Crowd Avoidance, Anti-Oscillation Right-Hand Passing & Stuck Recovery
+    // PASS 3: Spatial-Partitioned Crowd Avoidance (O(N)) & Anti-Oscillation Right-Hand Passing
     const MIN_SEPARATION = 1.18;
     const AVOIDANCE_RADIUS = 2.05;
+    const AVOID_CELL_SIZE = 4.0;
+    const avoidGrid = new Map<number, number[]>();
+    const cellKey = (cx: number, cz: number): number => (cx + 256) * 1024 + (cz + 256);
+
+    for (let i = 0; i < steps.length; i++) {
+      const s = steps[i];
+      if (s.insideBuildingId !== null) continue;
+      const cx = Math.floor(s.x / AVOID_CELL_SIZE);
+      const cz = Math.floor(s.z / AVOID_CELL_SIZE);
+      const key = cellKey(cx, cz);
+      let bucket = avoidGrid.get(key);
+      if (!bucket) {
+        bucket = [];
+        avoidGrid.set(key, bucket);
+      }
+      bucket.push(i);
+    }
 
     for (let i = 0; i < steps.length; i++) {
       const a = steps[i];
@@ -1229,50 +1494,57 @@ export const NpcLifeSimulator = {
       let sepX = 0;
       let sepZ = 0;
       let avoidCount = 0;
+      const acx = Math.floor(a.x / AVOID_CELL_SIZE);
+      const acz = Math.floor(a.z / AVOID_CELL_SIZE);
 
-      for (let j = 0; j < steps.length; j++) {
-        if (i === j) continue;
-        const b = steps[j];
-        if (b.insideBuildingId !== null) continue;
+      for (let ox = -1; ox <= 1; ox++) {
+        for (let oz = -1; oz <= 1; oz++) {
+          const bucket = avoidGrid.get(cellKey(acx + ox, acz + oz));
+          if (!bucket) continue;
+          for (let k = 0; k < bucket.length; k++) {
+            const j = bucket[k];
+            if (i === j) continue;
+            const b = steps[j];
 
-        const rx = a.x - b.x;
-        const rz = a.z - b.z;
-        const distSq = rx * rx + rz * rz;
-        if (distSq >= AVOIDANCE_RADIUS * AVOIDANCE_RADIUS) continue;
+            const rx = a.x - b.x;
+            const rz = a.z - b.z;
+            const distSq = rx * rx + rz * rz;
+            if (distSq >= AVOIDANCE_RADIUS * AVOIDANCE_RADIUS) continue;
 
-        const dist = Math.sqrt(distSq);
-        let nx: number;
-        let nz: number;
-        if (dist < 0.01) {
-          // Deterministic tie-breaker if two NPCs start on exact same spot
-          const tieAngle = (hashString(a.intent.cur.id) % 360) * (Math.PI / 180);
-          nx = Math.cos(tieAngle);
-          nz = Math.sin(tieAngle);
-        } else {
-          nx = rx / dist;
-          nz = rz / dist;
-        }
+            const dist = Math.sqrt(distSq);
+            let nx: number;
+            let nz: number;
+            if (dist < 0.01) {
+              // Deterministic tie-breaker if two NPCs start on exact same spot
+              const tieAngle = (hashString(a.intent.cur.id) % 360) * (Math.PI / 180);
+              nx = Math.cos(tieAngle);
+              nz = Math.sin(tieAngle);
+            } else {
+              nx = rx / dist;
+              nz = rz / dist;
+            }
 
-        // Smooth radial repulsion strongest below MIN_SEPARATION
-        const strength =
-          dist < MIN_SEPARATION
-            ? 1.55 * (1 - dist / MIN_SEPARATION) + 0.35
-            : 0.35 * (1 - (dist - MIN_SEPARATION) / (AVOIDANCE_RADIUS - MIN_SEPARATION));
-        sepX += nx * strength;
-        sepZ += nz * strength;
-        avoidCount++;
+            // Smooth radial repulsion strongest below MIN_SEPARATION
+            const strength =
+              dist < MIN_SEPARATION
+                ? 1.55 * (1 - dist / MIN_SEPARATION) + 0.35
+                : 0.35 * (1 - (dist - MIN_SEPARATION) / (AVOIDANCE_RADIUS - MIN_SEPARATION));
+            sepX += nx * strength;
+            sepZ += nz * strength;
+            avoidCount++;
 
-        // Anti-oscillation deterministic right-hand passing when two walking NPCs approach head-on
-        if (a.speed > 0.25 && b.speed > 0.25) {
-          const vDot = a.vx * b.vx + a.vz * b.vz;
-          if (vDot < -0.15) {
-            // Right-hand perpendicular to A's velocity: (-vz, vx) normalized
-            const aLen = Math.hypot(a.vx, a.vz) || 1;
-            const rightX = -a.vz / aLen;
-            const rightZ = a.vx / aLen;
-            const passStrength = 0.85 * (1 - dist / AVOIDANCE_RADIUS);
-            sepX += rightX * passStrength;
-            sepZ += rightZ * passStrength;
+            // Anti-oscillation deterministic right-hand passing when two walking NPCs approach head-on
+            if (a.speed > 0.25 && b.speed > 0.25) {
+              const vDot = a.vx * b.vx + a.vz * b.vz;
+              if (vDot < -0.15) {
+                const aLen = Math.hypot(a.vx, a.vz) || 1;
+                const rightX = -a.vz / aLen;
+                const rightZ = a.vx / aLen;
+                const passStrength = 0.85 * (1 - dist / AVOIDANCE_RADIUS);
+                sepX += rightX * passStrength;
+                sepZ += rightZ * passStrength;
+              }
+            }
           }
         }
       }
@@ -1419,10 +1691,17 @@ export const NpcLifeSimulator = {
       }
 
       const distAfter = Math.hypot(intent.destX - nextX, intent.destZ - nextZ);
-      const updatedEnergy =
-        intent.isSleepOrRest && (s.insideBuildingId !== null || distAfter < 2.2)
-          ? Math.min(100, intent.newEnergy + gameMinutesElapsed * 0.34)
-          : intent.newEnergy;
+      const restingAtHome =
+        intent.isSleepOrRest && (s.insideBuildingId !== null || distAfter < 2.2);
+      const updatedEnergy = restingAtHome
+        ? Math.min(100, intent.newEnergy + gameMinutesElapsed * 0.34)
+        : intent.newEnergy;
+      const finalActionText =
+        restingAtHome && intent.actionText === 'Berjalan Pulang ke Rumah'
+          ? intent.needsRestEnergy
+            ? 'Tidur Memulihkan Energi'
+            : 'Beristirahat di Rumah'
+          : intent.actionText;
       const policyHappyBonus = policy === VillagePolicy.TAX_RELIEF ? 10 : 0;
       const happiness = Math.max(
         10,
@@ -1440,6 +1719,8 @@ export const NpcLifeSimulator = {
         waypoints,
         lodTier: intent.lodTier,
         caravanRouteIndex: intent.caravanIdx,
+        caravanCargo: intent.caravanCargo,
+        lastCaravanSettledKey: intent.lastCaravanSettledKey,
         energy: updatedEnergy,
         hunger: intent.newHunger,
         social: intent.newSocial,
@@ -1447,7 +1728,7 @@ export const NpcLifeSimulator = {
         coins: intent.coins,
         skillLevel: intent.nextSkill,
         memoryLog: intent.nextMemory,
-        currentAction: intent.actionText,
+        currentAction: finalActionText,
         movementState,
         currentSpeed,
         insideBuildingId: s.insideBuildingId,
@@ -1459,33 +1740,105 @@ export const NpcLifeSimulator = {
         patrolIndex: intent.patrolIndex,
         patrolWaitTimer: intent.patrolWaitTimer,
         activityDwellTimer: intent.activityDwellTimer,
+        ...(intent.nextAiActionTimer !== undefined
+          ? { aiAction: intent.nextAiAction ?? null, aiActionTimer: intent.nextAiActionTimer }
+          : {}),
+        ...(intent.nextLastDialogueTimer !== undefined
+          ? {
+              lastDialogue: intent.nextLastDialogue ?? null,
+              lastDialogueTimer: intent.nextLastDialogueTimer,
+            }
+          : {}),
       };
     });
 
-    // 5b. Peer relationship growth among nearby socializing citizens (both plaza & Inn)
-    if (hour >= 17 && hour <= 21) {
-      for (let i = 0; i < updated.length; i++) {
-        const a = updated[i];
-        if (
-          !a.currentAction.includes('Bersosialisasi') &&
-          !a.currentAction.includes('Berkumpul di')
-        ) {
-          continue;
+    // 5b. Spatial-Indexed Social Intelligence (plaza/Inn socializing, market chats, & family greetings)
+    const SOCIAL_CELL = 6.0;
+    const socialGrid = new Map<number, number[]>();
+    const indoorBuckets = new Map<string, number[]>();
+    for (let i = 0; i < updated.length; i++) {
+      const u = updated[i];
+      if (u.insideBuildingId) {
+        let ib = indoorBuckets.get(u.insideBuildingId);
+        if (!ib) {
+          ib = [];
+          indoorBuckets.set(u.insideBuildingId, ib);
         }
-        const peer = updated.find(
-          (b) =>
-            b.id !== a.id &&
-            ((a.insideBuildingId && b.insideBuildingId === a.insideBuildingId) ||
-              (!a.insideBuildingId &&
-                !b.insideBuildingId &&
-                Math.hypot(b.x - a.x, b.z - a.z) < 5.5))
-        );
-        if (!peer) continue;
-        if (rng.nextFloat() < 0.18) {
-          const rels = { ...a.relationships };
-          rels[peer.id] = Math.min(100, (rels[peer.id] ?? 15) + 2);
-          updated[i] = { ...a, relationships: rels };
+        ib.push(i);
+      } else {
+        const key = cellKey(Math.floor(u.x / SOCIAL_CELL), Math.floor(u.z / SOCIAL_CELL));
+        let sb = socialGrid.get(key);
+        if (!sb) {
+          sb = [];
+          socialGrid.set(key, sb);
         }
+        sb.push(i);
+      }
+    }
+
+    const isSocialEvening = hour >= 17 && hour <= 21;
+    for (let i = 0; i < updated.length; i++) {
+      const a = updated[i];
+      const wantsSocialChat =
+        (isSocialEvening &&
+          (a.currentAction.includes('Bersosialisasi') || a.currentAction.includes('Berkumpul di'))) ||
+        a.currentAction.includes('Pasar') ||
+        a.currentAction.includes('Istirahat Siang');
+
+      let peer: NpcEntity | null = null;
+      if (a.insideBuildingId) {
+        const ib = indoorBuckets.get(a.insideBuildingId);
+        if (ib && ib.length > 1) {
+          for (let k = 0; k < ib.length; k++) {
+            const cand = updated[ib[k]];
+            if (cand.id === a.id) continue;
+            if (cand.householdId === a.householdId || wantsSocialChat) {
+              peer = cand;
+              break;
+            }
+          }
+        }
+      } else {
+        const scx = Math.floor(a.x / SOCIAL_CELL);
+        const scz = Math.floor(a.z / SOCIAL_CELL);
+        outerSocial: for (let ox = -1; ox <= 1; ox++) {
+          for (let oz = -1; oz <= 1; oz++) {
+            const sb = socialGrid.get(cellKey(scx + ox, scz + oz));
+            if (!sb) continue;
+            for (let k = 0; k < sb.length; k++) {
+              const cand = updated[sb[k]];
+              if (cand.id === a.id) continue;
+              const d = Math.hypot(cand.x - a.x, cand.z - a.z);
+              const isKin =
+                cand.id === a.partnerId ||
+                cand.householdId === a.householdId ||
+                a.parentIds.includes(cand.id) ||
+                a.childrenIds.includes(cand.id);
+              if ((isKin && d < 4.5) || (wantsSocialChat && d < 5.5)) {
+                peer = cand;
+                break outerSocial;
+              }
+            }
+          }
+        }
+      }
+
+      if (!peer) continue;
+      const isKin =
+        peer.id === a.partnerId ||
+        peer.householdId === a.householdId ||
+        a.parentIds.includes(peer.id) ||
+        a.childrenIds.includes(peer.id);
+      const socialChance = isKin ? 0.24 : 0.18;
+      if (rng.nextFloat() < socialChance) {
+        const rels = { ...a.relationships };
+        const baseRel = isKin ? 55 : 15;
+        rels[peer.id] = Math.min(100, (rels[peer.id] ?? baseRel) + (isKin ? 2 : 2));
+        updated[i] = {
+          ...a,
+          social: Math.min(100, a.social + (isKin ? 1.5 : 1.0)),
+          relationships: rels,
+        };
       }
     }
 
@@ -1621,7 +1974,7 @@ export const NpcLifeSimulator = {
       syncedEcon,
       updated,
       buildings,
-      regions
+      curRegions
     );
 
     return {

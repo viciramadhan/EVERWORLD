@@ -66,6 +66,31 @@ export interface MacroEntityStub {
   regionId: string;
   lastKnownX: number;
   lastKnownZ: number;
+  // Optional lossless identity snapshot fields for MACRO <-> ACTIVE round-trips
+  homeBuildingId?: string;
+  householdId?: string;
+  familyId?: string;
+  partnerId?: string | null;
+  parentIds?: string[];
+  childrenIds?: string[];
+  relationships?: Record<string, number>;
+  coins?: number;
+  skillLevel?: number;
+  personality?: string;
+  genderPresentation?: string;
+  isCaravan?: boolean;
+  caravanRouteIndex?: number;
+  workSpotX?: number;
+  workSpotZ?: number;
+  memoryLog?: string[];
+  skinColorHex?: number;
+  hairColorHex?: number;
+  outfitPrimaryHex?: number;
+  outfitAccentHex?: number;
+  habitat?: string;
+  herdId?: string | null;
+  sex?: 'M' | 'F';
+  ownerId?: string | null;
 }
 
 export interface RegionMacroPopulation {

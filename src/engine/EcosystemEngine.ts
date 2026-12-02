@@ -100,11 +100,26 @@ export const EcosystemEngine = {
         const slope = TerrainEngine.getSlope(centerX, centerZ);
         const biome = TerrainEngine.getBiome(centerX, centerZ);
 
-        // Estimate river/lake proximity
+        // Estimate river/lake/cove/creek proximity across the full expanded world
         const riverCenterX = -20 + Math.sin(centerZ * 0.055) * 6.5;
         const riverDist = Math.abs(centerX - riverCenterX);
         const lakeDist = Math.hypot(centerX - 10, centerZ - 44);
-        const minWaterDist = Math.min(riverDist, lakeDist);
+        let minWaterDist = Math.min(riverDist, lakeDist);
+        if (elevation <= TerrainEngine.WATER_LEVEL + 0.15) {
+          minWaterDist = 0;
+        } else {
+          // Probe 8 directions at 12m and 24m radii to detect coastal coves & outer creeks
+          for (let r = 12; r <= 24; r += 12) {
+            for (let k = 0; k < 8; k++) {
+              const ang = (k * Math.PI) / 4;
+              const px = centerX + Math.cos(ang) * r;
+              const pz = centerZ + Math.sin(ang) * r;
+              if (TerrainEngine.getHeight(px, pz) <= TerrainEngine.WATER_LEVEL + 0.1) {
+                minWaterDist = Math.min(minWaterDist, r);
+              }
+            }
+          }
+        }
         const waterProximity = clamp01(1 - minWaterDist / 36);
 
         const nearbyBuildings = buildings.filter(

@@ -469,6 +469,18 @@ export enum WorldSheet {
   ENTITY_INSPECTOR = 'ENTITY_INSPECTOR',
 }
 
+export interface RegionalMarketState {
+  foodStock: number;
+  woodStock: number;
+  stoneStock: number;
+  oreStock: number;
+  /** Local market price multiplier relative to Everdale baseline (0.72 - 1.45). */
+  priceIndex: number;
+  /** 0..1 scarcity pressure driving caravan profit & trade routing. */
+  demandPressure: number;
+  lastCaravanVisitDay: number;
+}
+
 export interface SettlementRegion {
   id: string;
   name: string;
@@ -476,6 +488,7 @@ export interface SettlementRegion {
   centerZ: number;
   specialty: string;
   prosperity: number;
+  market?: RegionalMarketState;
 }
 
 export interface PerformanceMetrics {
@@ -484,6 +497,11 @@ export interface PerformanceMetrics {
   visibleBuildings: number;
   fullAiNpcs: number;
   backgroundAiNpcs: number;
+  drawCalls?: number;
+  triangles?: number;
+  activeMixers?: number;
+  activeWildlife?: number;
+  frameTimeMs?: number;
 }
 
 export interface WorldTimeState {
@@ -576,6 +594,80 @@ export interface ExteriorReturnPosition {
   facingAngle: number;
 }
 
+export interface CaravanCargo {
+  originRegionId: string;
+  destinationRegionId: string;
+  food: number;
+  wood: number;
+  stone: number;
+  ore: number;
+  settlementKey: string;
+}
+
+export type NpcEmotion = 'senang' | 'marah' | 'takut' | 'netral';
+
+export type NpcAiAction = 'diam' | 'mendekati_pemain' | 'menjauh' | 'memberi_item';
+
+export type NpcGiftItem = 'NONE' | 'BREAD' | 'BERRIES' | 'HERB' | 'WOOD' | 'STONE' | 'WHEAT';
+
+export interface NpcChatMessage {
+  role: 'player' | 'npc';
+  text: string;
+  emotion?: NpcEmotion;
+  action?: NpcAiAction;
+  giftItem?: ResourceItem | null;
+  ts: number;
+}
+
+export interface NpcAiResponse {
+  dialog: string;
+  emosi: NpcEmotion;
+  aksi: NpcAiAction;
+  item: NpcGiftItem;
+  ringkasan_memori: string;
+}
+
+export const NPC_EMOTION_META: Record<
+  NpcEmotion,
+  { label: string; colorHex: string; borderHex: string; bgHex: string; badgeChar: string }
+> = {
+  senang: {
+    label: 'Senang',
+    colorHex: '#56C27D',
+    borderHex: '#56C27D',
+    bgHex: '#12291E',
+    badgeChar: '☺',
+  },
+  marah: {
+    label: 'Marah',
+    colorHex: '#EF6C6C',
+    borderHex: '#DF5959',
+    bgHex: '#2B1418',
+    badgeChar: '!',
+  },
+  takut: {
+    label: 'Takut',
+    colorHex: '#A78BFA',
+    borderHex: '#8B5CF6',
+    bgHex: '#1F1830',
+    badgeChar: '?',
+  },
+  netral: {
+    label: 'Netral',
+    colorHex: '#D9AD5B',
+    borderHex: '#4A5D6E',
+    bgHex: '#152028',
+    badgeChar: '•',
+  },
+};
+
+export const NPC_AI_ACTION_META: Record<NpcAiAction, { label: string }> = {
+  diam: { label: 'Mendengarkan' },
+  mendekati_pemain: { label: 'Mendekati Pemain' },
+  menjauh: { label: 'Menjauh' },
+  memberi_item: { label: 'Memberi Hadiah' },
+};
+
 export interface NpcEntity {
   id: string;
   name: string;
@@ -596,6 +688,8 @@ export interface NpcEntity {
   homeRegionId: string;
   isCaravan: boolean;
   caravanRouteIndex: number;
+  caravanCargo?: CaravanCargo | null;
+  lastCaravanSettledKey?: string | null;
   partnerId: string | null;
   parentIds: string[];
   childrenIds: string[];
@@ -613,6 +707,12 @@ export interface NpcEntity {
   workSpotZ: number;
   appearance: NpcAppearance;
   memoryLog: string[];
+  emotion?: NpcEmotion;
+  aiAction?: NpcAiAction | null;
+  aiActionTimer?: number;
+  lastDialogue?: string | null;
+  lastDialogueTimer?: number;
+  chatHistory?: NpcChatMessage[];
   movementState?: NpcMovementState;
   currentSpeed?: number;
   insideBuildingId?: string | null;
@@ -698,6 +798,7 @@ export interface SettlementEconomy {
   employmentRate: number;
   marketPrices: Record<ResourceItem, number>;
   tradeHistory: string[];
+  lastCaravanSettlementKeys?: string[];
 }
 
 export function createDefaultEconomy(): SettlementEconomy {
@@ -715,6 +816,7 @@ export function createDefaultEconomy(): SettlementEconomy {
     employmentRate: 90,
     marketPrices,
     tradeHistory: [],
+    lastCaravanSettlementKeys: [],
   };
 }
 

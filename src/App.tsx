@@ -64,6 +64,7 @@ const EverworldRootContent: React.FC = () => {
     removePlayerBuilding,
     repairBuildingByPlayer,
     talkToNpc,
+    chatWithNpc,
     gatherSelectedNode,
     interactWithWildlife,
     performContextInteract,
@@ -328,6 +329,7 @@ const EverworldRootContent: React.FC = () => {
             onRemovePlayerBuilding={removePlayerBuilding}
             onSelectNpc={(id) => selectWorldTarget({ kind: 'npc', npcId: id })}
             onTalkToNpc={talkToNpc}
+            onChatWithNpc={chatWithNpc}
             onGatherNode={gatherSelectedNode}
             onInteractWildlife={interactWithWildlife}
             onResearchTech={researchTechnology}

@@ -1,14 +1,94 @@
 import {
   Building,
+  CaravanCargo,
   NpcEntity,
   Occupation,
+  RegionalMarketState,
   RESOURCE_ITEM_META,
   ResourceItem,
   SettlementEconomy,
   SettlementRegion,
 } from '../model/worldModels';
 
+function clamp(v: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, v));
+}
+
+export function createRegionalMarketBaseline(reg: SettlementRegion): RegionalMarketState {
+  const spec = `${reg.id} ${reg.name} ${reg.specialty}`.toLowerCase();
+  let foodStock = 22;
+  let woodStock = 16;
+  let stoneStock = 12;
+  let oreStock = 5;
+
+  if (spec.includes('sunmeadow') || spec.includes('everdale') || spec.includes('pangan')) {
+    foodStock = 38;
+    woodStock = 18;
+    stoneStock = 12;
+    oreStock = 4;
+  } else if (spec.includes('greenheart') || spec.includes('oakhaven') || spec.includes('kayu')) {
+    foodStock = 20;
+    woodStock = 36;
+    stoneStock = 10;
+    oreStock = 4;
+  } else if (spec.includes('ironcrest') || spec.includes('silverpeak') || spec.includes('frostpeak') || spec.includes('tambang')) {
+    foodStock = 14;
+    woodStock = 12;
+    stoneStock = 30;
+    oreStock = 18;
+  } else if (spec.includes('coralbay') || spec.includes('solhaven') || spec.includes('dagang')) {
+    foodStock = 28;
+    woodStock = 20;
+    stoneStock = 16;
+    oreStock = 10;
+  }
+
+  return {
+    foodStock,
+    woodStock,
+    stoneStock,
+    oreStock,
+    priceIndex: 1.0,
+    demandPressure: 0.35,
+    lastCaravanVisitDay: 1,
+  };
+}
+
 export const EconomyEngine = {
+  buildCaravanCargo(
+    originRegion: SettlementRegion | undefined,
+    destinationRegionId: string,
+    settlementKey: string
+  ): CaravanCargo {
+    const originId = originRegion?.id ?? 'reg_everdale';
+    const label = originRegion?.name ?? originId;
+    if (label.includes('Oakhaven') || originId === 'reg_oakhaven') {
+      return { originRegionId: originId, destinationRegionId, food: 4, wood: 3, stone: 0, ore: 0, settlementKey };
+    }
+    if (label.includes('Ironcrest') || originId === 'reg_ironcrest') {
+      return { originRegionId: originId, destinationRegionId, food: 0, wood: 0, stone: 2, ore: 2, settlementKey };
+    }
+    if (label.includes('Sunmeadow') || originId === 'reg_sunmeadow') {
+      return { originRegionId: originId, destinationRegionId, food: 5, wood: 1, stone: 0, ore: 0, settlementKey };
+    }
+    if (label.includes('Coralbay') || originId === 'reg_coralbay') {
+      return { originRegionId: originId, destinationRegionId, food: 3, wood: 1, stone: 0, ore: 0, settlementKey };
+    }
+    if (label.includes('Frostpeak') || originId === 'reg_frostpeak') {
+      return { originRegionId: originId, destinationRegionId, food: 0, wood: 0, stone: 2, ore: 3, settlementKey };
+    }
+    if (label.includes('Greenheart') || originId === 'reg_greenheart') {
+      return { originRegionId: originId, destinationRegionId, food: 3, wood: 5, stone: 0, ore: 0, settlementKey };
+    }
+    if (label.includes('Silverpeak') || originId === 'reg_silverpeak') {
+      return { originRegionId: originId, destinationRegionId, food: 0, wood: 0, stone: 3, ore: 4, settlementKey };
+    }
+    if (label.includes('Solhaven') || originId === 'reg_solhaven') {
+      return { originRegionId: originId, destinationRegionId, food: 4, wood: 2, stone: 1, ore: 0, settlementKey };
+    }
+    return { originRegionId: originId, destinationRegionId, food: 2, wood: 1, stone: 0, ore: 0, settlementKey };
+  },
+
   updateSettlementEconomy(
     economy: SettlementEconomy,
     npcs: NpcEntity[],
@@ -62,11 +142,33 @@ export const EconomyEngine = {
         regNpcs.length > 0
           ? regNpcs.reduce((acc, n) => acc + n.happiness, 0) / regNpcs.length
           : avgHappiness;
+      const baseMarket = reg.market ?? createRegionalMarketBaseline(reg);
+
+      // Compute regional supply-demand pressure from local stock vs local population
+      const popNeed = Math.max(4, regNpcs.length * 3.5);
+      const foodRatio = clamp(baseMarket.foodStock / popNeed, 0, 2);
+      const matRatio = clamp(
+        (baseMarket.woodStock + baseMarket.stoneStock + baseMarket.oreStock * 1.5) / (popNeed * 1.8),
+        0,
+        2
+      );
+      const scarcity = clamp(1 - (foodRatio * 0.6 + matRatio * 0.4) * 0.5, 0.05, 0.95);
+      const priceIndex = Number(clamp(0.75 + scarcity * 0.68, 0.72, 1.45).toFixed(2));
+
+      const marketBonus = Math.round((1 - scarcity) * 10);
       const regPros = Math.max(
         15,
-        Math.min(100, Math.round(regNpcHappiness * 0.55 + regBldCount * 6))
+        Math.min(100, Math.round(regNpcHappiness * 0.52 + regBldCount * 5.6 + marketBonus))
       );
-      return { ...reg, prosperity: regPros };
+      return {
+        ...reg,
+        prosperity: regPros,
+        market: {
+          ...baseMarket,
+          priceIndex,
+          demandPressure: Number(scarcity.toFixed(2)),
+        },
+      };
     });
 
     return [
@@ -195,15 +297,37 @@ export const EconomyEngine = {
   processCaravanTrade(
     economy: SettlementEconomy,
     caravanName: string,
-    regionName: string
+    regionName: string,
+    options?: {
+      settlementKey?: string;
+      cargo?: CaravanCargo | null;
+      priceMultiplier?: number;
+    }
   ): SettlementEconomy {
+    const prevKeys = economy.lastCaravanSettlementKeys ?? [];
+    if (options?.settlementKey && prevKeys.includes(options.settlementKey)) {
+      return economy;
+    }
+
     let bonusFood = 1;
     let bonusWood = 1;
     let bonusStone = 0;
     let bonusOre = 0;
     let profit = 14;
 
-    if (regionName.includes('Oakhaven')) {
+    if (options?.cargo) {
+      bonusFood = options.cargo.food;
+      bonusWood = options.cargo.wood;
+      bonusStone = options.cargo.stone;
+      bonusOre = options.cargo.ore;
+      profit = Math.max(
+        10,
+        Math.round(
+          (bonusFood * 2.4 + bonusWood * 2.8 + bonusStone * 3.2 + bonusOre * 4.5 + 4) *
+            clamp(options.priceMultiplier ?? 1.0, 0.75, 1.45)
+        )
+      );
+    } else if (regionName.includes('Oakhaven')) {
       bonusFood = 4;
       bonusWood = 3;
       profit = 15;
@@ -242,6 +366,10 @@ export const EconomyEngine = {
       profit = 16;
     }
 
+    const nextKeys = options?.settlementKey
+      ? [...prevKeys, options.settlementKey].slice(-24)
+      : prevKeys;
+
     return {
       ...economy,
       foodSupply: economy.foodSupply + bonusFood,
@@ -253,7 +381,46 @@ export const EconomyEngine = {
         ...economy.tradeHistory,
         `Karavan ${caravanName} tiba dari ${regionName} (+${profit} Koin kas)`,
       ].slice(-12),
+      lastCaravanSettlementKeys: nextKeys,
     };
   },
+
+  applyCaravanRegionalDelivery(
+    regions: SettlementRegion[],
+    cargo: CaravanCargo,
+    currentDay: number
+  ): SettlementRegion[] {
+    return regions.map((reg) => {
+      const m = reg.market ?? createRegionalMarketBaseline(reg);
+      if (reg.id === cargo.originRegionId) {
+        return {
+          ...reg,
+          market: {
+            ...m,
+            foodStock: Math.max(4, m.foodStock - Math.ceil(cargo.food * 0.5)),
+            woodStock: Math.max(4, m.woodStock - Math.ceil(cargo.wood * 0.5)),
+            stoneStock: Math.max(2, m.stoneStock - Math.ceil(cargo.stone * 0.5)),
+            oreStock: Math.max(1, m.oreStock - Math.ceil(cargo.ore * 0.5)),
+            lastCaravanVisitDay: currentDay,
+          },
+        };
+      }
+      if (reg.id === cargo.destinationRegionId) {
+        return {
+          ...reg,
+          market: {
+            ...m,
+            foodStock: Math.min(90, m.foodStock + cargo.food),
+            woodStock: Math.min(90, m.woodStock + cargo.wood),
+            stoneStock: Math.min(80, m.stoneStock + cargo.stone),
+            oreStock: Math.min(60, m.oreStock + cargo.ore),
+            lastCaravanVisitDay: currentDay,
+          },
+        };
+      }
+      return reg;
+    });
+  },
 };
+
 

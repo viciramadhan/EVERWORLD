@@ -1,15 +1,19 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   DoorOpen,
   FlaskConical,
   Footprints,
   Gavel,
+  Gift,
   Heart,
   HeartHandshake,
+  Loader2,
   LogOut,
+  MessageSquare,
   PawPrint,
   Save,
+  Send,
   Sparkles,
   Trash2,
   Wrench,
@@ -42,6 +46,9 @@ import {
   ItemCategory,
   LIFE_STAGE_DISPLAY,
   LifeStage,
+  NPC_AI_ACTION_META,
+  NPC_EMOTION_META,
+  NpcEntity,
   OCCUPATION_INFO,
   PERSONALITY_DISPLAY,
   RESOURCE_ITEM_META,
@@ -52,6 +59,7 @@ import {
   getQuestProgressRatio,
   hexToCss,
 } from '../../model/worldModels';
+import type { NpcAiChatResult } from '../../state/useEverworldStore';
 import {
   DISASTER_DISPLAY,
   DisasterType,
@@ -895,12 +903,180 @@ const QuestsContent: React.FC<{ state: EverworldUiState }> = ({ state }) => (
   </div>
 );
 
+const QUICK_CHAT_PROMPTS = [
+  'Halo, apa kabar hari ini?',
+  'Bagaimana kondisi desa sekarang?',
+  'Ada yang bisa kubantu?',
+];
+
+const NpcAiChatPanel: React.FC<{
+  npc: NpcEntity;
+  onChatWithNpc: (npcId: string, message: string) => Promise<NpcAiChatResult>;
+}> = ({ npc, onChatWithNpc }) => {
+  const [draft, setDraft] = useState('');
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const history = npc.chatHistory ?? [];
+
+  useEffect(() => {
+    setErrorMsg(null);
+    setDraft('');
+  }, [npc.id]);
+
+  useEffect(() => {
+    if (scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [history.length, sending]);
+
+  const handleSend = async (overrideText?: string) => {
+    const text = (overrideText ?? draft).trim();
+    if (!text || sending) return;
+    setSending(true);
+    setErrorMsg(null);
+    if (!overrideText) setDraft('');
+
+    const result = await onChatWithNpc(npc.id, text);
+    setSending(false);
+    if (!result.ok) {
+      setErrorMsg(result.error ?? 'Gagal menerima balasan dari NPC.');
+      if (!overrideText) setDraft(text);
+    }
+  };
+
+  return (
+    <div className="rounded-xl bg-[#131E26] border border-[#D9AD5B]/45 p-3 space-y-2.5 select-text">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-semibold text-[#D9AD5B]">
+          <MessageSquare className="w-3.5 h-3.5" />
+          <span>Obrolan Bebas</span>
+        </div>
+        {npc.aiAction && (npc.aiActionTimer ?? 0) > 0 && (
+          <span className="rounded-md bg-[#1D2D38] border border-[#3B4D5C] px-2 py-0.5 text-[10px] font-medium text-[#E5DEC9]">
+            Aksi: {NPC_AI_ACTION_META[npc.aiAction].label}
+          </span>
+        )}
+      </div>
+
+      {/* Chat message list */}
+      <div
+        ref={scrollRef}
+        className="max-h-44 overflow-y-auto everworld-scroll space-y-2 rounded-lg bg-[#0C141A]/85 border border-[#283845]/70 p-2.5"
+      >
+        {history.length === 0 ? (
+          <div className="text-xs text-[#8FA2B0] leading-relaxed">
+            Ketik apa saja untuk berbincang langsung dengan {npc.name}. Ia akan mengingat obrolanmu
+            dan bereaksi secara mandiri.
+          </div>
+        ) : (
+          history.map((msg, idx) => {
+            const isPlayer = msg.role === 'player';
+            const em = msg.emotion ? NPC_EMOTION_META[msg.emotion] : null;
+            return (
+              <div
+                key={`${msg.ts}_${idx}`}
+                className={`flex flex-col ${isPlayer ? 'items-end' : 'items-start'}`}
+              >
+                <div
+                  className={`max-w-[88%] rounded-xl px-2.5 py-1.5 text-xs leading-relaxed ${
+                    isPlayer
+                      ? 'bg-[#D9AD5B]/20 border border-[#D9AD5B]/45 text-[#F5EFE2]'
+                      : 'bg-[#1A2833] border border-[#344A5A] text-[#F2ECE0]'
+                  }`}
+                >
+                  {!isPlayer && em && (
+                    <div className="flex items-center flex-wrap gap-1.5 mb-1">
+                      <span
+                        className="rounded px-1.5 py-0.5 text-[10px] font-bold"
+                        style={{ backgroundColor: em.bgHex, color: em.colorHex }}
+                      >
+                        {em.label}
+                      </span>
+                      {msg.action && (
+                        <span className="text-[10px] text-[#9BB0BE]">
+                          • {NPC_AI_ACTION_META[msg.action].label}
+                        </span>
+                      )}
+                      {msg.giftItem && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-[#56C27D]">
+                          <Gift className="w-3 h-3" />+{RESOURCE_ITEM_META[msg.giftItem].displayName}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div>{msg.text}</div>
+                </div>
+              </div>
+            );
+          })
+        )}
+        {sending && (
+          <div className="flex items-center gap-1.5 text-xs text-[#D9AD5B]">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>{npc.name} sedang menanggapi...</span>
+          </div>
+        )}
+      </div>
+
+      {/* Quick topic shortcuts */}
+      <div className="flex flex-wrap gap-1.5">
+        {QUICK_CHAT_PROMPTS.map((prompt) => (
+          <button
+            key={prompt}
+            type="button"
+            disabled={sending}
+            onClick={() => handleSend(prompt)}
+            className="rounded-lg bg-[#1A2732] hover:bg-[#233442] disabled:opacity-50 border border-[#344858] px-2 py-1 text-[11px] text-[#D7E0E6] cursor-pointer transition-colors"
+          >
+            {prompt}
+          </button>
+        ))}
+      </div>
+
+      {errorMsg && (
+        <div className="rounded-lg bg-[#2D1519] border border-[#DF5959]/60 px-2.5 py-1.5 text-xs text-[#F4A6A6]">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* Free-text input form */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void handleSend();
+        }}
+        className="flex items-center gap-2"
+      >
+        <input
+          type="text"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          maxLength={240}
+          disabled={sending}
+          placeholder={`Ketik obrolan untuk ${npc.name}...`}
+          className="flex-1 h-10 rounded-xl bg-[#0C141A] border border-[#3B4D5C] focus:border-[#D9AD5B] focus:outline-none px-3 text-xs text-[#F2ECE0] placeholder:text-[#788C9A] select-text"
+        />
+        <button
+          type="submit"
+          disabled={sending || !draft.trim()}
+          className="h-10 px-3.5 rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] disabled:opacity-50 text-[#0D1318] font-semibold text-xs flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors"
+        >
+          {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+          <span>Kirim</span>
+        </button>
+      </form>
+    </div>
+  );
+};
+
 const EntityInspectorContent: React.FC<{
   state: EverworldUiState;
   onRepairBuilding: (id: string) => void;
   onRemovePlayerBuilding: (id: string) => void;
   onEnterInterior: (id: string) => void;
   onTalkToNpc: (id: string) => void;
+  onChatWithNpc: (npcId: string, message: string) => Promise<NpcAiChatResult>;
   onGatherNode: (id: string) => void;
   onInteractWildlife: (wildlifeId: string, action: 'PET_OR_FEED' | 'TOGGLE_FOLLOW') => void;
 }> = ({
@@ -909,6 +1085,7 @@ const EntityInspectorContent: React.FC<{
   onRemovePlayerBuilding,
   onEnterInterior,
   onTalkToNpc,
+  onChatWithNpc,
   onGatherNode,
   onInteractWildlife,
 }) => {
@@ -928,21 +1105,38 @@ const EntityInspectorContent: React.FC<{
           const childrenNames = npc.childrenIds
             .map((cid) => state.npcs.find((n) => n.id === cid)?.name)
             .filter(Boolean);
+          const emotionKey = npc.emotion ?? 'netral';
+          const emotionMeta = NPC_EMOTION_META[emotionKey];
 
           return (
             <>
-              <div>
-                <h3 className="font-display text-lg font-bold text-[#F2ECE0]">
-                  {npc.name} • {OCCUPATION_INFO[npc.occupation].displayName}
-                </h3>
-                <p className="text-xs text-[#AAB8C2]">
-                  Usia {npc.ageYears} th (
-                  {npc.detailedLifeStage
-                    ? HUMAN_LIFECYCLE_STAGE_DISPLAY[npc.detailedLifeStage]
-                    : LIFE_STAGE_DISPLAY[npc.lifeStage]}
-                  ) • Sifat: {PERSONALITY_DISPLAY[npc.personality]} • Koin: {npc.coins}
-                </p>
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="font-display text-lg font-bold text-[#F2ECE0]">
+                    {npc.name} • {OCCUPATION_INFO[npc.occupation].displayName}
+                  </h3>
+                  <p className="text-xs text-[#AAB8C2]">
+                    Usia {npc.ageYears} th (
+                    {npc.detailedLifeStage
+                      ? HUMAN_LIFECYCLE_STAGE_DISPLAY[npc.detailedLifeStage]
+                      : LIFE_STAGE_DISPLAY[npc.lifeStage]}
+                    ) • Sifat: {PERSONALITY_DISPLAY[npc.personality]} • Koin: {npc.coins}
+                  </p>
+                </div>
+                <span
+                  className="shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
+                  style={{
+                    backgroundColor: emotionMeta.bgHex,
+                    borderColor: emotionMeta.borderHex,
+                    color: emotionMeta.colorHex,
+                  }}
+                >
+                  Emosi: {emotionMeta.label}
+                </span>
               </div>
+
+              <NpcAiChatPanel npc={npc} onChatWithNpc={onChatWithNpc} />
+
               <div className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/60 p-3 space-y-1 text-xs">
                 <div className="font-semibold text-[#D9AD5B]">
                   Aktivitas Saat Ini: {npc.currentAction}
@@ -975,12 +1169,14 @@ const EntityInspectorContent: React.FC<{
               <button
                 type="button"
                 onClick={() => onTalkToNpc(npc.id)}
-                className="w-full h-11 rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] text-[#0D1318] font-semibold text-sm cursor-pointer"
+                className="w-full h-10 rounded-xl bg-[#1F2E39] hover:bg-[#293C4A] border border-[#D9AD5B]/45 text-[#E8DFCE] font-semibold text-xs cursor-pointer transition-colors"
               >
-                Ajak Bicara (+Relasi & XP)
+                Sapa Cepat (+Relasi & XP)
               </button>
               <div className="space-y-1">
-                <div className="text-xs font-semibold text-[#F2ECE0]">Memori & Riwayat Hidup</div>
+                <div className="text-xs font-semibold text-[#F2ECE0]">
+                  Memori & Riwayat Hidup (memory_log)
+                </div>
                 {[...npc.memoryLog].reverse().map((m, i) => (
                   <div key={i} className="text-xs text-[#AAB8C2]">
                     • {m}
@@ -1210,6 +1406,7 @@ interface ActiveSheetHostProps {
   onRemovePlayerBuilding: (buildingId: string) => void;
   onSelectNpc: (npcId: string) => void;
   onTalkToNpc: (npcId: string) => void;
+  onChatWithNpc: (npcId: string, message: string) => Promise<NpcAiChatResult>;
   onGatherNode: (nodeId: string) => void;
   onInteractWildlife: (wildlifeId: string, action: 'PET_OR_FEED' | 'TOGGLE_FOLLOW') => void;
   onResearchTech: (tech: TechNode) => void;
@@ -1328,6 +1525,7 @@ export const ActiveSheetHost: React.FC<ActiveSheetHostProps> = (props) => {
             onRemovePlayerBuilding={props.onRemovePlayerBuilding}
             onEnterInterior={props.onEnterInterior}
             onTalkToNpc={props.onTalkToNpc}
+            onChatWithNpc={props.onChatWithNpc}
             onGatherNode={props.onGatherNode}
             onInteractWildlife={props.onInteractWildlife}
           />

@@ -9,6 +9,7 @@ import {
   WorldSheet,
 } from '../model/worldModels';
 import { ECO_GRID_COLS, ECO_GRID_ROWS } from '../model/lifeModels';
+import { createRegionalMarketBaseline } from '../engine/economyEngine';
 import { EcosystemEngine } from '../engine/EcosystemEngine';
 import { LifeSimulationKernel } from '../engine/LifeSimulationKernel';
 import { LivingMythosOrchestrator } from '../engine/livingMythosOrchestrator';
@@ -554,6 +555,33 @@ export const SaveRepository = {
       };
     }
 
+    // Deduplicate NPCs and wildlife by ID on load so repeated saves/migrations never duplicate entities
+    const seenNpcIds = new Set<string>();
+    const dedupedNpcs = rescuedNpcs.filter((n) => {
+      if (!n?.id || seenNpcIds.has(n.id)) return false;
+      seenNpcIds.add(n.id);
+      return true;
+    });
+    const seenWildIds = new Set<string>();
+    const dedupedWildlife = migratedWildlife.filter((w) => {
+      if (!w?.id || seenWildIds.has(w.id)) return false;
+      seenWildIds.add(w.id);
+      return true;
+    });
+
+    // Ensure every SettlementRegion has a preserved or initialized regional market baseline
+    const regionsWithMarkets = regions.map((reg) => ({
+      ...reg,
+      market: reg.market ?? createRegionalMarketBaseline(reg),
+    }));
+
+    const economyWithLedger = {
+      ...raw.economy,
+      lastCaravanSettlementKeys: Array.isArray(raw.economy?.lastCaravanSettlementKeys)
+        ? raw.economy.lastCaravanSettlementKeys.slice(-24)
+        : [],
+    };
+
     const baseMigrated: EverworldUiState = {
       ...raw,
       isLoaded: true,
@@ -564,11 +592,12 @@ export const SaveRepository = {
       activeInteriorBuildingId,
       exteriorReturnPos,
       selectedTarget: null,
-      regions,
+      regions: regionsWithMarkets,
+      economy: economyWithLedger,
       buildings,
       roads,
       quests,
-      npcs: rescuedNpcs,
+      npcs: dedupedNpcs,
       lifeSim: migratedLifeSim,
       graphicsQuality: raw.graphicsQuality || GraphicsQualityPreset.HIGH,
       cameraSensitivity: raw.cameraSensitivity || 1.0,
@@ -576,7 +605,7 @@ export const SaveRepository = {
       chronicle: sanitizedChronicle,
       discoveredRegionIds: raw.discoveredRegionIds || ['reg_everdale'],
       discoveredWildlifeKinds: raw.discoveredWildlifeKinds || [],
-      wildlife: migratedWildlife,
+      wildlife: dedupedWildlife,
       player: {
         ...raw.player,
         x: px,

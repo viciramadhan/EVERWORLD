@@ -91,6 +91,15 @@ function findRegionIdForPoint(
   return best.regionId;
 }
 
+export type SimulationDistanceTier = 'ACTIVE' | 'NEAR' | 'MACRO' | 'DORMANT';
+
+export function classifySimulationTier(distanceMeters: number): SimulationDistanceTier {
+  if (distanceMeters <= 75) return 'ACTIVE';
+  if (distanceMeters <= 150) return 'NEAR';
+  if (distanceMeters <= 240) return 'MACRO';
+  return 'DORMANT';
+}
+
 function npcToStub(npc: NpcEntity, regionId: string): MacroEntityStub {
   const hp = npc.health ?? 100;
   const maxHp = npc.maxHealth ?? 100;
@@ -105,9 +114,29 @@ function npcToStub(npc: NpcEntity, regionId: string): MacroEntityStub {
     occupation: npc.occupation,
     injured: hp < maxHp * 0.99,
     mutated: false,
-    regionId,
+    regionId: npc.homeRegionId || regionId,
     lastKnownX: npc.x,
     lastKnownZ: npc.z,
+    homeBuildingId: npc.homeBuildingId,
+    householdId: npc.householdId,
+    familyId: npc.familyId,
+    partnerId: npc.partnerId,
+    parentIds: [...npc.parentIds],
+    childrenIds: [...npc.childrenIds],
+    relationships: { ...npc.relationships },
+    coins: npc.coins,
+    skillLevel: npc.skillLevel,
+    personality: npc.personality,
+    genderPresentation: npc.genderPresentation,
+    isCaravan: npc.isCaravan,
+    caravanRouteIndex: npc.caravanRouteIndex,
+    workSpotX: npc.workSpotX,
+    workSpotZ: npc.workSpotZ,
+    memoryLog: npc.memoryLog.slice(-6),
+    skinColorHex: npc.appearance.skinColorHex,
+    hairColorHex: npc.appearance.hairColorHex,
+    outfitPrimaryHex: npc.appearance.outfitPrimaryHex,
+    outfitAccentHex: npc.appearance.outfitAccentHex,
   };
 }
 
@@ -124,6 +153,10 @@ function wildlifeToStub(w: WildlifeEntity, regionId: string): MacroEntityStub {
     regionId,
     lastKnownX: w.x,
     lastKnownZ: w.z,
+    habitat: w.habitat,
+    herdId: w.herdId,
+    sex: w.sex,
+    ownerId: w.ownerId,
   };
 }
 
@@ -133,30 +166,35 @@ function stubToNpc(stub: MacroEntityStub, region: RegionMythosState, rng: Seeded
   const y = TerrainEngine.getHeight(x, z);
   const ageYears = Math.max(1, Math.floor(stub.ageDays / 12));
   const occ = (stub.occupation as Occupation) || Occupation.FARMER;
+  const personality = (
+    Object.values(Personality).includes(stub.personality as Personality)
+      ? stub.personality
+      : Personality.RAJIN
+  ) as Personality;
   return {
     id: stub.id,
     name: stub.name ?? `Warga ${stub.id.slice(-4)}`,
     ageYears,
-    genderPresentation: 'Warga',
+    genderPresentation: stub.genderPresentation ?? 'Warga',
     lifeStage: ageYears >= 60 ? LifeStage.ELDER : ageYears >= 16 ? LifeStage.ADULT : LifeStage.STUDENT,
-    personality: Personality.RAJIN,
+    personality,
     occupation: occ,
     previousOccupation: occ,
     energy: 80,
     hunger: 80,
     social: 75,
     happiness: 75,
-    coins: 20,
-    skillLevel: 1,
-    householdId: `hh_${region.regionId}`,
-    homeBuildingId: 'bld_house_1',
-    homeRegionId: region.regionId,
-    isCaravan: false,
-    caravanRouteIndex: 0,
-    partnerId: null,
-    parentIds: [],
-    childrenIds: [],
-    relationships: {},
+    coins: stub.coins ?? 20,
+    skillLevel: stub.skillLevel ?? 1,
+    householdId: stub.householdId ?? `hh_${region.regionId}`,
+    homeBuildingId: stub.homeBuildingId ?? 'bld_house_1',
+    homeRegionId: stub.regionId || region.regionId,
+    isCaravan: Boolean(stub.isCaravan),
+    caravanRouteIndex: stub.caravanRouteIndex ?? 0,
+    partnerId: stub.partnerId ?? null,
+    parentIds: stub.parentIds ? [...stub.parentIds] : [],
+    childrenIds: stub.childrenIds ? [...stub.childrenIds] : [],
+    relationships: stub.relationships ? { ...stub.relationships } : {},
     x,
     z,
     y,
@@ -166,16 +204,17 @@ function stubToNpc(stub: MacroEntityStub, region: RegionMythosState, rng: Seeded
     waypoints: [],
     lodTier: NpcLodTier.BACKGROUND,
     currentAction: 'Beraktivitas di Wilayah',
-    workSpotX: region.centerX,
-    workSpotZ: region.centerZ,
+    workSpotX: stub.workSpotX ?? region.centerX,
+    workSpotZ: stub.workSpotZ ?? region.centerZ,
     appearance: {
-      skinColorHex: 0xd9a679,
-      hairColorHex: 0x2b2118,
-      outfitPrimaryHex: 0x6b7f5a,
-      outfitAccentHex: 0xd9ad5b,
+      skinColorHex: stub.skinColorHex ?? 0xd9a679,
+      hairColorHex: stub.hairColorHex ?? 0x2b2118,
+      outfitPrimaryHex: stub.outfitPrimaryHex ?? 0x6b7f5a,
+      outfitAccentHex: stub.outfitAccentHex ?? 0xd9ad5b,
       accessory: NpcAccessory.NONE,
     },
-    memoryLog: [],
+    memoryLog: stub.memoryLog ? [...stub.memoryLog] : [],
+    familyId: stub.familyId,
     biologicalAgeDays: stub.ageDays,
     detailedLifeStage:
       ageYears >= 60 ? HumanLifecycleStage.ELDERLY : HumanLifecycleStage.ADULT,
@@ -195,6 +234,11 @@ function stubToWildlife(
   const kind = (Object.values(WildlifeKind).includes(stub.subtype as WildlifeKind)
     ? stub.subtype
     : WildlifeKind.DEER) as WildlifeKind;
+  const habitat = (
+    Object.values(TerrainBiome).includes(stub.habitat as TerrainBiome)
+      ? stub.habitat
+      : TerrainEngine.getBiome(x, z)
+  ) as TerrainBiome;
   return {
     id: stub.id,
     kind,
@@ -208,9 +252,9 @@ function stubToWildlife(
     health: stub.health,
     maxHealth: stub.maxHealth,
     stamina: 100,
-    habitat: TerrainBiome.VALLEY,
-    herdId: null,
-    ownerId: null,
+    habitat,
+    herdId: stub.herdId ?? null,
+    ownerId: stub.ownerId ?? null,
     behaviorState: 'WANDER',
     animState: 'IDLE',
     stateTimer: 2,
@@ -218,7 +262,7 @@ function stubToWildlife(
     lifecycleStage: AnimalLifecycleStage.ADULT,
     hunger: 80,
     thirst: 80,
-    sex: 'F',
+    sex: stub.sex ?? 'F',
     isPregnant: false,
     gestationDaysRemaining: 0,
     reproductionCooldownDays: 0,

@@ -26,6 +26,8 @@ import {
   BuildingType,
   EverworldUiState,
   NpcAccessory,
+  NpcAiAction,
+  NpcEmotion,
   OCCUPATION_INFO,
   Occupation,
   PlayerAnimState,
@@ -107,6 +109,9 @@ export interface ProjectedMarker {
   sy: number;
   kind: MarkerKind;
   priority?: number;
+  emotion?: NpcEmotion;
+  aiAction?: NpcAiAction | null;
+  speechBubble?: string | null;
 }
 
 export interface NpcMarkerCandidate {
@@ -116,6 +121,9 @@ export interface NpcMarkerCandidate {
   sy: number;
   dist: number;
   isSelected: boolean;
+  emotion?: NpcEmotion;
+  aiAction?: NpcAiAction | null;
+  speechBubble?: string | null;
 }
 
 /**
@@ -134,12 +142,13 @@ export function filterAndDeclutterNpcMarkers(
   const maxCenterDist = Math.max(1, Math.hypot(cx, cy));
 
   const scored = candidates
-    .filter((c) => c.isSelected || c.dist <= maxDist)
+    .filter((c) => c.isSelected || Boolean(c.speechBubble) || c.dist <= maxDist)
     .map((c) => {
       const centerDist = Math.hypot(c.sx - cx, c.sy - cy);
       const centerFocus = Math.max(0, 1 - centerDist / maxCenterDist);
       const score =
         (c.isSelected ? 1000 : 0) +
+        (c.speechBubble ? 750 : 0) +
         (c.dist <= 4.5 ? 420 : 0) +
         centerFocus * 180 +
         Math.max(0, maxDist - c.dist) * 14;
@@ -152,11 +161,12 @@ export function filterAndDeclutterNpcMarkers(
   const minDy = 26;
 
   for (const item of scored) {
-    if (accepted.length >= maxVisible && !item.isSelected) break;
+    const forceShow = item.isSelected || Boolean(item.speechBubble);
+    if (accepted.length >= maxVisible && !forceShow) break;
     const overlaps = accepted.some(
       (other) => Math.abs(other.sx - item.sx) < minDx && Math.abs(other.sy - item.sy) < minDy
     );
-    if (overlaps && !item.isSelected) continue;
+    if (overlaps && !forceShow) continue;
     accepted.push({
       id: item.id,
       label: item.label,
@@ -164,6 +174,9 @@ export function filterAndDeclutterNpcMarkers(
       sy: item.sy,
       kind: 'NPC',
       priority: Math.round(item.score),
+      emotion: item.emotion,
+      aiAction: item.aiAction,
+      speechBubble: item.speechBubble ?? null,
     });
   }
   return accepted;
@@ -1236,6 +1249,19 @@ export class World3DController {
     }
   >();
   private npcsContainer = new THREE.Group();
+  private readonly activeNpcIdsScratch = new Set<string>();
+  private readonly activeWildIdsScratch = new Set<string>();
+  private lastPerfSnapshot = {
+    fps: 60,
+    frameTimeMs: 16.6,
+    drawCalls: 0,
+    triangles: 0,
+    activeSkeletons: 0,
+    activeMixers: 0,
+    activeNpcs: 0,
+    activeWildlife: 0,
+    visibleBuildings: 0,
+  };
 
   private wildlifeCache = new Map<
     string,
@@ -1252,6 +1278,10 @@ export class World3DController {
     }
   >();
   private wildlifeContainer = new THREE.Group();
+
+  public getRuntimePerfSnapshot() {
+    return { ...this.lastPerfSnapshot };
+  }
 
   private heroRig: HumanoidRig;
   private heroGlbChar: GlbCharacterInstance | null = null;
@@ -3276,6 +3306,9 @@ export class World3DController {
           sy: pt[1],
           dist: Math.hypot(item.x - p.x, item.z - p.z),
           isSelected: selectedNpcId === item.npc.id,
+          emotion: item.npc.emotion,
+          aiAction: (item.npc.aiActionTimer ?? 0) > 0 ? item.npc.aiAction : null,
+          speechBubble: (item.npc.lastDialogueTimer ?? 0) > 0 ? item.npc.lastDialogue ?? null : null,
         });
       }
       markers.push(...filterAndDeclutterNpcMarkers(npcCandidates, vw, vh, 5, 12));
@@ -3963,7 +3996,8 @@ export class World3DController {
     const maxActorRange = Math.min(MAX_CULL_DISTANCE, quality.npcRange);
     const actorPosLerp = 1 - Math.exp(-9 * dt);
     const actorRotLerp = 1 - Math.exp(-11 * dt);
-    const activeNpcIds = new Set<string>();
+    const activeNpcIds = this.activeNpcIdsScratch;
+    activeNpcIds.clear();
     const selectedNpcId =
       state.selectedTarget?.kind === 'npc' ? state.selectedTarget.npcId : null;
     let activeSkeletonCount = 0;
@@ -4041,21 +4075,21 @@ export class World3DController {
         const charAnim = mapNpcStateToCharacterAnim(npc, moving, isNight);
         entry.glbChar.setAnimState(charAnim, moving ? 1.05 : 1.0);
 
-        // Distance-based animation & shadow LOD (PC + Android WebView safe)
-        if (dist < 26) {
+        // Distance-based animation & shadow LOD (PC + Android WebView safe: 60Hz <24m, 20Hz <46m, 8Hz <75m)
+        if (dist < 24) {
           entry.glbChar.updateAnimation(dt);
           entry.lodAccum = 0;
           entry.glbChar.setShadowsEnabled(quality.enableRealShadows, quality.enableShadowDisks);
-        } else if (dist < 44) {
+        } else if (dist < 46) {
           entry.lodAccum += dt;
-          if (entry.lodAccum >= 0.083) {
+          if (entry.lodAccum >= 0.05) {
             entry.glbChar.updateAnimation(entry.lodAccum);
             entry.lodAccum = 0;
           }
           entry.glbChar.setShadowsEnabled(false, quality.enableShadowDisks);
         } else {
           entry.lodAccum += dt;
-          if (entry.lodAccum >= 0.25) {
+          if (entry.lodAccum >= 0.125) {
             entry.glbChar.updateAnimation(entry.lodAccum);
             entry.lodAccum = 0;
           }
@@ -4132,7 +4166,8 @@ export class World3DController {
     }
 
     // 15. Animated GLB Wildlife (O(1) cache reuse, dt-lerped position/rotation, LOD & Frustum Culling)
-    const activeWildIds = new Set<string>();
+    const activeWildIds = this.activeWildIdsScratch;
+    activeWildIds.clear();
 
     for (const w of state.wildlife) {
       const dist = Math.hypot(w.x - p.x, w.z - p.z);
@@ -4214,12 +4249,18 @@ export class World3DController {
       if (entry.animController) {
         activeControllerCount++;
         entry.animController.setState(w.animState);
-        if (dist < 34) {
+        if (dist < 26) {
           entry.animController.update(dt);
           entry.lodAccum = 0;
+        } else if (dist < 50) {
+          entry.lodAccum += dt;
+          if (entry.lodAccum >= 0.066) {
+            entry.animController.update(entry.lodAccum);
+            entry.lodAccum = 0;
+          }
         } else {
           entry.lodAccum += dt;
-          if (entry.lodAccum >= 0.1) {
+          if (entry.lodAccum >= 0.16) {
             entry.animController.update(entry.lodAccum);
             entry.lodAccum = 0;
           }
@@ -4523,7 +4564,8 @@ export class World3DController {
       for (const npc of state.npcs) {
         if (npc.insideBuildingId) continue;
         const dist = Math.hypot(npc.x - p.x, npc.z - p.z);
-        if (dist <= 18.5 || selectedNpcMarkerId === npc.id) {
+        const hasActiveBubble = (npc.lastDialogueTimer ?? 0) > 0 && Boolean(npc.lastDialogue);
+        if (dist <= 18.5 || selectedNpcMarkerId === npc.id || hasActiveBubble) {
           const pt = this.projectPoint(npc.x, npc.y + 2.35, npc.z, vw, vh);
           if (pt) {
             npcCandidates.push({
@@ -4533,6 +4575,9 @@ export class World3DController {
               sy: pt[1],
               dist,
               isSelected: selectedNpcMarkerId === npc.id,
+              emotion: npc.emotion,
+              aiAction: (npc.aiActionTimer ?? 0) > 0 ? npc.aiAction : null,
+              speechBubble: hasActiveBubble ? npc.lastDialogue ?? null : null,
             });
           }
         }
@@ -4601,6 +4646,18 @@ export class World3DController {
 
     if (nowMs - this.lastTelemetryEmitMs >= 1000) {
       this.lastTelemetryEmitMs = nowMs;
+      const renderInfo = this.bundle.renderer.info.render;
+      this.lastPerfSnapshot = {
+        fps: this.currentFps,
+        frameTimeMs: this.currentFps > 0 ? Number((1000 / this.currentFps).toFixed(2)) : 16.6,
+        drawCalls: renderInfo.calls,
+        triangles: renderInfo.triangles,
+        activeSkeletons: activeSkeletonCount,
+        activeMixers: activeControllerCount,
+        activeNpcs: this.activeNpcIdsScratch.size,
+        activeWildlife: this.activeWildIdsScratch.size,
+        visibleBuildings: visibleBldCount,
+      };
       glbAssetManager.updateRuntimeCounters(
         activeSkeletonCount,
         activeControllerCount,
@@ -4665,6 +4722,8 @@ export class World3DController {
       entry.glbChar?.dispose();
     }
     this.npcCache.clear();
+    this.activeNpcIdsScratch.clear();
+    this.activeWildIdsScratch.clear();
 
     for (const entry of this.interiorCache.values()) {
       entry.dispose();
