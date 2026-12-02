@@ -1,15 +1,19 @@
 import React from 'react';
 import {
-  Armchair,
   BedDouble,
   DoorOpen,
   LogOut,
   Play,
   Save,
   Store,
+  Users,
   Wrench,
   X,
 } from 'lucide-react';
+import {
+  getInteriorArchetype,
+  getInteriorRoomSpec,
+} from '../../engine/buildingInteriorSystem';
 import {
   GRAPHICS_QUALITY_META,
   GraphicsQualityPreset,
@@ -17,7 +21,6 @@ import {
 } from '../../model/blueprintModels';
 import {
   BUILDING_TYPE_META,
-  BuildingType,
   EverworldUiState,
   OfflineSimulationSummary,
   WorldSheet,
@@ -270,114 +273,91 @@ export const BuildingInteriorOverlay: React.FC<BuildingInteriorOverlayProps> = (
   const bld = state.buildings.find((b) => b.id === bldId);
   if (!bld) return null;
 
-  const canRest = [
-    BuildingType.INN,
-    BuildingType.CLINIC,
-    BuildingType.PLAYER_CABIN,
-    BuildingType.STARTER_HOUSE,
-    BuildingType.CAMPFIRE,
-  ].includes(bld.type);
-  const canCraftInside = [
-    BuildingType.WORKSHOP,
-    BuildingType.FORGE,
-    BuildingType.PLAYER_CABIN,
-  ].includes(bld.type);
-  const isMarket = bld.type === BuildingType.MARKET;
-  const furniture =
-    bld.furniture.length > 0 ? bld.furniture : ['Meja Kayu', 'Lentera Hangat', 'Rak Penyimpanan'];
+  const archetype = getInteriorArchetype(bld, state.npcs);
+  const spec = getInteriorRoomSpec(archetype);
+  const indoorNpcs = state.npcs.filter((n) => n.insideBuildingId === bld.id);
+
+  const canRest = spec.furniture.some((f) => f.interactAction === 'REST');
+  const canCraftInside = spec.furniture.some((f) => f.interactAction === 'CRAFT');
+  const isMarket = spec.furniture.some((f) => f.interactAction === 'MARKET');
 
   return (
-    <div
-      className="fixed inset-0 z-40 flex items-center justify-center bg-[#060A0E]/80 p-4"
-      onClick={onExitInterior}
-    >
-      <div
-        className="w-full max-w-[520px] rounded-2xl bg-[#0F171D]/96 border border-[#D9AD5B]/60 p-5 space-y-3.5 shadow-[0_16px_42px_rgba(3,7,11,0.78)] ring-1 ring-inset ring-white/[0.05]"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <DoorOpen className="w-6 h-6 text-[#D9AD5B]" />
-            <div>
-              <h2 className="font-display text-lg font-bold text-[#D9AD5B]">
-                Interior {bld.name}
-              </h2>
-              <p className="text-xs text-[#AAB8C2]">
-                {BUILDING_TYPE_META[bld.type].displayName} Lv.{bld.level} • Kondisi{' '}
-                {Math.trunc(bld.condition)}%
-              </p>
+    <div className="pointer-events-none fixed inset-x-0 top-14 sm:top-3 z-20 flex justify-center px-3">
+      <div className="pointer-events-auto max-w-[min(94vw,540px)] rounded-2xl bg-[#0D1419]/90 border border-[#D9AD5B]/55 px-3 py-2 shadow-[0_10px_28px_rgba(4,8,12,0.65)] ring-1 ring-inset ring-white/[0.05] space-y-1.5">
+        <div className="flex items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-xl bg-[#2B2111] border border-[#D9AD5B]/55 flex items-center justify-center shrink-0">
+              <DoorOpen className="w-4 h-4 text-[#D9AD5B]" />
+            </div>
+            <div className="min-w-0">
+              <div className="font-display text-xs sm:text-sm font-bold text-[#F2ECE0] truncate">
+                {bld.name}
+              </div>
+              <div className="text-[10px] text-[#AAB8C2] truncate">
+                {spec.titleLabel} • {BUILDING_TYPE_META[bld.type].displayName} Lv.{bld.level}
+                {indoorNpcs.length > 0 ? ` • ${indoorNpcs.length} warga di dalam` : ''}
+              </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onExitInterior}
-            className="w-8 h-8 rounded-lg hover:bg-[#1B2730] flex items-center justify-center text-[#AAB8C2] cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
 
-        <div className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/60 p-3.5 space-y-2">
-          <div className="text-xs font-semibold text-[#F2ECE0]">Suasana & Perabotan</div>
-          <div className="flex flex-wrap gap-2">
-            {furniture.map((item) => (
-              <div
-                key={item}
-                className="rounded-lg bg-[#141D24] border border-[#3B4D5C]/50 px-2.5 py-1.5 flex items-center gap-1.5 text-xs text-[#F2ECE0]"
+          <div className="flex items-center gap-1.5 shrink-0">
+            {canRest && (
+              <button
+                type="button"
+                onClick={() => onRestAtBuilding(bld.id)}
+                title="Istirahat & Pulihkan Diri (+6 Jam)"
+                className="h-8 px-2.5 rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] active:scale-95 text-[#0D1318] font-bold text-[11px] flex items-center gap-1 cursor-pointer transition-[background-color,transform]"
               >
-                <Armchair className="w-3.5 h-3.5 text-[#56C27D]" />
-                <span>{item}</span>
-              </div>
-            ))}
+                <BedDouble className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Istirahat</span>
+              </button>
+            )}
+
+            {canCraftInside && (
+              <button
+                type="button"
+                onClick={() => onOpenSheet(WorldSheet.CRAFTING)}
+                title="Buka Meja Rakit / Tungku"
+                className="h-8 px-2.5 rounded-xl bg-[#16222B] border border-[#D9AD5B]/50 hover:border-[#D9AD5B] active:scale-95 text-[#F2ECE0] font-semibold text-[11px] flex items-center gap-1 cursor-pointer transition-[border-color,transform]"
+              >
+                <Wrench className="w-3.5 h-3.5 text-[#D9AD5B]" />
+                <span className="hidden sm:inline">Rakit</span>
+              </button>
+            )}
+
+            {isMarket && (
+              <button
+                type="button"
+                onClick={() => onOpenSheet(WorldSheet.MARKET)}
+                title="Buka Bursa Dagang"
+                className="h-8 px-2.5 rounded-xl bg-[#16222B] border border-[#D9AD5B]/50 hover:border-[#D9AD5B] active:scale-95 text-[#F2ECE0] font-semibold text-[11px] flex items-center gap-1 cursor-pointer transition-[border-color,transform]"
+              >
+                <Store className="w-3.5 h-3.5 text-[#D9AD5B]" />
+                <span className="hidden sm:inline">Pasar</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={onExitInterior}
+              title="Keluar Bangunan (Esc / E di Pintu)"
+              className="h-8 px-2.5 rounded-xl bg-[#18262E] border border-[#56C27D]/60 hover:bg-[#1E342A] active:scale-95 text-[#E5DEC9] font-semibold text-[11px] flex items-center gap-1 cursor-pointer transition-[background-color,transform]"
+            >
+              <LogOut className="w-3.5 h-3.5 text-[#56C27D]" />
+              <span>Keluar</span>
+            </button>
           </div>
         </div>
 
-        {canRest && (
-          <button
-            type="button"
-            onClick={() => onRestAtBuilding(bld.id)}
-            className="w-full h-11 rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] text-[#0D1318] font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <BedDouble className="w-4 h-4" />
-            Istirahat & Pulihkan Diri (+6 Jam)
-          </button>
+        {indoorNpcs.length > 0 && (
+          <div className="flex items-center gap-1.5 text-[10px] text-[#C8D4DC] border-t border-[#334654]/50 pt-1 overflow-hidden">
+            <Users className="w-3 h-3 text-[#56C27D] shrink-0" />
+            <span className="truncate">
+              Di ruangan: {indoorNpcs.slice(0, 4).map((n) => n.name).join(', ')}
+              {indoorNpcs.length > 4 ? ` +${indoorNpcs.length - 4} lainnya` : ''}
+            </span>
+          </div>
         )}
-
-        {canCraftInside && (
-          <button
-            type="button"
-            onClick={() => {
-              onExitInterior();
-              onOpenSheet(WorldSheet.CRAFTING);
-            }}
-            className="w-full h-11 rounded-xl border border-[#3B4D5C] hover:border-[#D9AD5B] text-[#F2ECE0] font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Wrench className="w-4 h-4 text-[#D9AD5B]" />
-            Gunakan Meja Rakit / Tungku
-          </button>
-        )}
-
-        {isMarket && (
-          <button
-            type="button"
-            onClick={() => {
-              onExitInterior();
-              onOpenSheet(WorldSheet.MARKET);
-            }}
-            className="w-full h-11 rounded-xl border border-[#3B4D5C] hover:border-[#D9AD5B] text-[#F2ECE0] font-semibold text-sm flex items-center justify-center gap-2 cursor-pointer"
-          >
-            <Store className="w-4 h-4 text-[#D9AD5B]" />
-            Buka Bursa Dagang
-          </button>
-        )}
-
-        <button
-          type="button"
-          onClick={onExitInterior}
-          className="w-full h-11 rounded-xl border border-[#3B4D5C] hover:border-[#D9AD5B] text-[#F2ECE0] font-semibold text-sm cursor-pointer"
-        >
-          Keluar Bangunan
-        </button>
       </div>
     </div>
   );

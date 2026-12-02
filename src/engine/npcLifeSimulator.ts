@@ -9,6 +9,7 @@ import {
   NpcAppearance,
   NpcEntity,
   NpcLodTier,
+  NpcMovementState,
   OCCUPATION_INFO,
   Occupation,
   Personality,
@@ -22,6 +23,15 @@ import {
   getTimeHour,
 } from '../model/worldModels';
 import { DiseaseStage, HumanLifecycleStage } from '../model/lifeModels';
+import {
+  ExteriorActivitySlot,
+  ExteriorSlotRole,
+  getBuildingDoorWorldSpot,
+  getBuildingExteriorSlots,
+  getGuardPatrolWaypoints,
+  getPlazaSocialSlots,
+  isEnterableBuilding,
+} from './buildingInteriorSystem';
 import { DISEASE_CATALOG } from './DiseaseEngine';
 import { EconomyEngine } from './economyEngine';
 import {
@@ -33,14 +43,24 @@ import {
   selectUtilityActionWithHysteresis,
 } from './livingMythosMath';
 import { NavigationEngine } from './navigationEngine';
-import { SeededRandom } from './prng';
+import { SeededRandom, hashString } from './prng';
 import { TerrainEngine } from './terrainEngine';
+
+export interface NpcMovementDiagnostics {
+  stuckRecoveries: number;
+  crowdAvoidanceAdjustments: number;
+  indoorEntries: number;
+  indoorExits: number;
+  repathsTriggered: number;
+  slotReservations: number;
+}
 
 export interface NpcTickResult {
   npcs: NpcEntity[];
   economy: SettlementEconomy;
   regions: SettlementRegion[];
   events: string[];
+  diagnostics?: NpcMovementDiagnostics;
 }
 
 function getUtilityWeightsForOccupation(occupation: Occupation): UtilityRoleWeights {
@@ -66,10 +86,14 @@ function actionLabelToUtilityId(actionText: string): string {
   if (actionText.includes('Klinik') || actionText.includes('Sakit') || actionText.includes('Berteduh')) {
     return 'SHELTER_OR_CLINIC';
   }
-  if (actionText.includes('Beristirahat di Rumah') || actionText.includes('Tidur Memulihkan Energi')) {
+  if (
+    actionText.includes('Beristirahat di Rumah') ||
+    actionText.includes('Tidur') ||
+    actionText.includes('Sarapan')
+  ) {
     return 'REST';
   }
-  if (actionText.includes('Bersosialisasi')) {
+  if (actionText.includes('Bersosialisasi') || actionText.includes('Berkumpul di')) {
     return 'EAT_OR_SOCIAL';
   }
   if (actionText.includes('Masa Pensiun') || actionText.includes('Berjalan-jalan')) {
@@ -81,7 +105,43 @@ function actionLabelToUtilityId(actionText: string): string {
 function lerpAngleDeg(fromDeg: number, toDeg: number, factor: number): number {
   let diff = ((toDeg - fromDeg + 540) % 360) - 180;
   if (diff < -180) diff += 360;
-  return fromDeg + diff * Math.max(0, Math.min(1, factor));
+  return ((fromDeg + diff * Math.max(0, Math.min(1, factor))) % 360 + 360) % 360;
+}
+
+function getIndividualScheduleOffsetHours(npcId: string): number {
+  const h = Math.abs(hashString(npcId));
+  // Deterministic -0.55h to +0.55h (-33 to +33 min) individual daily rhythm variation
+  return ((h % 67) - 33) / 60;
+}
+
+function normalizeAdjustedHour(rawMinuteOfDay: number, offsetHours: number): number {
+  const h = (rawMinuteOfDay / 60 + offsetHours) % 24;
+  return h < 0 ? h + 24 : h;
+}
+
+interface PlannedNpcIntent {
+  cur: NpcEntity;
+  lodTier: NpcLodTier;
+  destX: number;
+  destZ: number;
+  desiredFacingDeg: number | null;
+  assignedSlotId: string | null;
+  actionText: string;
+  wantsIndoorsBuildingId: string | null;
+  exitingFromBuildingId: string | null;
+  isSleepOrRest: boolean;
+  isHomeBound: boolean;
+  newEnergy: number;
+  newHunger: number;
+  newSocial: number;
+  coins: number;
+  nextSkill: number;
+  nextMemory: string[];
+  caravanIdx: number;
+  patrolIndex: number;
+  patrolWaitTimer: number;
+  activityDwellTimer: number;
+  baseMaxSpeed: number;
 }
 
 export const NpcLifeSimulator = {
@@ -173,9 +233,19 @@ export const NpcLifeSimulator = {
       regionDangerByRegionId = {},
     } = params;
 
+    const safeDt = Math.max(0.016, Math.min(1.5, dtSeconds));
     const stepSeed =
       Math.floor((time.year * 120 + time.day) * 1440 + time.minuteOfDay) + npcs.length * 31;
     const rng = params.rng ?? new SeededRandom(stepSeed || 1337);
+
+    const diagnostics: NpcMovementDiagnostics = {
+      stuckRecoveries: 0,
+      crowdAvoidanceAdjustments: 0,
+      indoorEntries: 0,
+      indoorExits: 0,
+      repathsTriggered: 0,
+      slotReservations: 0,
+    };
 
     let curEconomy = economy;
     let food = economy.foodSupply;
@@ -184,6 +254,11 @@ export const NpcLifeSimulator = {
     let ore = economy.oreSupply;
     let treasury = economy.treasury;
     const events: string[] = [];
+
+    const buildingById = new Map<string, Building>();
+    for (const b of buildings) {
+      buildingById.set(b.id, b);
+    }
 
     const findBuilding = (type: BuildingType, regionId?: string): Building | undefined =>
       (regionId ? buildings.find((b) => b.type === type && b.regionId === regionId) : undefined) ??
@@ -198,39 +273,153 @@ export const NpcLifeSimulator = {
     const dock = findBuilding(BuildingType.DOCK, 'reg_oakhaven');
     const forge = findBuilding(BuildingType.FORGE, 'reg_ironcrest');
     const clinic = findBuilding(BuildingType.CLINIC, 'reg_everdale');
+    const everdaleInn = findBuilding(BuildingType.INN, 'reg_everdale');
 
-    const spotOf = (bld: Building, lateral = 0, extra = 1.0): [number, number] =>
+    const spotOf = (bld: Building, lateral = 0, extra = 1.1): [number, number] =>
       TerrainEngine.getSafeBuildingApproachSpot(bld, buildings, roads, lateral, extra);
+
+    // Pre-cache exterior activity slots per building & plaza for unique non-overlapping assignment
+    const buildingSlotsCache = new Map<string, ExteriorActivitySlot[]>();
+    const getSlotsForBuilding = (bld: Building): ExteriorActivitySlot[] => {
+      let slots = buildingSlotsCache.get(bld.id);
+      if (!slots) {
+        slots = getBuildingExteriorSlots(bld, buildings, roads);
+        buildingSlotsCache.set(bld.id, slots);
+      }
+      return slots;
+    };
+
+    const plazaSlotsCache = new Map<string, ExteriorActivitySlot[]>();
+    const getSlotsForPlaza = (regionKey: string, cx: number, cz: number): ExteriorActivitySlot[] => {
+      let slots = plazaSlotsCache.get(regionKey);
+      if (!slots) {
+        slots = getPlazaSocialSlots(cx, cz, buildings, roads, regionKey);
+        plazaSlotsCache.set(regionKey, slots);
+      }
+      return slots;
+    };
+
+    const guardPatrolCache = new Map<string, Array<[number, number]>>();
+    const getPatrolForRegion = (regionId: string, cx: number, cz: number): Array<[number, number]> => {
+      let pts = guardPatrolCache.get(regionId);
+      if (!pts) {
+        pts = getGuardPatrolWaypoints(regionId, cx, cz, buildings, roads);
+        guardPatrolCache.set(regionId, pts);
+      }
+      return pts;
+    };
+
+    // Unique slot reservation registry for this tick (no two NPCs share one slot!)
+    const reservedSlots = new Set<string>();
+    const reserveSlotFromPool = (
+      pool: ExteriorActivitySlot[],
+      preferredRoles: ExteriorSlotRole[],
+      previousSlotId: string | null | undefined,
+      npcHash: number
+    ): ExteriorActivitySlot | null => {
+      if (pool.length === 0) return null;
+
+      // Keep current slot if still matches one of the preferred roles and isn't taken
+      if (previousSlotId) {
+        const existing = pool.find(
+          (s) => s.slotId === previousSlotId && preferredRoles.includes(s.role)
+        );
+        if (existing && !reservedSlots.has(existing.slotId)) {
+          reservedSlots.add(existing.slotId);
+          diagnostics.slotReservations++;
+          return existing;
+        }
+      }
+
+      // Search preferred roles in priority order with deterministic start offset
+      for (const role of preferredRoles) {
+        const matching = pool.filter((s) => s.role === role);
+        for (let i = 0; i < matching.length; i++) {
+          const candidate = matching[(npcHash + i) % matching.length];
+          if (!reservedSlots.has(candidate.slotId)) {
+            reservedSlots.add(candidate.slotId);
+            diagnostics.slotReservations++;
+            return candidate;
+          }
+        }
+      }
+
+      // Fallback to any free slot in pool
+      for (let i = 0; i < pool.length; i++) {
+        const candidate = pool[(npcHash + i) % pool.length];
+        if (!reservedSlots.has(candidate.slotId)) {
+          reservedSlots.add(candidate.slotId);
+          diagnostics.slotReservations++;
+          return candidate;
+        }
+      }
+
+      // Overflow ring around first slot so even 30 NPCs at 1 building never share identical (x, z)
+      const anchor = pool[0];
+      const overflowIdx = reservedSlots.size + (npcHash % 7);
+      const angle = overflowIdx * 1.15;
+      const radius = 1.65 + (overflowIdx % 4) * 0.65;
+      const ox = anchor.x + Math.cos(angle) * radius;
+      const oz = anchor.z + Math.sin(angle) * radius;
+      const [sx, sz] = NavigationEngine.isWalkablePoint(ox, oz, buildings, roads, 0.4)
+        ? [ox, oz]
+        : NavigationEngine.findNearestWalkablePoint(ox, oz, buildings, roads, 8);
+      const overflowId = `${anchor.buildingId}:overflow_${overflowIdx}`;
+      reservedSlots.add(overflowId);
+      diagnostics.slotReservations++;
+      return {
+        slotId: overflowId,
+        buildingId: anchor.buildingId,
+        role: preferredRoles[0] ?? 'QUEUE',
+        x: sx,
+        z: sz,
+        facingDeg: anchor.facingDeg,
+      };
+    };
 
     const sunMarket = findBuilding(BuildingType.MARKET, 'reg_sunmeadow');
     const coralMarket = findBuilding(BuildingType.MARKET, 'reg_coralbay');
     const frostForge = findBuilding(BuildingType.FORGE, 'reg_frostpeak');
+    const greenWorkshop = findBuilding(BuildingType.WORKSHOP, 'reg_greenheart');
+    const silverForge = findBuilding(BuildingType.FORGE, 'reg_silverpeak');
+    const solMarket = findBuilding(BuildingType.MARKET, 'reg_solhaven');
 
     const caravanStopSpecs: Array<{ name: string; pos: [number, number] }> = [
-      { name: 'Pasar Everdale', pos: market ? spotOf(market, 0, 1.1) : [18, -10] },
-      { name: 'Pelabuhan Oakhaven', pos: dock ? spotOf(dock, 0, 1.1) : [-34, 14] },
-      { name: 'Pos Tambang Ironcrest', pos: forge ? spotOf(forge, 0, 1.1) : [58, -14] },
+      { name: 'Pasar Everdale', pos: market ? spotOf(market, 0, 1.3) : [18, -10] },
+      { name: 'Pelabuhan Oakhaven', pos: dock ? spotOf(dock, 0, 1.3) : [-34, 14] },
+      { name: 'Pos Tambang Ironcrest', pos: forge ? spotOf(forge, 0, 1.3) : [58, -14] },
     ];
     if (sunMarket) {
-      caravanStopSpecs.push({ name: 'Pasar Sunmeadow', pos: spotOf(sunMarket, 0, 1.1) });
+      caravanStopSpecs.push({ name: 'Pasar Sunmeadow', pos: spotOf(sunMarket, 0, 1.3) });
     }
     if (coralMarket) {
-      caravanStopSpecs.push({ name: 'Teluk Coralbay', pos: spotOf(coralMarket, 0, 1.1) });
+      caravanStopSpecs.push({ name: 'Teluk Coralbay', pos: spotOf(coralMarket, 0, 1.3) });
     }
     if (frostForge) {
-      caravanStopSpecs.push({ name: 'Benteng Frostpeak', pos: spotOf(frostForge, 0, 1.1) });
+      caravanStopSpecs.push({ name: 'Benteng Frostpeak', pos: spotOf(frostForge, 0, 1.3) });
+    }
+    if (greenWorkshop) {
+      caravanStopSpecs.push({ name: 'Hutan Purba Greenheart', pos: spotOf(greenWorkshop, 0, 1.3) });
+    }
+    if (silverForge) {
+      caravanStopSpecs.push({ name: 'Dataran Tinggi Silverpeak', pos: spotOf(silverForge, 0, 1.3) });
+    }
+    if (solMarket) {
+      caravanStopSpecs.push({ name: 'Kota Dagang Solhaven', pos: spotOf(solMarket, 0, 1.3) });
     }
     const caravanStops = caravanStopSpecs.map((s) => s.pos);
 
     const hour = getTimeHour(time);
     let backgroundEvaluationsUsed = 0;
 
-    const updated: NpcEntity[] = npcs.map((npc, idx) => {
+    // PASS 1: Schedule, Utility Decision, Unique Slot Reservation, and Indoor Intent Planning
+    const intents: PlannedNpcIntent[] = npcs.map((npc, idx) => {
       let cur = npc;
+      const npcHash = Math.abs(hashString(cur.id)) + idx;
       const distToPlayer = Math.hypot(cur.x - playerX, cur.z - playerZ);
       const lodTier = distToPlayer <= 54 ? NpcLodTier.FULL : NpcLodTier.BACKGROUND;
 
-      // 1. Aging & life stage progression (delegated to HumanLifeEngine when kernel is active)
+      // 1. Aging & life stage progression
       if (!skipDemographics && dayRolledOver && time.day % 12 === 0) {
         const newAge = cur.ageYears + 1;
         const newStage =
@@ -286,9 +475,12 @@ export const NpcLifeSimulator = {
         newHunger = Math.min(100, newHunger + 48);
       }
 
-      // 3. Utility AI Decision Selection (normalized Need/Economy/Social * (1 - RiskFactor) + 0.05 Hysteresis + Hard Interrupt >= 0.85)
+      // 3. Individualized daily schedule clock (staggered +/- 33 min per villager)
+      const offsetHours = getIndividualScheduleOffsetHours(cur.id);
+      const personalHour = normalizeAdjustedHour(time.minuteOfDay, offsetHours);
+
       const home =
-        buildings.find((b) => b.id === cur.homeBuildingId) ??
+        buildingById.get(cur.homeBuildingId) ??
         buildings.find(
           (b) => b.type === BuildingType.STARTER_HOUSE || b.type === BuildingType.PLAYER_CABIN
         );
@@ -297,16 +489,27 @@ export const NpcLifeSimulator = {
         cur.occupation !== Occupation.GUARD &&
         !cur.isCaravan;
       const wasSleeping =
-        cur.currentAction === 'Beristirahat di Rumah' ||
-        cur.currentAction === 'Tidur Memulihkan Energi';
+        cur.currentAction.includes('Beristirahat di Rumah') ||
+        cur.currentAction.includes('Tidur') ||
+        cur.currentAction.includes('Sarapan');
       const needsRestEnergy = newEnergy < 18 || (wasSleeping && newEnergy < 55);
-      const isSleepTime = (hour >= 22 || hour < 6 || needsRestEnergy) && !cur.isCaravan;
+      const isNightSleepWindow =
+        (personalHour >= 21.6 || personalHour < 5.75 || needsRestEnergy) && !cur.isCaravan;
+      const isMorningPrepWindow =
+        personalHour >= 5.75 && personalHour < 6.85 && !cur.isCaravan && cur.occupation !== Occupation.GUARD;
+      const isEveningSocialWindow =
+        personalHour >= 17.0 && personalHour < 21.1 && !cur.isCaravan;
+      const isMiddayBreakWindow =
+        personalHour >= 12.15 &&
+        personalHour < 13.05 &&
+        !cur.isCaravan &&
+        cur.occupation !== Occupation.GUARD;
+
       const assignedAsBuilder = activeProject?.assignedWorkerIds.includes(cur.id) === true;
       let caravanIdx = cur.caravanRouteIndex;
-
-      let destX: number;
-      let destZ: number;
-      let actionText: string;
+      let patrolIndex = cur.patrolIndex ?? (npcHash % 5);
+      let patrolWaitTimer = Math.max(0, (cur.patrolWaitTimer ?? 0) - safeDt);
+      let activityDwellTimer = Math.max(0, (cur.activityDwellTimer ?? 0) - safeDt);
 
       const isInfected = cur.diseaseState?.stage === DiseaseStage.INFECTED;
       const isIsolated = Boolean(cur.diseaseState?.isolated);
@@ -314,17 +517,12 @@ export const NpcLifeSimulator = {
         (cur.detailedLifeStage === HumanLifecycleStage.ELDERLY ||
           cur.occupation === Occupation.UNEMPLOYED) &&
         !cur.isCaravan;
-      const lateralSlot = ((idx % 3) - 1) * 0.85;
 
       const regionRisk = clamp(regionDangerByRegionId[cur.homeRegionId] ?? 0.06, 0, 0.85);
-      const outdoorRisk = clamp(
-        (isStormShelter ? 0.68 : 0.05) + regionRisk,
-        0,
-        0.9
-      );
+      const outdoorRisk = clamp((isStormShelter ? 0.68 : 0.05) + regionRisk, 0, 0.9);
       const criticalNeedUrgency = Math.max(
         isIsolated || isInfected || isStormShelter ? 0.96 : 0,
-        isSleepTime ? 0.91 : 0,
+        isNightSleepWindow ? 0.91 : 0,
         (100 - newEnergy) / 100
       );
 
@@ -351,411 +549,379 @@ export const NpcLifeSimulator = {
           },
           {
             id: 'REST',
-            needUrgency: isSleepTime ? 0.91 : clamp((100 - newEnergy) / 100, 0, 1),
+            needUrgency: isNightSleepWindow
+              ? 0.91
+              : isMorningPrepWindow
+                ? 0.72
+                : clamp((100 - newEnergy) / 100, 0, 1),
             economicGain: 0,
-            socialNorm: hour >= 22 || hour < 6 ? 0.92 : 0.18,
+            socialNorm: isNightSleepWindow || isMorningPrepWindow ? 0.9 : 0.18,
             riskFactor: 0.02,
-            isSurvivalAction: isSleepTime || newEnergy < 25,
+            isSurvivalAction: isNightSleepWindow || newEnergy < 25,
           },
           {
             id: 'EAT_OR_SOCIAL',
-            needUrgency: clamp((100 - newSocial) / 100, 0, 1) * (hour >= 17 && hour <= 20 ? 1.15 : 0.65),
-            economicGain: 0.08,
-            socialNorm: hour >= 17 && hour <= 20 ? 0.92 : newSocial < 32 ? 0.86 : 0.35,
-            riskFactor: clamp(outdoorRisk * 0.6, 0, 0.75),
+            needUrgency: isMiddayBreakWindow
+              ? 0.62
+              : clamp(((100 - newSocial) * 0.65 + (100 - newHunger) * 0.35) / 100, 0, 1),
+            economicGain: 0.15,
+            socialNorm: isEveningSocialWindow ? 0.88 : isMiddayBreakWindow ? 0.7 : 0.22,
+            riskFactor: outdoorRisk * 0.7,
           },
           {
             id: 'RETIRE_LEISURE',
-            needUrgency: isRetired ? 0.68 : 0.05,
+            needUrgency: isRetired ? 0.52 : 0.02,
             economicGain: 0.05,
-            socialNorm: isRetired ? 0.86 : 0.12,
-            riskFactor: 0.04,
+            socialNorm: isRetired ? 0.88 : 0.05,
+            riskFactor: outdoorRisk * 0.5,
           },
           {
             id: 'WORK',
-            needUrgency: assignedAsBuilder || cur.isCaravan ? 0.35 : 0.15,
-            economicGain: isRetired ? 0.02 : assignedAsBuilder || cur.isCaravan ? 0.95 : 0.88,
-            socialNorm: isRetired ? 0.08 : 0.74,
-            riskFactor: cur.occupation === Occupation.GUARD ? regionRisk * 0.25 : outdoorRisk,
+            needUrgency: clamp(newEnergy / 100, 0.2, 0.85),
+            economicGain: isRetired ? 0.05 : assignedAsBuilder ? 0.96 : 0.86,
+            socialNorm:
+              isNightSleepWindow || isMorningPrepWindow
+                ? 0.12
+                : isEveningSocialWindow
+                  ? 0.25
+                  : 0.9,
+            riskFactor: cur.occupation === Occupation.GUARD ? outdoorRisk * 0.25 : outdoorRisk,
           },
         ];
 
-        const utilityOutcome = selectUtilityActionWithHysteresis({
+        const utilitySelection = selectUtilityActionWithHysteresis({
           candidates,
           weights: getUtilityWeightsForOccupation(cur.occupation),
           currentActionId: previousActionId,
-          criticalNeedUrgency,
+          criticalNeedUrgency: Math.max((100 - newEnergy) / 100, (100 - newHunger) / 100),
         });
-        chosenActionId = utilityOutcome.chosenId;
+        chosenActionId = utilitySelection.chosenId;
       }
 
-      const regFarm = findBuilding(BuildingType.FARM, cur.homeRegionId) ?? farm;
-      const regMarket = findBuilding(BuildingType.MARKET, cur.homeRegionId) ?? market;
-      const regQuarry = findBuilding(BuildingType.QUARRY, cur.homeRegionId) ?? quarry;
-      const regWorkshop = findBuilding(BuildingType.WORKSHOP, cur.homeRegionId) ?? workshop;
-      const regWell = findBuilding(BuildingType.WELL, cur.homeRegionId) ?? well;
-      const regGuardhouse = findBuilding(BuildingType.GUARDHOUSE, cur.homeRegionId) ?? guardhouse;
-      const regDock = findBuilding(BuildingType.DOCK, cur.homeRegionId) ?? dock;
-      const regForge = findBuilding(BuildingType.FORGE, cur.homeRegionId) ?? forge;
-      const regClinic = findBuilding(BuildingType.CLINIC, cur.homeRegionId) ?? clinic;
-      const regSpire = findBuilding(BuildingType.AETHER_SPIRE, cur.homeRegionId);
-      const regInn = findBuilding(BuildingType.INN, cur.homeRegionId);
-      const regCenter = regions.find((r) => r.id === cur.homeRegionId);
+      let destX = cur.workSpotX;
+      let destZ = cur.workSpotZ;
+      let desiredFacingDeg: number | null = null;
+      let assignedSlotId: string | null = null;
+      let actionText = cur.currentAction;
+      let wantsIndoorsBuildingId: string | null = null;
+      let isSleepOrRest = false;
+      let isHomeBound = false;
 
-      if (chosenActionId === 'SHELTER_OR_CLINIC' && (isIsolated || isInfected)) {
-        const shelter = regClinic ?? home;
-        if (shelter) {
-          [destX, destZ] = spotOf(shelter, lateralSlot, 1.0);
-        } else {
-          destX = cur.x;
-          destZ = cur.z;
+      const assignBuildingSlot = (
+        bld: Building | undefined,
+        roles: ExteriorSlotRole[],
+        fallbackX: number,
+        fallbackZ: number
+      ): void => {
+        if (!bld) {
+          destX = fallbackX;
+          destZ = fallbackZ;
+          return;
         }
-        actionText = regClinic ? 'Dirawat & Isolasi di Klinik Herbal' : 'Beristirahat Sakit di Rumah';
-      } else if (chosenActionId === 'REST' && home) {
-        [destX, destZ] = spotOf(home, lateralSlot, 0.95);
-        actionText =
-          hour >= 22 || hour < 6 ? 'Beristirahat di Rumah' : 'Tidur Memulihkan Energi';
-      } else if (chosenActionId === 'SHELTER_OR_CLINIC' && home) {
-        [destX, destZ] = spotOf(home, lateralSlot, 0.95);
-        actionText = 'Berteduh dari Badai Petir';
-      } else if (assignedAsBuilder && activeProject) {
-        const slotOffset = activeProject.assignedWorkerIds.indexOf(cur.id) === 0 ? -2.2 : 2.2;
-        destX = activeProject.x + slotOffset;
-        destZ = activeProject.z + 2.2;
-        actionText = `Membangun ${activeProject.targetName}`;
-      } else if (chosenActionId === 'RETIRE_LEISURE' || isRetired) {
-        const porch = home ?? regWell;
-        if (porch) {
-          [destX, destZ] = spotOf(porch, lateralSlot, 1.25);
+        const slot = reserveSlotFromPool(getSlotsForBuilding(bld), roles, cur.assignedSlotId, npcHash);
+        if (slot) {
+          destX = slot.x;
+          destZ = slot.z;
+          desiredFacingDeg = slot.facingDeg;
+          assignedSlotId = slot.slotId;
         } else {
-          destX = regCenter?.centerX ?? 18;
-          destZ = (regCenter?.centerZ ?? 0) + 3.0;
+          const [sx, sz] = spotOf(bld, 0, 1.2);
+          destX = sx;
+          destZ = sz;
         }
-        actionText = 'Menikmati Masa Pensiun';
+      };
+
+      const targetDoorForIndoorEntry = (bld: Building): void => {
+        const door = getBuildingDoorWorldSpot(bld);
+        destX = door.approachX;
+        destZ = door.approachZ;
+        desiredFacingDeg = door.facingDeg;
+        assignedSlotId = `${bld.id}:door_entry`;
+        wantsIndoorsBuildingId = bld.id;
+      };
+
+      const homeReg = regions.find((r) => r.id === cur.homeRegionId);
+      const regCenterX = homeReg?.centerX ?? TerrainEngine.VILLAGE_CENTER_X;
+      const regCenterZ = homeReg?.centerZ ?? TerrainEngine.VILLAGE_CENTER_Z;
+      const localInn = findBuilding(BuildingType.INN, cur.homeRegionId) ?? everdaleInn;
+      const localMarket = findBuilding(BuildingType.MARKET, cur.homeRegionId) ?? market;
+      const localFarm = findBuilding(BuildingType.FARM, cur.homeRegionId) ?? farm;
+      const localWorkshop = findBuilding(BuildingType.WORKSHOP, cur.homeRegionId) ?? workshop;
+      const localForge = findBuilding(BuildingType.FORGE, cur.homeRegionId) ?? forge ?? localWorkshop;
+      const localGuardhouse = findBuilding(BuildingType.GUARDHOUSE, cur.homeRegionId) ?? guardhouse;
+      const localClinic = findBuilding(BuildingType.CLINIC, cur.homeRegionId) ?? clinic;
+
+      // Resolve concrete target destination & indoor/outdoor intent
+      if (isIsolated || (isInfected && localClinic) || chosenActionId === 'SHELTER_OR_CLINIC') {
+        const shelter = isIsolated || isInfected ? (localClinic ?? home) : home;
+        if (shelter && isEnterableBuilding(shelter)) {
+          targetDoorForIndoorEntry(shelter);
+        } else {
+          assignBuildingSlot(shelter, ['REST', 'DOOR_ENTRY'], cur.workSpotX, cur.workSpotZ);
+        }
+        isHomeBound = true;
+        isSleepOrRest = true;
+        actionText = isIsolated
+          ? 'Karantina Pemulihan di Klinik'
+          : isInfected
+            ? 'Sakit — Berobat di Klinik'
+            : 'Berteduh dari Badai di Dalam Rumah';
+        newEnergy = Math.min(100, newEnergy + gameMinutesElapsed * 0.22);
       } else if (cur.isCaravan) {
-        const stopSpec = caravanStopSpecs[caravanIdx % caravanStopSpecs.length];
-        destX = stopSpec.pos[0];
-        destZ = stopSpec.pos[1];
-        actionText = `Karavan Dagang ke ${stopSpec.name}`;
-      } else if (chosenActionId === 'EAT_OR_SOCIAL' || (hour >= 17 && hour <= 20) || newSocial < 32) {
-        if (regInn && idx % 2 === 0) {
-          [destX, destZ] = spotOf(regInn, lateralSlot, 1.15);
-          actionText = `Berkumpul di ${regInn.name}`;
-        } else {
-          const hxBase = regCenter?.centerX ?? regWell?.x ?? TerrainEngine.VILLAGE_CENTER_X;
-          const hzBase = regCenter?.centerZ ?? regWell?.z ?? TerrainEngine.VILLAGE_CENTER_Z;
-          const angle = idx * 0.9 + time.minuteOfDay * 0.01;
-          destX = hxBase + Math.cos(angle) * 3.6;
-          destZ = hzBase + Math.sin(angle) * 3.6;
-          actionText = 'Bersosialisasi dengan Warga';
-        }
-      } else if (cur.homeRegionId === 'reg_oakhaven') {
-        if (cur.occupation === Occupation.WOODCUTTER) {
-          if (regWorkshop) [destX, destZ] = spotOf(regWorkshop, lateralSlot, 1.0);
-          else {
-            destX = -47;
-            destZ = 26;
+        const stop = caravanStops[caravanIdx % caravanStops.length];
+        const stopName = caravanStopSpecs[caravanIdx % caravanStopSpecs.length]?.name ?? 'Pos Niaga';
+        if (Math.hypot(cur.x - stop[0], cur.z - stop[1]) < 3.4) {
+          if (activityDwellTimer <= 0) {
+            caravanIdx = (caravanIdx + 1) % caravanStops.length;
+            activityDwellTimer = 6.0;
+            treasury += 4;
+            coins += 4;
           }
-          actionText = 'Mengolah Kayu Oakhaven';
-        } else if (cur.occupation === Occupation.GUARD) {
-          if (regGuardhouse) [destX, destZ] = spotOf(regGuardhouse, lateralSlot, 1.1);
-          else {
-            destX = -35;
-            destZ = 18;
+        }
+        const nextStop = caravanStops[caravanIdx % caravanStops.length];
+        destX = nextStop[0];
+        destZ = nextStop[1];
+        actionText = `Karavan Niaga menuju ${stopName}`;
+      } else if (isNightSleepWindow || isMorningPrepWindow || chosenActionId === 'REST') {
+        isHomeBound = true;
+        isSleepOrRest = true;
+        if (home && isEnterableBuilding(home)) {
+          targetDoorForIndoorEntry(home);
+        } else {
+          assignBuildingSlot(home, ['REST', 'DOOR_ENTRY'], cur.workSpotX, cur.workSpotZ);
+        }
+        if (isMorningPrepWindow && !needsRestEnergy) {
+          actionText = 'Sarapan & Bersiap di Rumah';
+        } else if (cur.insideBuildingId === home?.id) {
+          actionText = needsRestEnergy ? 'Tidur Memulihkan Energi' : 'Beristirahat di Rumah';
+        } else {
+          actionText = 'Berjalan Pulang ke Rumah';
+        }
+      } else if (assignedAsBuilder && activeProject) {
+        const buildAngle = (npcHash % 6) * (Math.PI / 3);
+        destX = activeProject.x + Math.cos(buildAngle) * 2.55;
+        destZ = activeProject.z + Math.sin(buildAngle) * 2.55;
+        actionText = `Membangun ${activeProject.targetName}`;
+      } else if (
+        cur.lifeStage === LifeStage.CHILD ||
+        cur.lifeStage === LifeStage.STUDENT ||
+        cur.occupation === Occupation.STUDENT
+      ) {
+        if (personalHour >= 8.0 && personalHour <= 13.5) {
+          const studyBld = well ?? localGuardhouse ?? home;
+          assignBuildingSlot(studyBld, ['SOCIAL', 'QUEUE', 'WORK'], regCenterX + 2.5, regCenterZ + 2.5);
+          actionText = 'Belajar & Mengamati Desa';
+        } else if (isEveningSocialWindow && home && isEnterableBuilding(home) && personalHour >= 19.2) {
+          isHomeBound = true;
+          targetDoorForIndoorEntry(home);
+          actionText = 'Pulang Belajar di Rumah';
+        } else {
+          assignBuildingSlot(home, ['SOCIAL', 'REST', 'DOOR_ENTRY'], cur.workSpotX, cur.workSpotZ);
+          actionText = 'Bermain di Halaman Rumah';
+        }
+      } else if (chosenActionId === 'RETIRE_LEISURE' || isRetired) {
+        if (personalHour >= 17.5 && localInn && isEnterableBuilding(localInn) && npcHash % 2 === 0) {
+          targetDoorForIndoorEntry(localInn);
+          actionText = `Berkumpul di ${localInn.name}`;
+        } else if (personalHour >= 9.0 && personalHour <= 16.5) {
+          const plazaSlots = getSlotsForPlaza(cur.homeRegionId, regCenterX, regCenterZ);
+          const slot = reserveSlotFromPool(plazaSlots, ['SOCIAL'], cur.assignedSlotId, npcHash);
+          if (slot) {
+            destX = slot.x;
+            destZ = slot.z;
+            desiredFacingDeg = slot.facingDeg;
+            assignedSlotId = slot.slotId;
+          } else {
+            destX = regCenterX + 3.2;
+            destZ = regCenterZ + 2.5;
           }
-          actionText = 'Menjaga Dermaga Oakhaven';
-        } else if (regDock) {
-          [destX, destZ] = spotOf(regDock, lateralSlot, 1.0);
-          actionText = 'Mengelola Dermaga Sungai';
+          actionText = 'Menikmati Masa Pensiun';
+        } else if (home && isEnterableBuilding(home)) {
+          isHomeBound = true;
+          targetDoorForIndoorEntry(home);
+          actionText = 'Beristirahat di Rumah';
         } else {
-          destX = -34;
-          destZ = 18;
-          actionText = 'Mengelola Dermaga Sungai';
+          assignBuildingSlot(home, ['REST', 'SOCIAL'], cur.workSpotX, cur.workSpotZ);
+          actionText = 'Menikmati Masa Pensiun';
         }
-      } else if (cur.homeRegionId === 'reg_ironcrest' || cur.homeRegionId === 'reg_frostpeak') {
-        const regName = cur.homeRegionId === 'reg_frostpeak' ? 'Frostpeak' : 'Ironcrest';
-        if (cur.occupation === Occupation.BLACKSMITH && regForge) {
-          [destX, destZ] = spotOf(regForge, lateralSlot, 1.0);
-          actionText = `Menempa Baja ${regName}`;
-        } else if (cur.occupation === Occupation.GUARD && regGuardhouse) {
-          const patrolAngle = time.minuteOfDay * 0.025 + idx;
-          destX = regGuardhouse.x + Math.cos(patrolAngle) * 7.5;
-          destZ = regGuardhouse.z + Math.sin(patrolAngle) * 7.5;
-          actionText = `Berpatroli Menjaga ${regName}`;
-        } else if (regQuarry) {
-          [destX, destZ] = spotOf(regQuarry, lateralSlot, 1.0);
-          actionText = `Menambang Bijih ${regName}`;
+      } else if (
+        chosenActionId === 'EAT_OR_SOCIAL' ||
+        isEveningSocialWindow ||
+        isMiddayBreakWindow
+      ) {
+        // Staggered evening social split: some enter Inn/Tavern, some gather in static plaza clusters, some visit Market
+        const socialChoice = npcHash % 5;
+        if (localInn && isEnterableBuilding(localInn) && (socialChoice === 0 || socialChoice === 1)) {
+          targetDoorForIndoorEntry(localInn);
+          actionText = `Berkumpul di ${localInn.name}`;
+        } else if (localMarket && socialChoice === 2 && personalHour < 19.5) {
+          assignBuildingSlot(localMarket, ['QUEUE', 'SOCIAL'], regCenterX + 3.0, regCenterZ - 2.0);
+          actionText = 'Berbelanja & Bersosialisasi di Pasar';
         } else {
-          destX = (regCenter?.centerX ?? 58) + 6;
-          destZ = (regCenter?.centerZ ?? -14) + 2;
-          actionText = `Menambang Bijih ${regName}`;
+          const plazaSlots = getSlotsForPlaza(cur.homeRegionId, regCenterX, regCenterZ);
+          const slot = reserveSlotFromPool(plazaSlots, ['SOCIAL'], cur.assignedSlotId, npcHash);
+          if (slot) {
+            destX = slot.x;
+            destZ = slot.z;
+            desiredFacingDeg = slot.facingDeg;
+            assignedSlotId = slot.slotId;
+          } else {
+            destX = regCenterX + 3.5;
+            destZ = regCenterZ + 2.5;
+          }
+          actionText = isMiddayBreakWindow
+            ? 'Istirahat Siang & Makan Bersama'
+            : 'Bersosialisasi di Alun-Alun';
         }
+        newSocial = Math.min(100, newSocial + gameMinutesElapsed * 0.25);
       } else {
+        // Active Profession Workday Routines (06:50 - 17:00)
         switch (cur.occupation) {
-          case Occupation.FARMER:
-            if (regFarm) [destX, destZ] = spotOf(regFarm, lateralSlot, 0.95);
-            else {
-              destX = (regCenter?.centerX ?? 18) - 6;
-              destZ = (regCenter?.centerZ ?? 0) + 6;
+          case Occupation.FARMER: {
+            if (localFarm) {
+              assignBuildingSlot(localFarm, ['WORK', 'QUEUE'], cur.workSpotX, cur.workSpotZ);
+            } else {
+              destX = cur.workSpotX;
+              destZ = cur.workSpotZ;
             }
-            actionText = `Mengelola Ladang ${regCenter?.name ?? 'Lembah'}`;
+            actionText =
+              personalHour < 11.5 ? 'Menggarap Ladang Pagi' : 'Merawat & Memanen Ladang';
             break;
-          case Occupation.WOODCUTTER:
-            if (regWorkshop) [destX, destZ] = spotOf(regWorkshop, lateralSlot, 0.95);
-            else {
-              destX = (regCenter?.centerX ?? 18) - 12;
-              destZ = (regCenter?.centerZ ?? 0) - 12;
+          }
+          case Occupation.BLACKSMITH: {
+            const smithBld = localForge ?? localWorkshop;
+            // Blacksmith spends core forging hours inside the Forge/Workshop, stepping outside occasionally
+            const forgeIndoors =
+              smithBld &&
+              isEnterableBuilding(smithBld) &&
+              ((personalHour >= 8.0 && personalHour < 12.0) ||
+                (personalHour >= 13.5 && personalHour < 16.5));
+            if (forgeIndoors && smithBld) {
+              targetDoorForIndoorEntry(smithBld);
+              actionText = 'Menempa Baja di Dalam Bengkel';
+            } else {
+              assignBuildingSlot(smithBld, ['WORK', 'DOOR_ENTRY'], cur.workSpotX, cur.workSpotZ);
+              actionText = 'Menempa Perkakas & Merapikan Bijih';
             }
-            actionText = `Mengolah Kayu ${regCenter?.name ?? 'Hutan'}`;
             break;
-          case Occupation.MINER:
-            if (regQuarry) [destX, destZ] = spotOf(regQuarry, lateralSlot, 0.95);
-            else {
-              destX = 34;
-              destZ = 1;
+          }
+          case Occupation.MERCHANT: {
+            const shopBld = localMarket;
+            // Merchants alternate tending indoor shop counter & outdoor market stalls
+            const tendIndoors =
+              shopBld &&
+              isEnterableBuilding(shopBld) &&
+              ((npcHash % 2 === 0 && personalHour >= 10.5 && personalHour < 15.0) ||
+                weather === WeatherType.HUJAN);
+            if (tendIndoors && shopBld) {
+              targetDoorForIndoorEntry(shopBld);
+              actionText = 'Melayani Pelanggan di Dalam Toko';
+            } else {
+              assignBuildingSlot(shopBld, ['WORK', 'QUEUE', 'DOOR_ENTRY'], cur.workSpotX, cur.workSpotZ);
+              actionText = 'Berdagang di Pasar Desa';
+            }
+            break;
+          }
+          case Occupation.GUARD: {
+            const patrolPts = getPatrolForRegion(cur.homeRegionId, regCenterX, regCenterZ);
+            const currentPost = patrolPts[patrolIndex % patrolPts.length];
+            const distToPost = Math.hypot(cur.x - currentPost[0], cur.z - currentPost[1]);
+            if (distToPost < 1.35) {
+              if (patrolWaitTimer <= 0) {
+                patrolIndex = (patrolIndex + 1) % patrolPts.length;
+                patrolWaitTimer = 5.5 + (npcHash % 4) * 0.8;
+              }
+            }
+            const activePost = patrolPts[patrolIndex % patrolPts.length];
+            // Offset slightly by guard hash if multiple guards patrol the same post
+            const guardOff = ((npcHash % 3) - 1) * 1.25;
+            destX = activePost[0] + guardOff;
+            destZ = activePost[1];
+            assignedSlotId = `patrol_${cur.homeRegionId}_${patrolIndex}`;
+            actionText =
+              distToPost < 1.5 && patrolWaitTimer > 0.5
+                ? 'Berjaga & Mengamati Jalur Desa'
+                : 'Berpatroli Menjaga Desa';
+            break;
+          }
+          case Occupation.WOODCUTTER: {
+            if (localWorkshop && personalHour >= 14.5) {
+              assignBuildingSlot(localWorkshop, ['WORK', 'QUEUE'], cur.workSpotX, cur.workSpotZ);
+              actionText = 'Mengantar Kayu ke Bengkel';
+            } else {
+              const angle = (npcHash % 8) * 0.78;
+              const wx = cur.workSpotX + Math.cos(angle) * 1.35;
+              const wz = cur.workSpotZ + Math.sin(angle) * 1.35;
+              if (NavigationEngine.isWalkablePoint(wx, wz, buildings, roads, 0.45)) {
+                destX = wx;
+                destZ = wz;
+              } else {
+                destX = cur.workSpotX;
+                destZ = cur.workSpotZ;
+              }
+              actionText = 'Menebang Kayu di Hutan';
+            }
+            break;
+          }
+          case Occupation.MINER: {
+            const mineTarget = quarry ?? forge;
+            if (mineTarget) {
+              assignBuildingSlot(mineTarget, ['WORK', 'QUEUE'], cur.workSpotX, cur.workSpotZ);
+            } else {
+              destX = cur.workSpotX;
+              destZ = cur.workSpotZ;
             }
             actionText = 'Menambang Batu & Bijih';
             break;
-          case Occupation.MERCHANT:
-            if (regMarket) [destX, destZ] = spotOf(regMarket, lateralSlot, 0.95);
-            else if (regClinic) [destX, destZ] = spotOf(regClinic, lateralSlot, 0.95);
-            else {
-              destX = regCenter?.centerX ?? 18;
-              destZ = (regCenter?.centerZ ?? 0) - 5;
-            }
-            actionText = `Berdagang di ${regCenter?.name ?? 'Pasar'}`;
-            break;
-          case Occupation.BLACKSMITH:
-            if (regForge ?? regWorkshop ?? regMarket) {
-              [destX, destZ] = spotOf((regForge ?? regWorkshop ?? regMarket)!, lateralSlot, 0.95);
+          }
+          case Occupation.BUILDER: {
+            if (localWorkshop) {
+              assignBuildingSlot(localWorkshop, ['WORK', 'QUEUE'], cur.workSpotX, cur.workSpotZ);
             } else {
-              destX = 18;
-              destZ = 3;
+              destX = cur.workSpotX;
+              destZ = cur.workSpotZ;
             }
-            actionText = 'Menempa Perkakas';
-            break;
-          case Occupation.GUARD: {
-            const patrolAngle = time.minuteOfDay * 0.025 + idx;
-            const anchorX = regGuardhouse?.x ?? regCenter?.centerX ?? TerrainEngine.VILLAGE_CENTER_X;
-            const anchorZ = regGuardhouse?.z ?? regCenter?.centerZ ?? TerrainEngine.VILLAGE_CENTER_Z;
-            destX = anchorX + Math.cos(patrolAngle) * 10;
-            destZ = anchorZ + Math.sin(patrolAngle) * 10;
-            actionText = `Berpatroli Menjaga ${regCenter?.name ?? 'Desa'}`;
+            actionText = 'Merawat Infrastruktur & Bengkel';
             break;
           }
-          case Occupation.STUDENT:
-            if (regSpire) {
-              [destX, destZ] = spotOf(regSpire, lateralSlot, 1.2);
-              actionText = 'Meneliti Kristal Aether';
-            } else if (regWell) {
-              [destX, destZ] = spotOf(regWell, lateralSlot, 1.2);
-              actionText = 'Belajar & Membantu Warga';
-            } else {
-              destX = regCenter?.centerX ?? 18;
-              destZ = (regCenter?.centerZ ?? 0) + 3;
-              actionText = 'Belajar & Membantu Warga';
-            }
+          default: {
+            assignBuildingSlot(localGuardhouse ?? well ?? home, ['SOCIAL', 'REST'], cur.workSpotX, cur.workSpotZ);
+            actionText = 'Berjalan-jalan di Desa';
             break;
-          case Occupation.BUILDER:
-            if (regMarket ?? regWorkshop) [destX, destZ] = spotOf((regMarket ?? regWorkshop)!, lateralSlot, 1.0);
-            else {
-              destX = regCenter?.centerX ?? 18;
-              destZ = (regCenter?.centerZ ?? 0) + 3;
-            }
-            actionText = 'Memeriksa Infrastruktur';
-            break;
-          default:
-            if (regWell) [destX, destZ] = spotOf(regWell, lateralSlot, 1.2);
-            else {
-              destX = regCenter?.centerX ?? 18;
-              destZ = (regCenter?.centerZ ?? 0) + 3;
-            }
-            actionText = 'Berjalan-jalan Santai';
-            break;
+          }
         }
       }
 
-      const destBuilding = buildings.find((b) =>
-        TerrainEngine.isPointInsideBuilding(destX, destZ, b, 0.3)
-      );
-      if (destBuilding) {
-        [destX, destZ] = spotOf(destBuilding, lateralSlot, 1.0);
+      // Guard against leaving a building when target changed
+      const currentInsideId = cur.insideBuildingId ?? null;
+      let exitingFromBuildingId: string | null = null;
+      if (currentInsideId && wantsIndoorsBuildingId !== currentInsideId) {
+        exitingFromBuildingId = currentInsideId;
       }
 
-      // 4. Grid A* pathfinding + LOD movement + building-interior rescue
-      const trappedInside = buildings.find((b) =>
-        TerrainEngine.isPointInsideBuilding(cur.x, cur.z, b, 0.12)
-      );
-      const distToDest = Math.hypot(destX - cur.x, destZ - cur.z);
-      let nextX = cur.x;
-      let nextZ = cur.z;
-      let waypoints = cur.waypoints;
-      let nextFacingDeg = cur.facingDeg;
+      // Base movement speed by role & urgency
+      const baseMaxSpeed = cur.isCaravan
+        ? 2.85
+        : cur.occupation === Occupation.GUARD
+          ? 2.25
+          : isStormShelter
+            ? 2.65
+            : isRetired
+              ? 1.55
+              : 2.05;
 
-      if (trappedInside && distToDest <= 0.9) {
-        const [ex, ez] = spotOf(trappedInside, lateralSlot, 1.05);
-        const edx = ex - cur.x;
-        const edz = ez - cur.z;
-        const eDist = Math.hypot(edx, edz);
-        if (eDist > 0.05) {
-          const step = Math.min(eDist, 3.0 * dtSeconds);
-          nextX += (edx / eDist) * step;
-          nextZ += (edz / eDist) * step;
-          nextFacingDeg = lerpAngleDeg(cur.facingDeg, (Math.atan2(edx, edz) * 180) / Math.PI, 0.35);
-        }
-      } else if (distToDest > 0.9) {
-        const speed = cur.isCaravan ? 3.1 : isStormShelter ? 3.4 : 2.3;
-        if (lodTier === NpcLodTier.FULL) {
-          const lastWp = waypoints[waypoints.length - 1];
-          const wpBlocked = waypoints.some((w) =>
-            buildings.some((b) => TerrainEngine.isPointInsideBuilding(w[0], w[1], b, 0.15))
-          );
-          const needReplan =
-            waypoints.length === 0 ||
-            wpBlocked ||
-            Math.hypot(lastWp[0] - destX, lastWp[1] - destZ) > 3.5;
-          if (needReplan) {
-            waypoints = NavigationEngine.findPath(cur.x, cur.z, destX, destZ, buildings, roads);
-          }
-          while (
-            waypoints.length > 0 &&
-            Math.hypot(waypoints[0][0] - cur.x, waypoints[0][1] - cur.z) < 1.05
-          ) {
-            waypoints = waypoints.slice(1);
-          }
-          const wp = waypoints[0] ?? [destX, destZ];
-          const dx = wp[0] - cur.x;
-          const dz = wp[1] - cur.z;
-          const wpDist = Math.hypot(dx, dz);
-          if (wpDist > 0.05) {
-            const step = Math.min(wpDist, speed * dtSeconds);
-            nextX += (dx / wpDist) * step;
-            nextZ += (dz / wpDist) * step;
-            const desiredDeg = (Math.atan2(dx, dz) * 180) / Math.PI;
-            nextFacingDeg = lerpAngleDeg(cur.facingDeg, desiredDeg, 0.35);
-          }
-        } else {
-          const bridges = roads.filter((r) => r.isBridge);
-          let bestBridge = bridges[0];
-          let bestBridgeScore = Number.MAX_VALUE;
-          for (const br of bridges) {
-            const mx = (br.x1 + br.x2) * 0.5;
-            const mz = (br.z1 + br.z2) * 0.5;
-            const score = Math.hypot(cur.x - mx, cur.z - mz) + Math.hypot(destX - mx, destZ - mz);
-            if (score < bestBridgeScore) {
-              bestBridgeScore = score;
-              bestBridge = br;
-            }
-          }
-          const bridgeMidX = bestBridge ? (bestBridge.x1 + bestBridge.x2) * 0.5 : -19;
-          const bridgeMidZ = bestBridge ? (bestBridge.z1 + bestBridge.z2) * 0.5 : 0;
-          const crossesRiver =
-            (cur.x < -21 && destX > -12) || (cur.x > -12 && destX < -21);
-          const [stepTargetX, stepTargetZ] =
-            crossesRiver && Math.hypot(cur.x - bridgeMidX, cur.z - bridgeMidZ) > 3.5
-              ? [bridgeMidX, bridgeMidZ]
-              : [destX, destZ];
-          const stepDx = stepTargetX - cur.x;
-          const stepDz = stepTargetZ - cur.z;
-          const stepDist = Math.hypot(stepDx, stepDz);
-          if (stepDist > 0.05) {
-            const step = Math.min(stepDist, speed * dtSeconds);
-            const ux = stepDx / stepDist;
-            const uz = stepDz / stepDist;
-            let candX = cur.x + ux * step;
-            let candZ = cur.z + uz * step;
-            const isBlockedByBld = (tx: number, tz: number) =>
-              buildings.some((b) => TerrainEngine.isPointInsideBuilding(tx, tz, b, 0.2));
-            const isBlockedByWater = (tx: number, tz: number) =>
-              TerrainEngine.isWater(tx, tz) && !TerrainEngine.isOnBridge(tx, tz, roads);
-
-            if (isBlockedByBld(candX, candZ)) {
-              // Slide tangentially around building corners so distant villagers keep moving cleanly
-              const leftX = cur.x - uz * step;
-              const leftZ = cur.z + ux * step;
-              const rightX = cur.x + uz * step;
-              const rightZ = cur.z - ux * step;
-              const diagLX = cur.x + (ux - uz) * 0.707 * step;
-              const diagLZ = cur.z + (uz + ux) * 0.707 * step;
-              const diagRX = cur.x + (ux + uz) * 0.707 * step;
-              const diagRZ = cur.z + (uz - ux) * 0.707 * step;
-              const candidates: Array<[number, number]> = [
-                [diagLX, diagLZ],
-                [diagRX, diagRZ],
-                [leftX, leftZ],
-                [rightX, rightZ],
-              ];
-              const clear = candidates.find(
-                ([tx, tz]) => !isBlockedByBld(tx, tz) && !isBlockedByWater(tx, tz)
-              );
-              if (clear) {
-                [candX, candZ] = clear;
-              } else {
-                const clearBldOnly = candidates.find(([tx, tz]) => !isBlockedByBld(tx, tz));
-                if (clearBldOnly) {
-                  [candX, candZ] = clearBldOnly;
-                }
-              }
-            }
-            if (isBlockedByWater(candX, candZ)) {
-              const bdx = bridgeMidX - cur.x;
-              const bdz = bridgeMidZ - cur.z;
-              const bDist = Math.hypot(bdx, bdz);
-              if (bDist > 0.1) {
-                const bStep = Math.min(bDist, speed * dtSeconds);
-                const altX = cur.x + (bdx / bDist) * bStep;
-                const altZ = cur.z + (bdz / bDist) * bStep;
-                if (!isBlockedByWater(altX, altZ) && !isBlockedByBld(altX, altZ)) {
-                  candX = altX;
-                  candZ = altZ;
-                }
-              }
-            }
-            nextX = candX;
-            nextZ = candZ;
-            const desiredDeg = (Math.atan2(nextX - cur.x, nextZ - cur.z) * 180) / Math.PI;
-            nextFacingDeg = lerpAngleDeg(cur.facingDeg, desiredDeg, 0.35);
-          }
-        }
-      } else {
-        waypoints = [];
-        if (assignedAsBuilder && activeProject) {
-          const bDx = activeProject.x - cur.x;
-          const bDz = activeProject.z - cur.z;
-          if (Math.hypot(bDx, bDz) > 0.2) {
-            nextFacingDeg = (Math.atan2(bDx, bDz) * 180) / Math.PI;
-          }
-        }
-        if (cur.isCaravan) {
-          const arrivedRegion = caravanStopSpecs[caravanIdx % caravanStopSpecs.length].name;
-          curEconomy = EconomyEngine.processCaravanTrade(curEconomy, cur.name, arrivedRegion);
-          food = curEconomy.foodSupply;
-          wood = curEconomy.woodSupply;
-          stone = curEconomy.stoneSupply;
-          ore = curEconomy.oreSupply;
-          treasury = curEconomy.treasury;
-          caravanIdx = (caravanIdx + 1) % caravanStops.length;
-        } else if (isSleepTime) {
-          newEnergy = Math.min(100, newEnergy + gameMinutesElapsed * 0.28);
-        } else if (
-          actionText.startsWith('Bersosialisasi') ||
-          actionText.startsWith('Berkumpul di')
-        ) {
-          newSocial = Math.min(100, newSocial + gameMinutesElapsed * 0.25);
-        }
-      }
-
-      // 5. Work output & skill progression ticks (blocked when sick/isolated/retired)
+      // 5. Economic work production
+      const distToDestGuess = Math.hypot(destX - cur.x, destZ - cur.z);
+      const isWorkingAtTarget =
+        !isNightSleepWindow &&
+        !isMorningPrepWindow &&
+        !isStormShelter &&
+        !isIsolated &&
+        (cur.insideBuildingId !== null || distToDestGuess < 3.6);
       let nextSkill = cur.skillLevel;
       let nextMemory = cur.memoryLog;
-      if (
-        distToDest < 3.0 &&
-        !isSleepTime &&
-        !isStormShelter &&
-        !cur.isCaravan &&
-        !isIsolated &&
-        !isRetired
-      ) {
+
+      if (isWorkingAtTarget) {
         const diseasePenalty =
           isInfected && cur.diseaseState
             ? 1 - (DISEASE_CATALOG[cur.diseaseState.diseaseId]?.workAbilityPenalty ?? 0.5)
@@ -806,14 +972,461 @@ export const NpcLifeSimulator = {
         }
       }
 
+      return {
+        cur,
+        lodTier,
+        destX,
+        destZ,
+        desiredFacingDeg,
+        assignedSlotId,
+        actionText,
+        wantsIndoorsBuildingId,
+        exitingFromBuildingId,
+        isSleepOrRest,
+        isHomeBound,
+        newEnergy,
+        newHunger,
+        newSocial,
+        coins,
+        nextSkill,
+        nextMemory,
+        caravanIdx,
+        patrolIndex,
+        patrolWaitTimer,
+        activityDwellTimer,
+        baseMaxSpeed,
+      };
+    });
+
+    // PASS 2: Waypoint Navigation, Acceleration/Deceleration, Indoor Transitions & Velocity Computation
+    interface KinematicStep {
+      intent: PlannedNpcIntent;
+      x: number;
+      z: number;
+      vx: number;
+      vz: number;
+      speed: number;
+      facingDeg: number;
+      waypoints: Array<[number, number]>;
+      insideBuildingId: string | null;
+      movementState: NpcMovementState;
+      repathCooldown: number;
+      stuckTimer: number;
+      lastProgressX: number;
+      lastProgressZ: number;
+    }
+
+    const steps: KinematicStep[] = intents.map((intent) => {
+      const { cur } = intent;
+      let curX = cur.x;
+      let curZ = cur.z;
+      let insideBuildingId = cur.insideBuildingId ?? null;
+      let waypoints = cur.waypoints;
+      let repathCooldown = Math.max(0, (cur.repathCooldown ?? 0) - safeDt);
+      let stuckTimer = cur.stuckTimer ?? 0;
+      let lastProgressX = cur.lastProgressX ?? cur.x;
+      let lastProgressZ = cur.lastProgressZ ?? cur.z;
+      let currentSpeed = cur.currentSpeed ?? 0;
+      let facingDeg = cur.facingDeg;
+      let movementState: NpcMovementState = cur.movementState ?? 'IDLE';
+
+      // Case A: NPC is currently indoors
+      if (insideBuildingId) {
+        const insideBld = buildingById.get(insideBuildingId);
+        if (!insideBld || intent.exitingFromBuildingId === insideBuildingId) {
+          // Exit building cleanly at its front door threshold
+          if (insideBld) {
+            const door = getBuildingDoorWorldSpot(insideBld);
+            curX = door.approachX;
+            curZ = door.approachZ;
+            facingDeg = ((Math.atan2(door.outwardX, door.outwardZ) * 180) / Math.PI + 360) % 360;
+          }
+          insideBuildingId = null;
+          waypoints = [];
+          repathCooldown = 0;
+          stuckTimer = 0;
+          lastProgressX = curX;
+          lastProgressZ = curZ;
+          currentSpeed = 0.2;
+          movementState = 'WALKING';
+          diagnostics.indoorExits++;
+        } else {
+          // Remain peacefully inside building (lightweight indoor simulation)
+          const door = getBuildingDoorWorldSpot(insideBld);
+          return {
+            intent,
+            x: door.approachX,
+            z: door.approachZ,
+            vx: 0,
+            vz: 0,
+            speed: 0,
+            facingDeg: door.facingDeg,
+            waypoints: [],
+            insideBuildingId,
+            movementState: 'INDOORS',
+            repathCooldown: 0,
+            stuckTimer: 0,
+            lastProgressX: door.approachX,
+            lastProgressZ: door.approachZ,
+          };
+        }
+      }
+
+      // Rescue if an outdoor NPC somehow spawned inside a solid building footprint
+      const trappedInside = buildings.find((b) =>
+        TerrainEngine.isPointInsideBuilding(curX, curZ, b, 0.2)
+      );
+      if (trappedInside) {
+        const door = getBuildingDoorWorldSpot(trappedInside);
+        curX = door.approachX;
+        curZ = door.approachZ;
+        waypoints = [];
+        repathCooldown = 0;
+        stuckTimer = 0;
+      }
+
+      const distToDest = Math.hypot(intent.destX - curX, intent.destZ - curZ);
+
+      // Check indoor building entry upon arriving at door threshold
+      if (intent.wantsIndoorsBuildingId && distToDest <= 1.55) {
+        const enterBld = buildingById.get(intent.wantsIndoorsBuildingId);
+        if (enterBld && isEnterableBuilding(enterBld)) {
+          diagnostics.indoorEntries++;
+          return {
+            intent,
+            x: intent.destX,
+            z: intent.destZ,
+            vx: 0,
+            vz: 0,
+            speed: 0,
+            facingDeg: intent.desiredFacingDeg ?? facingDeg,
+            waypoints: [],
+            insideBuildingId: enterBld.id,
+            movementState: 'INDOORS',
+            repathCooldown: 0,
+            stuckTimer: 0,
+            lastProgressX: intent.destX,
+            lastProgressZ: intent.destZ,
+          };
+        }
+      }
+
+      // Already arrived at outdoor slot
+      const arrivalStopDist = 0.65;
+      if (distToDest <= arrivalStopDist) {
+        currentSpeed = Math.max(0, currentSpeed - 4.5 * safeDt);
+        const targetFace = intent.desiredFacingDeg ?? facingDeg;
+        facingDeg = lerpAngleDeg(facingDeg, targetFace, Math.min(1, safeDt * 5.0));
+        movementState = intent.isSleepOrRest ? 'RESTING' : 'WORKING';
+        return {
+          intent,
+          x: curX,
+          z: curZ,
+          vx: 0,
+          vz: 0,
+          speed: currentSpeed,
+          facingDeg,
+          waypoints: [],
+          insideBuildingId: null,
+          movementState,
+          repathCooldown,
+          stuckTimer: 0,
+          lastProgressX: curX,
+          lastProgressZ: curZ,
+        };
+      }
+
+      // Goal changed significantly or path empty -> repath with cooldown discipline
+      const goalMoved = Math.hypot(intent.destX - cur.targetX, intent.destZ - cur.targetZ) > 2.2;
+      if (goalMoved || (waypoints.length === 0 && repathCooldown <= 0)) {
+        if (intent.lodTier === NpcLodTier.FULL || distToDest < 44) {
+          waypoints = NavigationEngine.findPath(
+            curX,
+            curZ,
+            intent.destX,
+            intent.destZ,
+            buildings,
+            roads
+          );
+          diagnostics.repathsTriggered++;
+        } else {
+          waypoints = [[intent.destX, intent.destZ]];
+        }
+        repathCooldown = 1.85;
+      }
+
+      // Look-ahead waypoint progression (advance cleanly without hard stopping at corners)
+      while (waypoints.length > 1) {
+        const [wx, wz] = waypoints[0];
+        if (Math.hypot(wx - curX, wz - curZ) < 1.15) {
+          waypoints = waypoints.slice(1);
+        } else {
+          break;
+        }
+      }
+
+      const [wpX, wpZ] = waypoints[0] ?? [intent.destX, intent.destZ];
+      const dx = wpX - curX;
+      const dz = wpZ - curZ;
+      const wpDist = Math.hypot(dx, dz);
+
+      if (wpDist < 0.15) {
+        waypoints = waypoints.slice(1);
+      }
+
+      // Smooth acceleration & arrival deceleration
+      const slowRadius = 2.3;
+      const desiredSpeed =
+        distToDest < slowRadius
+          ? intent.baseMaxSpeed * Math.max(0.32, distToDest / slowRadius)
+          : intent.baseMaxSpeed;
+      const accelRate = desiredSpeed > currentSpeed ? 2.9 : 4.2;
+      const maxDeltaV = accelRate * safeDt;
+      if (Math.abs(desiredSpeed - currentSpeed) <= maxDeltaV) {
+        currentSpeed = desiredSpeed;
+      } else {
+        currentSpeed += Math.sign(desiredSpeed - currentSpeed) * maxDeltaV;
+      }
+
+      const dirX = wpDist > 0.001 ? dx / wpDist : 0;
+      const dirZ = wpDist > 0.001 ? dz / wpDist : 0;
+      const vx = dirX * currentSpeed;
+      const vz = dirZ * currentSpeed;
+
+      movementState =
+        distToDest < slowRadius
+          ? 'ARRIVING'
+          : intent.isHomeBound
+            ? 'WALKING_HOME'
+            : 'WALKING';
+
+      return {
+        intent,
+        x: curX,
+        z: curZ,
+        vx,
+        vz,
+        speed: currentSpeed,
+        facingDeg,
+        waypoints,
+        insideBuildingId: null,
+        movementState,
+        repathCooldown,
+        stuckTimer,
+        lastProgressX,
+        lastProgressZ,
+      };
+    });
+
+    // PASS 3: Pairwise Crowd Avoidance, Anti-Oscillation Right-Hand Passing & Stuck Recovery
+    const MIN_SEPARATION = 1.18;
+    const AVOIDANCE_RADIUS = 2.05;
+
+    for (let i = 0; i < steps.length; i++) {
+      const a = steps[i];
+      if (a.insideBuildingId !== null) continue;
+
+      let sepX = 0;
+      let sepZ = 0;
+      let avoidCount = 0;
+
+      for (let j = 0; j < steps.length; j++) {
+        if (i === j) continue;
+        const b = steps[j];
+        if (b.insideBuildingId !== null) continue;
+
+        const rx = a.x - b.x;
+        const rz = a.z - b.z;
+        const distSq = rx * rx + rz * rz;
+        if (distSq >= AVOIDANCE_RADIUS * AVOIDANCE_RADIUS) continue;
+
+        const dist = Math.sqrt(distSq);
+        let nx: number;
+        let nz: number;
+        if (dist < 0.01) {
+          // Deterministic tie-breaker if two NPCs start on exact same spot
+          const tieAngle = (hashString(a.intent.cur.id) % 360) * (Math.PI / 180);
+          nx = Math.cos(tieAngle);
+          nz = Math.sin(tieAngle);
+        } else {
+          nx = rx / dist;
+          nz = rz / dist;
+        }
+
+        // Smooth radial repulsion strongest below MIN_SEPARATION
+        const strength =
+          dist < MIN_SEPARATION
+            ? 1.55 * (1 - dist / MIN_SEPARATION) + 0.35
+            : 0.35 * (1 - (dist - MIN_SEPARATION) / (AVOIDANCE_RADIUS - MIN_SEPARATION));
+        sepX += nx * strength;
+        sepZ += nz * strength;
+        avoidCount++;
+
+        // Anti-oscillation deterministic right-hand passing when two walking NPCs approach head-on
+        if (a.speed > 0.25 && b.speed > 0.25) {
+          const vDot = a.vx * b.vx + a.vz * b.vz;
+          if (vDot < -0.15) {
+            // Right-hand perpendicular to A's velocity: (-vz, vx) normalized
+            const aLen = Math.hypot(a.vx, a.vz) || 1;
+            const rightX = -a.vz / aLen;
+            const rightZ = a.vx / aLen;
+            const passStrength = 0.85 * (1 - dist / AVOIDANCE_RADIUS);
+            sepX += rightX * passStrength;
+            sepZ += rightZ * passStrength;
+          }
+        }
+      }
+
+      if (avoidCount > 0) {
+        diagnostics.crowdAvoidanceAdjustments++;
+        // Clamp steering impulse so movement remains natural and never teleports
+        const sepMag = Math.hypot(sepX, sepZ);
+        const maxSep = a.speed > 0.2 ? 1.45 : 0.75;
+        if (sepMag > maxSep) {
+          sepX = (sepX / sepMag) * maxSep;
+          sepZ = (sepZ / sepMag) * maxSep;
+        }
+        a.vx += sepX;
+        a.vz += sepZ;
+
+        // Re-cap combined speed to avoid unnatural bursts
+        const combinedMag = Math.hypot(a.vx, a.vz);
+        const speedCap = Math.max(0.85, a.intent.baseMaxSpeed * 1.12);
+        if (combinedMag > speedCap) {
+          a.vx = (a.vx / combinedMag) * speedCap;
+          a.vz = (a.vz / combinedMag) * speedCap;
+        }
+      }
+    }
+
+    // PASS 4: Integrate Positions, Validate Walkability, Stuck Detection/Recovery & Assemble Final NPCs
+    const updated: NpcEntity[] = steps.map((s) => {
+      const { intent } = s;
+      const { cur } = intent;
+
+      let nextX = s.x;
+      let nextZ = s.z;
+      let nextFacingDeg = s.facingDeg;
+      let waypoints = s.waypoints;
+      let movementState = s.movementState;
+      let currentSpeed = s.speed;
+      let repathCooldown = s.repathCooldown;
+      let stuckTimer = s.stuckTimer;
+      let lastProgressX = s.lastProgressX;
+      let lastProgressZ = s.lastProgressZ;
+
+      if (s.insideBuildingId === null) {
+        const moveMag = Math.hypot(s.vx, s.vz);
+        if (moveMag > 0.04) {
+          const stepX = s.vx * safeDt;
+          const stepZ = s.vz * safeDt;
+          const candX = clamp(s.x + stepX, TerrainEngine.WORLD_MIN + 2, TerrainEngine.WORLD_MAX - 2);
+          const candZ = clamp(s.z + stepZ, TerrainEngine.WORLD_MIN + 2, TerrainEngine.WORLD_MAX - 2);
+
+          if (NavigationEngine.isWalkablePoint(candX, candZ, buildings, roads, 0.3)) {
+            nextX = candX;
+            nextZ = candZ;
+          } else if (NavigationEngine.isWalkablePoint(candX, s.z, buildings, roads, 0.3)) {
+            nextX = candX;
+          } else if (NavigationEngine.isWalkablePoint(s.x, candZ, buildings, roads, 0.3)) {
+            nextZ = candZ;
+          } else {
+            // Try gentle tangent slide along obstacle edge before declaring stuck
+            const slideX = clamp(
+              s.x - stepZ * 0.75,
+              TerrainEngine.WORLD_MIN + 2,
+              TerrainEngine.WORLD_MAX - 2
+            );
+            const slideZ = clamp(
+              s.z + stepX * 0.75,
+              TerrainEngine.WORLD_MIN + 2,
+              TerrainEngine.WORLD_MAX - 2
+            );
+            if (NavigationEngine.isWalkablePoint(slideX, slideZ, buildings, roads, 0.3)) {
+              nextX = slideX;
+              nextZ = slideZ;
+            }
+          }
+
+          const actualDx = nextX - s.x;
+          const actualDz = nextZ - s.z;
+          if (Math.hypot(actualDx, actualDz) > 0.02) {
+            const targetDeg = ((Math.atan2(actualDx, actualDz) * 180) / Math.PI + 360) % 360;
+            nextFacingDeg = lerpAngleDeg(nextFacingDeg, targetDeg, Math.min(1, safeDt * 6.5));
+          }
+        }
+
+        // Stuck detection & clean recovery for actively walking NPCs
+        const isTryingToWalk =
+          movementState === 'WALKING' ||
+          movementState === 'WALKING_HOME' ||
+          movementState === 'ARRIVING';
+        if (isTryingToWalk) {
+          const progressDist = Math.hypot(nextX - lastProgressX, nextZ - lastProgressZ);
+          if (progressDist >= 0.45) {
+            stuckTimer = 0;
+            lastProgressX = nextX;
+            lastProgressZ = nextZ;
+          } else {
+            stuckTimer += safeDt;
+            if (stuckTimer >= 2.4) {
+              diagnostics.stuckRecoveries++;
+              // Recover cleanly: nudge to nearest walkable clear cell & force fresh A* path
+              const [rx, rz] = NavigationEngine.findNearestWalkablePoint(
+                nextX,
+                nextZ,
+                buildings,
+                roads,
+                8
+              );
+              const safeDest = NavigationEngine.isWalkablePoint(
+                intent.destX,
+                intent.destZ,
+                buildings,
+                roads,
+                0.35
+              )
+                ? ([intent.destX, intent.destZ] as [number, number])
+                : NavigationEngine.findNearestWalkablePoint(
+                    intent.destX,
+                    intent.destZ,
+                    buildings,
+                    roads,
+                    10
+                  );
+              nextX = rx;
+              nextZ = rz;
+              waypoints = NavigationEngine.findPath(
+                nextX,
+                nextZ,
+                safeDest[0],
+                safeDest[1],
+                buildings,
+                roads
+              );
+              repathCooldown = 2.2;
+              stuckTimer = 0;
+              lastProgressX = nextX;
+              lastProgressZ = nextZ;
+              currentSpeed = 0.5;
+            }
+          }
+        } else {
+          stuckTimer = 0;
+          lastProgressX = nextX;
+          lastProgressZ = nextZ;
+        }
+      }
+
+      const distAfter = Math.hypot(intent.destX - nextX, intent.destZ - nextZ);
       const updatedEnergy =
-        isSleepTime && distToDest < 2.2
-          ? Math.min(100, newEnergy + gameMinutesElapsed * 0.32)
-          : newEnergy;
+        intent.isSleepOrRest && (s.insideBuildingId !== null || distAfter < 2.2)
+          ? Math.min(100, intent.newEnergy + gameMinutesElapsed * 0.34)
+          : intent.newEnergy;
       const policyHappyBonus = policy === VillagePolicy.TAX_RELIEF ? 10 : 0;
       const happiness = Math.max(
         10,
-        Math.min(100, (updatedEnergy + newHunger + newSocial) / 3 + policyHappyBonus)
+        Math.min(100, (updatedEnergy + intent.newHunger + intent.newSocial) / 3 + policyHappyBonus)
       );
 
       return {
@@ -822,34 +1435,50 @@ export const NpcLifeSimulator = {
         z: nextZ,
         y: TerrainEngine.getSurfaceHeight(nextX, nextZ, roads),
         facingDeg: nextFacingDeg,
-        targetX: destX,
-        targetZ: destZ,
+        targetX: intent.destX,
+        targetZ: intent.destZ,
         waypoints,
-        lodTier,
-        caravanRouteIndex: caravanIdx,
+        lodTier: intent.lodTier,
+        caravanRouteIndex: intent.caravanIdx,
         energy: updatedEnergy,
-        hunger: newHunger,
-        social: newSocial,
+        hunger: intent.newHunger,
+        social: intent.newSocial,
         happiness,
-        coins,
-        skillLevel: nextSkill,
-        memoryLog: nextMemory,
-        currentAction: actionText,
+        coins: intent.coins,
+        skillLevel: intent.nextSkill,
+        memoryLog: intent.nextMemory,
+        currentAction: intent.actionText,
+        movementState,
+        currentSpeed,
+        insideBuildingId: s.insideBuildingId,
+        assignedSlotId: intent.assignedSlotId,
+        repathCooldown,
+        stuckTimer,
+        lastProgressX,
+        lastProgressZ,
+        patrolIndex: intent.patrolIndex,
+        patrolWaitTimer: intent.patrolWaitTimer,
+        activityDwellTimer: intent.activityDwellTimer,
       };
     });
 
     // 5b. Peer relationship growth among nearby socializing citizens (both plaza & Inn)
-    if (hour >= 17 && hour <= 20) {
+    if (hour >= 17 && hour <= 21) {
       for (let i = 0; i < updated.length; i++) {
         const a = updated[i];
         if (
-          !a.currentAction.startsWith('Bersosialisasi') &&
-          !a.currentAction.startsWith('Berkumpul di')
+          !a.currentAction.includes('Bersosialisasi') &&
+          !a.currentAction.includes('Berkumpul di')
         ) {
           continue;
         }
         const peer = updated.find(
-          (b) => b.id !== a.id && Math.hypot(b.x - a.x, b.z - a.z) < 5.5
+          (b) =>
+            b.id !== a.id &&
+            ((a.insideBuildingId && b.insideBuildingId === a.insideBuildingId) ||
+              (!a.insideBuildingId &&
+                !b.insideBuildingId &&
+                Math.hypot(b.x - a.x, b.z - a.z) < 5.5))
         );
         if (!peer) continue;
         if (rng.nextFloat() < 0.18) {
@@ -901,9 +1530,9 @@ export const NpcLifeSimulator = {
         const childId = `npc_gen_${time.year}_${time.day}_${updated.length + 1}`;
         const childNames = ['Nadia', 'Kiran', 'Raka', 'Tania', 'Damar', 'Lira', 'Bima'];
         const childName = childNames[updated.length % childNames.length];
-        const home = buildings.find((b) => b.id === marriedAdult.homeBuildingId);
+        const home = buildingById.get(marriedAdult.homeBuildingId);
         const [cx, cz] = home
-          ? TerrainEngine.getBuildingExteriorSpot(home, 0, 1.05)
+          ? TerrainEngine.getBuildingExteriorSpot(home, 0, 1.25)
           : [TerrainEngine.VILLAGE_CENTER_X, TerrainEngine.VILLAGE_CENTER_Z + 2.4];
         const personalities = Object.values(Personality);
         const child: NpcEntity = {
@@ -938,9 +1567,13 @@ export const NpcLifeSimulator = {
           targetZ: cz,
           waypoints: [],
           lodTier: NpcLodTier.FULL,
-          currentAction: 'Bermain di Sekitar Rumah',
+          currentAction: 'Bermain di Halaman Rumah',
           workSpotX: cx,
           workSpotZ: cz,
+          movementState: 'IDLE',
+          currentSpeed: 0,
+          insideBuildingId: null,
+          assignedSlotId: null,
           appearance: this.appearanceForOccupation(
             {
               skinColorHex: marriedAdult.appearance.skinColorHex,
@@ -996,6 +1629,7 @@ export const NpcLifeSimulator = {
       economy: finalEconomy,
       regions: finalRegions,
       events,
+      diagnostics,
     };
   },
 };

@@ -223,6 +223,19 @@ export const EconomyEngine = {
       bonusStone = 2;
       bonusOre = 3;
       profit = 18;
+    } else if (regionName.includes('Greenheart')) {
+      bonusFood = 3;
+      bonusWood = 5;
+      profit = 19;
+    } else if (regionName.includes('Silverpeak')) {
+      bonusStone = 3;
+      bonusOre = 4;
+      profit = 24;
+    } else if (regionName.includes('Solhaven')) {
+      bonusFood = 4;
+      bonusWood = 2;
+      bonusStone = 1;
+      profit = 22;
     } else if (regionName.includes('Everdale')) {
       bonusFood = 2;
       bonusWood = 1;

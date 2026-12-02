@@ -226,26 +226,29 @@ const World3DViewportInner: React.FC<World3DViewportProps> = ({
           const styleClass =
             marker.kind === 'VILLAGE'
               ? 'bg-[#0D1419]/88 border border-[#D9AD5B]/65 text-[#F2ECE0] font-display tracking-wide text-[11px] shadow-[0_4px_14px_rgba(4,8,12,0.55)]'
-              : marker.kind === 'BUILDING_ALERT'
-                ? 'bg-[#D9AD5B]/94 border border-[#F2ECE0]/60 text-[#0D1318] text-[11px] shadow-md'
-                : marker.kind === 'CONSTRUCTION'
-                  ? 'bg-[#12261D]/90 border border-[#56C27D]/70 text-[#F2ECE0] text-[11px] shadow-md'
-                  : 'bg-[#0D1419]/80 border border-[#334654]/60 text-[#E5DEC9] text-[10px] shadow-sm';
+              : marker.kind === 'DOOR'
+                ? 'bg-[#12261D]/92 border border-[#D9AD5B]/80 text-[#F5D68A] text-[11px] shadow-[0_4px_14px_rgba(4,8,12,0.62)]'
+                : marker.kind === 'BUILDING_ALERT'
+                  ? 'bg-[#D9AD5B]/94 border border-[#F2ECE0]/60 text-[#0D1318] text-[11px] shadow-md'
+                  : marker.kind === 'CONSTRUCTION'
+                    ? 'bg-[#12261D]/90 border border-[#56C27D]/70 text-[#F2ECE0] text-[11px] shadow-md'
+                    : 'bg-[#0D1419]/80 border border-[#334654]/60 text-[#E5DEC9] text-[10px] shadow-sm';
 
-          const clickable = marker.kind === 'NPC' || marker.kind === 'BUILDING_ALERT';
+          const clickable =
+            marker.kind === 'NPC' || marker.kind === 'BUILDING_ALERT' || marker.kind === 'DOOR';
 
           return (
             <button
               key={`${marker.kind}_${marker.id}`}
               type="button"
               style={{
-                transform: `translate3d(${Math.round(marker.sx - 64)}px, ${Math.round(marker.sy - 14)}px, 0)`,
+                transform: `translate3d(${Math.round(marker.sx)}px, ${Math.round(marker.sy)}px, 0) translate(-50%, -100%)`,
               }}
               onClick={(ev) => {
                 ev.stopPropagation();
                 if (marker.kind === 'NPC') {
                   onSelectTarget({ kind: 'npc', npcId: marker.id });
-                } else if (marker.kind === 'BUILDING_ALERT') {
+                } else if (marker.kind === 'BUILDING_ALERT' || marker.kind === 'DOOR') {
                   onSelectTarget({ kind: 'building', buildingId: marker.id });
                 }
               }}

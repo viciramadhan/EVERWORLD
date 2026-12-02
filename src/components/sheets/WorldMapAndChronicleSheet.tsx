@@ -134,38 +134,69 @@ const InteractiveContinentMap: React.FC<{
       ctx.stroke();
     }
 
-    // Interregional trade dashes
-    if (state.regions.length >= 2) {
-      ctx.save();
-      ctx.setLineDash([8, 6]);
-      ctx.strokeStyle = 'rgba(56, 189, 248, 0.55)';
-      ctx.lineWidth = 2;
-      for (let i = 0; i < state.regions.length - 1; i++) {
-        const a = state.regions[i];
-        const b = state.regions[i + 1];
-        const [ax, ay] = toPx(a.centerX, a.centerZ);
-        const [bx, by] = toPx(b.centerX, b.centerZ);
-        ctx.beginPath();
-        ctx.moveTo(ax, ay);
-        ctx.lineTo(bx, by);
-        ctx.stroke();
-      }
-      ctx.restore();
+    // Interregional trade routes following real continental corridors
+    const regionById = new Map(state.regions.map((r) => [r.id, r]));
+    const tradePairs: Array<[string, string]> = [
+      ['reg_everdale', 'reg_oakhaven'],
+      ['reg_everdale', 'reg_ironcrest'],
+      ['reg_everdale', 'reg_aetherion'],
+      ['reg_everdale', 'reg_sunmeadow'],
+      ['reg_everdale', 'reg_solhaven'],
+      ['reg_oakhaven', 'reg_coralbay'],
+      ['reg_oakhaven', 'reg_veridia'],
+      ['reg_oakhaven', 'reg_greenheart'],
+      ['reg_ironcrest', 'reg_frostpeak'],
+      ['reg_ironcrest', 'reg_silverpeak'],
+      ['reg_silverpeak', 'reg_frostpeak'],
+      ['reg_solhaven', 'reg_sunmeadow'],
+      ['reg_solhaven', 'reg_coralbay'],
+    ];
+    ctx.save();
+    ctx.setLineDash([7, 5]);
+    ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
+    ctx.lineWidth = 1.8;
+    for (const [idA, idB] of tradePairs) {
+      const a = regionById.get(idA);
+      const b = regionById.get(idB);
+      if (!a || !b) continue;
+      const [ax, ay] = toPx(a.centerX, a.centerZ);
+      const [bx, by] = toPx(b.centerX, b.centerZ);
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Natural & Ancient Landmarks across the expanded continent
+    const waterLandmarks: Array<[number, number]> = [
+      [TerrainEngine.WATERFALL_X, TerrainEngine.WATERFALL_Z],
+      [TerrainEngine.VERIDIA_WATERFALL_X, TerrainEngine.VERIDIA_WATERFALL_Z],
+      [TerrainEngine.SOLHAVEN_FOUNTAIN_X, TerrainEngine.SOLHAVEN_FOUNTAIN_Z],
+    ];
+    ctx.fillStyle = 'rgba(147, 197, 253, 0.78)';
+    for (const [lx, lz] of waterLandmarks) {
+      const [px, py] = toPx(lx, lz);
+      ctx.beginPath();
+      ctx.arc(px, py, 5.2, 0, Math.PI * 2);
+      ctx.fill();
     }
 
-    // Natural landmarks (Waterfall & Stone Arch)
-    const [wfx, wfy] = toPx(TerrainEngine.WATERFALL_X, TerrainEngine.WATERFALL_Z);
-    ctx.fillStyle = 'rgba(147, 197, 253, 0.72)';
-    ctx.beginPath();
-    ctx.arc(wfx, wfy, 6.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    const [arx, ary] = toPx(TerrainEngine.ARCH_X, TerrainEngine.ARCH_Z);
-    ctx.strokeStyle = 'rgba(203, 213, 225, 0.72)';
-    ctx.lineWidth = 2.4;
-    ctx.beginPath();
-    ctx.arc(arx, ary, 6.5, 0, Math.PI * 2);
-    ctx.stroke();
+    const monumentLandmarks: Array<[number, number]> = [
+      [TerrainEngine.ARCH_X, TerrainEngine.ARCH_Z],
+      [TerrainEngine.FROSTPEAK_ARCH_X, TerrainEngine.FROSTPEAK_ARCH_Z],
+      [TerrainEngine.CORALBAY_LIGHTHOUSE_X, TerrainEngine.CORALBAY_LIGHTHOUSE_Z],
+      [TerrainEngine.GREENHEART_MONUMENT_X, TerrainEngine.GREENHEART_MONUMENT_Z],
+      [TerrainEngine.SILVERPEAK_KEEP_X, TerrainEngine.SILVERPEAK_KEEP_Z],
+    ];
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
+    ctx.lineWidth = 2.0;
+    for (const [lx, lz] of monumentLandmarks) {
+      const [px, py] = toPx(lx, lz);
+      ctx.beginPath();
+      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
 
     // Settlement halos
     for (const reg of state.regions) {

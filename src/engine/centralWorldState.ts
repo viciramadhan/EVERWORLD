@@ -119,6 +119,7 @@ export function serializeCanonicalWorldState(state: EverworldUiState): string {
     statusToast: _toast,
     selectedTarget: _sel,
     activeInteriorBuildingId: _int,
+    exteriorReturnPos: _extRet,
     hasExistingSave: _hasSave,
     offlineSummary: _offline,
     performance: _perf,

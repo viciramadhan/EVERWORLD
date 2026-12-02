@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "packA_nature": [
     {
       "id": "birch_trees",
@@ -132,6 +132,18 @@
       "biomes": ["VALLEY", "FOREST", "BEACH", "HIGHLAND", "MOUNTAIN"],
       "resourceRole": "STONE_ROCK",
       "targetHeightMeters": 1.35
+    },
+    {
+      "id": "wild_clover",
+      "name": "Hamparan Semanggi Rimba",
+      "file": "/assets/models/expansion/wild_clover.glb",
+      "sourceFile": "expansion/wild_clover.glb",
+      "category": "GRASS",
+      "variants": ["Clover_1"],
+      "biomes": ["FOREST", "VALLEY"],
+      "resourceRole": null,
+      "targetHeightMeters": 0.36,
+      "targetFootprintMeters": 1.25
     }
   ],
   "packB_animals": [
@@ -284,10 +296,18 @@
     {
       "id": "training_mannequin",
       "name": "Boneka Latih Gerak",
-      "file": "/assets/models/desk/training_mannequin.glb",
-      "sourceFile": "training_mannequin.glb",
-      "category": "MANNEQUIN",
-      "targetHeightMeters": 1.85
+      "file": "/assets/models/desk/desk-break-50-animations.glb",
+      "sourceFile": "desk/desk-break-50-animations.glb",
+      "category": "TRAINING_PROP",
+      "targetHeightMeters": 1.72
+    },
+    {
+      "id": "war_lance",
+      "name": "Tombak Ksatria Perbatasan",
+      "file": "/assets/models/expansion/war_lance.glb",
+      "sourceFile": "expansion/war_lance.glb",
+      "category": "WEAPON",
+      "targetHeightMeters": 1.95
     }
   ],
   "packE_structures": [
@@ -329,7 +349,25 @@
     { "id": "bridge_wood", "name": "Jembatan Papan Kayu Sungai", "file": "/assets/models/envkit/bridge_wood.glb", "sourceFile": "envkit/bridge_wood.glb", "category": "WATERFRONT", "defaultScaleMode": "FOOTPRINT", "targetMeters": 4.8 },
     { "id": "ore_vein", "name": "Bongkah Bijih Besi & Mineral", "file": "/assets/models/envkit/ore_vein.glb", "sourceFile": "envkit/ore_vein.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 1.95 },
     { "id": "mine_entrance", "name": "Mulut Gua Tambang Ironcrest", "file": "/assets/models/envkit/mine_entrance.glb", "sourceFile": "envkit/mine_entrance.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 4.8 },
-    { "id": "mana_crystal", "name": "Kristal Mana & Batu Aether", "file": "/assets/models/envkit/mana_crystal.glb", "sourceFile": "envkit/mana_crystal.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 2.1 }
+    { "id": "mana_crystal", "name": "Kristal Mana & Batu Aether", "file": "/assets/models/envkit/mana_crystal.glb", "sourceFile": "envkit/mana_crystal.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 2.1 },
+    { "id": "castle_keep", "name": "Kastil Benteng Silverpeak", "file": "/assets/models/expansion/castle_keep.glb", "sourceFile": "expansion/castle_keep.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 10.5 },
+    { "id": "castle_gate", "name": "Gerbang Benteng Batu", "file": "/assets/models/expansion/castle_gate.glb", "sourceFile": "expansion/castle_gate.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 7.2 },
+    { "id": "watch_tower", "name": "Menara Pengawas Perbatasan", "file": "/assets/models/expansion/watch_tower.glb", "sourceFile": "expansion/watch_tower.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 8.4 },
+    { "id": "windmill_tall", "name": "Kincir Angin Lembah Agung", "file": "/assets/models/expansion/windmill_tall.glb", "sourceFile": "expansion/windmill_tall.glb", "category": "BUILDING", "defaultScaleMode": "HEIGHT", "targetMeters": 8.8 },
+    { "id": "shipping_port", "name": "Pelabuhan Niaga Pesisir", "file": "/assets/models/expansion/shipping_port.glb", "sourceFile": "expansion/shipping_port.glb", "category": "WATERFRONT", "defaultScaleMode": "FOOTPRINT", "targetMeters": 7.4 },
+    { "id": "wooden_fortress", "name": "Benteng Kayu Rimba", "file": "/assets/models/expansion/wooden_fortress.glb", "sourceFile": "expansion/wooden_fortress.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 8.6 },
+    { "id": "wooden_monument", "name": "Monumen Kayu Leluhur", "file": "/assets/models/expansion/wooden_monument.glb", "sourceFile": "expansion/wooden_monument.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 6.2 },
+    { "id": "town_hall", "name": "Balai Kota Solhaven", "file": "/assets/models/expansion/town_hall.glb", "sourceFile": "expansion/town_hall.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 8.4 },
+    { "id": "village_market_plaza", "name": "Bazar Agung Persimpangan", "file": "/assets/models/expansion/village_market_plaza.glb", "sourceFile": "expansion/village_market_plaza.glb", "category": "BUILDING", "defaultScaleMode": "FOOTPRINT", "targetMeters": 7.6 },
+    { "id": "ancient_temple", "name": "Kuil Kuno Aetherion", "file": "/assets/models/expansion/ancient_temple.glb", "sourceFile": "expansion/ancient_temple.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 7.2 },
+    { "id": "ancient_amphitheater", "name": "Amfiteater Reruntuhan Selatan", "file": "/assets/models/expansion/ancient_amphitheater.glb", "sourceFile": "expansion/ancient_amphitheater.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 10.2 },
+    { "id": "ancient_fountain", "name": "Air Mancur Batu Alun-Alun", "file": "/assets/models/expansion/ancient_fountain.glb", "sourceFile": "expansion/ancient_fountain.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 4.6 },
+    { "id": "ruins_archway", "name": "Gerbang Reruntuhan Rimba", "file": "/assets/models/expansion/ruins_archway.glb", "sourceFile": "expansion/ruins_archway.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 6.4 },
+    { "id": "ruins_statue", "name": "Patung Penjaga Kuno", "file": "/assets/models/expansion/ruins_statue.glb", "sourceFile": "expansion/ruins_statue.glb", "category": "LANDMARK", "defaultScaleMode": "HEIGHT", "targetMeters": 3.8 },
+    { "id": "ancient_shrine", "name": "Kuil Suci Veridia", "file": "/assets/models/expansion/ancient_shrine.glb", "sourceFile": "expansion/ancient_shrine.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.4 },
+    { "id": "crypt_sanctuary", "name": "Makam Kuno Pegunungan", "file": "/assets/models/expansion/crypt_sanctuary.glb", "sourceFile": "expansion/crypt_sanctuary.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 5.8 },
+    { "id": "graveyard_altar", "name": "Altar Kayu Rimba Purba", "file": "/assets/models/expansion/graveyard_altar.glb", "sourceFile": "expansion/graveyard_altar.glb", "category": "PROP", "defaultScaleMode": "FOOTPRINT", "targetMeters": 2.3 },
+    { "id": "gold_ore_vein", "name": "Urat Bijih Emas Pegunungan", "file": "/assets/models/expansion/gold_ore_vein.glb", "sourceFile": "expansion/gold_ore_vein.glb", "category": "LANDMARK", "defaultScaleMode": "FOOTPRINT", "targetMeters": 2.2 }
   ],
   "packF_characters": [
     {

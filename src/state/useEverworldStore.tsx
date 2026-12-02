@@ -15,6 +15,16 @@ import { NpcLifeSimulator } from '../engine/npcLifeSimulator';
 import { ObjectRepairEngine } from '../engine/objectRepairEngine';
 import { SeededRandom } from '../engine/prng';
 import { TechAndPoliticsEngine } from '../engine/techAndPoliticsEngine';
+import {
+  getIndoorNpcTransform,
+  getInteriorArchetype,
+  getInteriorNearbyInteractable,
+  getInteriorRoomSpec,
+  getSafeBuildingExitSpot,
+  isEnterableBuilding,
+  isPlayerNearBuildingDoor,
+  resolveInteriorPlayerMovement,
+} from '../engine/buildingInteriorSystem';
 import { TerrainEngine, TERRAIN_BIOME_DISPLAY } from '../engine/terrainEngine';
 import { WorldSimulationFactory } from '../engine/worldSimulationFactory';
 import { PlantLifecycleStage } from '../model/lifeModels';
@@ -397,20 +407,87 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const enterBuildingInterior = useCallback(
     (buildingId: string) => {
       audioEngine.playClick();
-      updateState((it) => ({
-        ...it,
-        activeInteriorBuildingId: buildingId,
-        activeSheet: WorldSheet.NONE,
-        selectedTarget: null,
-      }));
+      updateState((it) => {
+        const bld = it.buildings.find((b) => b.id === buildingId);
+        if (!bld || !isEnterableBuilding(bld)) {
+          setToastDuration(2.4);
+          return {
+            ...it,
+            statusToast: bld ? `${bld.name} tidak memiliki ruang interior untuk dimasuki.` : it.statusToast,
+          };
+        }
+        const archetype = getInteriorArchetype(bld, it.npcs);
+        const spec = getInteriorRoomSpec(archetype);
+        const savedExterior =
+          it.activeInteriorBuildingId && it.exteriorReturnPos
+            ? it.exteriorReturnPos
+            : {
+                x: it.player.x,
+                y: it.player.y,
+                z: it.player.z,
+                facingAngle: it.player.facingAngle,
+              };
+        worldMutationEpochRef.current += 1;
+        setToastDuration(2.6);
+        return {
+          ...it,
+          activeInteriorBuildingId: bld.id,
+          exteriorReturnPos: savedExterior,
+          activeSheet: WorldSheet.NONE,
+          selectedTarget: null,
+          placementType: null,
+          player: {
+            ...it.player,
+            x: spec.entrySpawn.x,
+            y: 0,
+            z: spec.entrySpawn.z,
+            vy: 0,
+            facingAngle: spec.entrySpawn.facingAngle,
+            isGrounded: true,
+            isSwimming: false,
+            isRunning: false,
+            animState: PlayerAnimState.IDLE,
+          },
+          statusToast: `Memasuki ${bld.name} (${spec.titleLabel}).`,
+        };
+      });
     },
-    [updateState]
+    [setToastDuration, updateState]
   );
 
   const exitBuildingInterior = useCallback(() => {
     audioEngine.playClick();
-    updateState((it) => ({ ...it, activeInteriorBuildingId: null }));
-  }, [updateState]);
+    updateState((it) => {
+      if (!it.activeInteriorBuildingId) return it;
+      const bld = it.buildings.find((b) => b.id === it.activeInteriorBuildingId) ?? null;
+      const safeExit = bld ? getSafeBuildingExitSpot(bld, it.buildings, it.roads) : null;
+      const rx = safeExit?.x ?? it.exteriorReturnPos?.x ?? 0;
+      const rz = safeExit?.z ?? it.exteriorReturnPos?.z ?? 0;
+      const ry = TerrainEngine.getSurfaceHeight(rx, rz, it.roads);
+      const rFacing = safeExit?.facingAngle ?? it.exteriorReturnPos?.facingAngle ?? 0;
+      worldMutationEpochRef.current += 1;
+      setToastDuration(2.2);
+      return {
+        ...it,
+        activeInteriorBuildingId: null,
+        exteriorReturnPos: null,
+        activeSheet: WorldSheet.NONE,
+        selectedTarget: null,
+        player: {
+          ...it.player,
+          x: rx,
+          y: ry,
+          z: rz,
+          vy: 0,
+          facingAngle: rFacing,
+          isGrounded: true,
+          isSwimming: false,
+          animState: PlayerAnimState.IDLE,
+        },
+        statusToast: bld ? `Keluar dari ${bld.name}.` : null,
+      };
+    });
+  }, [setToastDuration, updateState]);
 
   const restAtBuilding = useCallback(
     (buildingId: string) => {
@@ -439,7 +516,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           ...stepped,
           offlineSummary: prev.offlineSummary,
           player: restedPlayer,
-          activeInteriorBuildingId: null,
+          activeInteriorBuildingId: prev.activeInteriorBuildingId,
+          exteriorReturnPos: prev.exteriorReturnPos,
           statusToast:
             levelUpMsg ??
             `Beristirahat nyenyak di ${bld.name} (HP & Stamina pulih penuh).`,
@@ -941,7 +1019,36 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         if (idx < 0) return prev;
         const npc = prev.npcs[idx];
         const p = prev.player;
-        const dist = Math.hypot(npc.x - p.x, npc.z - p.z);
+        let dist = Math.hypot(npc.x - p.x, npc.z - p.z);
+        if (prev.activeInteriorBuildingId) {
+          if (npc.insideBuildingId !== prev.activeInteriorBuildingId) {
+            setToastDuration(2.5);
+            return {
+              ...prev,
+              statusToast: `${npc.name} berada di luar ruangan ini.`,
+            };
+          }
+          const bld = prev.buildings.find((b) => b.id === prev.activeInteriorBuildingId);
+          if (bld) {
+            const spec = getInteriorRoomSpec(getInteriorArchetype(bld, prev.npcs));
+            const indoorNpcs = prev.npcs.filter(
+              (n) => n.insideBuildingId === prev.activeInteriorBuildingId
+            );
+            const indoorIdx = Math.max(
+              0,
+              indoorNpcs.findIndex((n) => n.id === npc.id)
+            );
+            const tf = getIndoorNpcTransform(npc, indoorIdx, spec);
+            dist = Math.hypot(tf.x - p.x, tf.z - p.z);
+          }
+        } else if (npc.insideBuildingId) {
+          const hostBld = prev.buildings.find((b) => b.id === npc.insideBuildingId);
+          setToastDuration(2.8);
+          return {
+            ...prev,
+            statusToast: `${npc.name} sedang berada di dalam ${hostBld?.name ?? 'bangunan'}. Masuklah melalui pintu untuk menyapa.`,
+          };
+        }
         if (dist > 8.5) {
           setToastDuration(2.5);
           return {
@@ -1213,6 +1320,115 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const performContextInteract = useCallback(() => {
     updateState((prev) => {
       const p = prev.player;
+
+      // 1. Interior Interaction Mode
+      if (prev.activeInteriorBuildingId) {
+        const bld = prev.buildings.find((b) => b.id === prev.activeInteriorBuildingId);
+        if (!bld) {
+          return { ...prev, activeInteriorBuildingId: null, exteriorReturnPos: null };
+        }
+        const archetype = getInteriorArchetype(bld, prev.npcs);
+        const spec = getInteriorRoomSpec(archetype);
+        const indoorNpcs = prev.npcs.filter((n) => n.insideBuildingId === bld.id);
+        const nearby = getInteriorNearbyInteractable(p.x, p.z, bld, spec, indoorNpcs);
+
+        if (nearby) {
+          if (nearby.kind === 'EXIT_DOOR') {
+            audioEngine.playClick();
+            const safeExit = getSafeBuildingExitSpot(bld, prev.buildings, prev.roads);
+            const ry = TerrainEngine.getSurfaceHeight(safeExit.x, safeExit.z, prev.roads);
+            worldMutationEpochRef.current += 1;
+            setToastDuration(2.2);
+            return {
+              ...prev,
+              activeInteriorBuildingId: null,
+              exteriorReturnPos: null,
+              activeSheet: WorldSheet.NONE,
+              selectedTarget: null,
+              player: {
+                ...p,
+                x: safeExit.x,
+                y: ry,
+                z: safeExit.z,
+                vy: 0,
+                facingAngle: safeExit.facingAngle,
+                isGrounded: true,
+                isSwimming: false,
+                animState: PlayerAnimState.IDLE,
+              },
+              statusToast: `Keluar dari ${bld.name}.`,
+            };
+          }
+          if (nearby.kind === 'NPC') {
+            audioEngine.playClick();
+            return {
+              ...prev,
+              selectedTarget: { kind: 'npc', npcId: nearby.npcId },
+              activeSheet: WorldSheet.ENTITY_INSPECTOR,
+            };
+          }
+          if (nearby.kind === 'STATION') {
+            if (nearby.action === 'CRAFT') {
+              audioEngine.playClick();
+              return { ...prev, activeSheet: WorldSheet.CRAFTING };
+            }
+            if (nearby.action === 'MARKET') {
+              audioEngine.playClick();
+              return { ...prev, activeSheet: WorldSheet.MARKET };
+            }
+            if (nearby.action === 'REST') {
+              audioEngine.playSuccess();
+              resetTimeAccumulators();
+              worldMutationEpochRef.current += 1;
+              const { state: stepped } = LivingMythosOrchestrator.advanceWorldTime(prev, {
+                gameHours: 6,
+                bypassPause: true,
+                ignoreFreeze: true,
+                replenishMinerals: true,
+              });
+              const [leveledPlayer, levelUpMsg] = applyPlayerXp(stepped.player, 12);
+              setToastDuration(3);
+              return {
+                ...stepped,
+                offlineSummary: prev.offlineSummary,
+                activeInteriorBuildingId: prev.activeInteriorBuildingId,
+                exteriorReturnPos: prev.exteriorReturnPos,
+                player: {
+                  ...leveledPlayer,
+                  health: leveledPlayer.maxHealth,
+                  stamina: leveledPlayer.maxStamina,
+                  mana: leveledPlayer.maxMana,
+                  hunger: Math.max(35, leveledPlayer.hunger - 8),
+                },
+                statusToast:
+                  levelUpMsg ??
+                  `Beristirahat nyenyak di ${bld.name} (HP & Stamina pulih penuh).`,
+              };
+            }
+            if (nearby.action === 'HEARTH') {
+              audioEngine.playSuccess();
+              setToastDuration(2.8);
+              return {
+                ...prev,
+                player: {
+                  ...p,
+                  health: Math.min(p.maxHealth, p.health + 15),
+                  stamina: Math.min(p.maxStamina, p.stamina + 35),
+                },
+                statusToast: `Menghangatkan diri di perapian ${bld.name} (+15 HP, +35 Stamina).`,
+              };
+            }
+          }
+        }
+
+        setToastDuration(2.2);
+        return {
+          ...prev,
+          statusToast: 'Dekati pintu keluar, perabot, atau warga di dalam ruangan.',
+        };
+      }
+
+      // 2. Exterior Interaction Mode
       let nearestNode: ResourceNode | null = null;
       let nodeDist = 999;
       for (const n of prev.resourceNodes) {
@@ -1224,9 +1440,10 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
       }
 
-      let nearestNpc = prev.npcs[0] ?? null;
+      let nearestNpc: typeof prev.npcs[number] | null = null;
       let npcDist = 999;
       for (const n of prev.npcs) {
+        if (n.insideBuildingId) continue;
         const d = Math.hypot(n.x - p.x, n.z - p.z);
         if (d < npcDist) {
           npcDist = d;
@@ -1234,13 +1451,19 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
       }
 
-      let nearestBld = prev.buildings[0] ?? null;
+      let nearestDoorBld: Building | null = null;
+      let nearestBld: Building | null = null;
       let bldDist = 999;
       for (const b of prev.buildings) {
         const d = Math.hypot(b.x - p.x, b.z - p.z);
         if (d < bldDist) {
           bldDist = d;
           nearestBld = b;
+        }
+        if (isEnterableBuilding(b) && isPlayerNearBuildingDoor(p.x, p.z, b)) {
+          if (!nearestDoorBld || d < Math.hypot(nearestDoorBld.x - p.x, nearestDoorBld.z - p.z)) {
+            nearestDoorBld = b;
+          }
         }
       }
 
@@ -1252,6 +1475,41 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           wildDist = d;
           nearestWildlife = w;
         }
+      }
+
+      // Direct doorway entry takes priority when standing right at a building door
+      if (nearestDoorBld && !nearestDoorBld.needsRepair && nodeDist > 2.2 && npcDist > 2.0) {
+        const archetype = getInteriorArchetype(nearestDoorBld, prev.npcs);
+        const spec = getInteriorRoomSpec(archetype);
+        audioEngine.playClick();
+        worldMutationEpochRef.current += 1;
+        setToastDuration(2.6);
+        return {
+          ...prev,
+          activeInteriorBuildingId: nearestDoorBld.id,
+          exteriorReturnPos: {
+            x: p.x,
+            y: p.y,
+            z: p.z,
+            facingAngle: p.facingAngle,
+          },
+          activeSheet: WorldSheet.NONE,
+          selectedTarget: null,
+          placementType: null,
+          player: {
+            ...p,
+            x: spec.entrySpawn.x,
+            y: 0,
+            z: spec.entrySpawn.z,
+            vy: 0,
+            facingAngle: spec.entrySpawn.facingAngle,
+            isGrounded: true,
+            isSwimming: false,
+            isRunning: false,
+            animState: PlayerAnimState.IDLE,
+          },
+          statusToast: `Memasuki ${nearestDoorBld.name} (${spec.titleLabel}).`,
+        };
       }
 
       if (nearestNode && nodeDist <= 4.2 && nodeDist <= npcDist && nodeDist <= wildDist) {
@@ -1280,7 +1538,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
       }
 
-      if (nearestBld && bldDist <= 5.2) {
+      if (nearestBld && bldDist <= 5.5) {
         if (nearestBld.needsRepair) {
           const inv = { ...p.inventory };
           const wood = inv[ResourceItem.WOOD] ?? 0;
@@ -1336,9 +1594,38 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
               statusToast: `Butuh 2 Kayu & 1 Batu untuk memperbaiki ${nearestBld.name}.`,
             };
           }
-        } else if (nearestBld.type === BuildingType.MARKET) {
+        } else if (isEnterableBuilding(nearestBld)) {
+          const archetype = getInteriorArchetype(nearestBld, prev.npcs);
+          const spec = getInteriorRoomSpec(archetype);
           audioEngine.playClick();
-          return { ...prev, activeSheet: WorldSheet.MARKET };
+          worldMutationEpochRef.current += 1;
+          setToastDuration(2.6);
+          return {
+            ...prev,
+            activeInteriorBuildingId: nearestBld.id,
+            exteriorReturnPos: {
+              x: p.x,
+              y: p.y,
+              z: p.z,
+              facingAngle: p.facingAngle,
+            },
+            activeSheet: WorldSheet.NONE,
+            selectedTarget: null,
+            placementType: null,
+            player: {
+              ...p,
+              x: spec.entrySpawn.x,
+              y: 0,
+              z: spec.entrySpawn.z,
+              vy: 0,
+              facingAngle: spec.entrySpawn.facingAngle,
+              isGrounded: true,
+              isSwimming: false,
+              isRunning: false,
+              animState: PlayerAnimState.IDLE,
+            },
+            statusToast: `Memasuki ${nearestBld.name} (${spec.titleLabel}).`,
+          };
         } else {
           audioEngine.playClick();
           return {
@@ -1355,7 +1642,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         statusToast: 'Dekati pohon, batu, warga, atau bangunan untuk berinteraksi.',
       };
     });
-  }, [gatherNodeState, setToastDuration, updateState]);
+  }, [gatherNodeState, resetTimeAccumulators, setToastDuration, updateState]);
 
   const craftItem = useCallback(
     (recipe: CraftingRecipe) => {
@@ -1746,6 +2033,13 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             authState.society.activePolicy
           );
 
+          const outdoorPlayerX = authState.activeInteriorBuildingId
+            ? (authState.exteriorReturnPos?.x ?? authState.player.x)
+            : authState.player.x;
+          const outdoorPlayerZ = authState.activeInteriorBuildingId
+            ? (authState.exteriorReturnPos?.z ?? authState.player.z)
+            : authState.player.z;
+
           const npcStep = NpcLifeSimulator.stepNpcs({
             npcs: authState.npcs,
             buildings: nextBuildings,
@@ -1755,8 +2049,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             time: authTime,
             weather: authState.weather,
             activeProject: authState.architect.activeProject,
-            playerX: authState.player.x,
-            playerZ: authState.player.z,
+            playerX: outdoorPlayerX,
+            playerZ: outdoorPlayerZ,
             unlockedTechIds: authState.unlockedTechIds,
             policy: authState.society.activePolicy,
             dtSeconds: simDt,
@@ -1796,8 +2090,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           let nextWildlife = EcologyEngine.stepWildlife(
             authState.wildlife,
             nextBuildings,
-            snapshot.player.x,
-            snapshot.player.z,
+            outdoorPlayerX,
+            outdoorPlayerZ,
             canSprintNow,
             isCrouchingNow,
             authState.weather,
@@ -2056,6 +2350,9 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             : Math.max(0, prev.lightningFlashAlpha - dt * 1.8);
 
         let p = prev.player;
+        const activeInteriorBld = prev.activeInteriorBuildingId
+          ? prev.buildings.find((b) => b.id === prev.activeInteriorBuildingId) ?? null
+          : null;
         const inX = moveInputRef.current.x;
         const inZ = moveInputRef.current.z;
         const inputMag = Math.hypot(inX, inZ);
@@ -2063,97 +2360,126 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const canSprint =
           p.isRunning && !isCrouching && p.stamina > 5 && !p.isSwimming && inputMag > 0.1;
         const traitSpeedMult = p.profile.traits.includes(HeroTrait.CEPAT) ? 1.12 : 1.0;
-        const baseSpeed = p.isSwimming
-          ? 3.4
-          : isCrouching
-            ? 3.1 * traitSpeedMult
-            : canSprint
-              ? 8.6 * traitSpeedMult
-              : 5.2 * traitSpeedMult;
+        const baseSpeed = activeInteriorBld
+          ? (isCrouching ? 2.4 : canSprint ? 5.1 : 3.6) * traitSpeedMult
+          : p.isSwimming
+            ? 3.4
+            : isCrouching
+              ? 3.1 * traitSpeedMult
+              : canSprint
+                ? 8.6 * traitSpeedMult
+                : 5.2 * traitSpeedMult;
 
         const moveX = inputMag > 0.05 ? (inX / Math.max(1, inputMag)) * baseSpeed * dt : 0;
         const moveZ = inputMag > 0.05 ? (inZ / Math.max(1, inputMag)) * baseSpeed * dt : 0;
 
-        let nextX = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.x + moveX));
-        let nextZ = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.z + moveZ));
-
-        const collidesAt = (cx: number, cz: number): boolean => {
-          if (prev.buildings.some((b) => TerrainEngine.isPointInsideBuilding(cx, cz, b, 0.05))) {
-            return true;
-          }
-          if (isPointBlockedByTropicalRuin(cx, cz, 0.22)) {
-            return true;
-          }
-          return prev.resourceNodes.some(
-            (n) =>
-              n.remaining > 0 &&
-              (n.type === ResourceNodeType.TREE ||
-                n.type === ResourceNodeType.STONE_ROCK ||
-                n.type === ResourceNodeType.ORE_VEIN ||
-                n.type === ResourceNodeType.CAVE_ENTRANCE) &&
-              Math.hypot(cx - n.x, cz - n.z) < 0.85 * n.scale
-          );
-        };
-
-        if (collidesAt(nextX, p.z)) nextX = p.x;
-        if (collidesAt(nextX, nextZ)) nextZ = p.z;
-
-        let surfaceY = TerrainEngine.getSurfaceHeight(nextX, nextZ, prev.roads);
-        let rawGroundY = TerrainEngine.getHeight(nextX, nextZ);
-        let onBridge = surfaceY > rawGroundY + 0.12;
-
-        if (!onBridge && p.isGrounded && surfaceY - p.y > 0.58 && p.jumpBufferTimer <= 0) {
-          nextX = p.x;
-          nextZ = p.z;
-          surfaceY = TerrainEngine.getSurfaceHeight(nextX, nextZ, prev.roads);
-          rawGroundY = TerrainEngine.getHeight(nextX, nextZ);
-          onBridge = surfaceY > rawGroundY + 0.12;
-        }
-
-        const inWater = !onBridge && rawGroundY < TerrainEngine.WATER_LEVEL;
-        const floorY = inWater ? TerrainEngine.WATER_LEVEL - 0.35 : surfaceY;
-
+        let nextX = p.x;
+        let nextZ = p.z;
         let nextY = p.y;
         let nextVy = p.vy;
         let grounded = p.isGrounded;
+        let inWater = false;
         let coyote = grounded ? 0.14 : Math.max(0, p.coyoteTimer - dt);
         let jumpBuffer = Math.max(0, p.jumpBufferTimer - dt);
         let nextFallTime = !grounded && nextVy < -0.5 ? p.fallTime + dt : 0;
         let nextLandTimer = Math.max(0, p.landingTimer - dt);
         const nextGatherTimer = Math.max(0, p.gatherAnimTimer - dt);
 
-        if (jumpBuffer > 0 && (coyote > 0 || inWater)) {
-          nextVy = inWater ? 4.6 : 6.4;
-          grounded = false;
-          coyote = 0;
-          jumpBuffer = 0;
-        }
-
-        nextVy -= 18.0 * dt;
-        nextY += nextVy * dt;
-
-        if (nextY <= floorY || (nextY - floorY < 0.06 && nextVy <= 0)) {
-          if (!grounded && nextFallTime > 0.28) {
-            nextLandTimer = 0.22;
-          }
-          nextY = floorY;
+        if (activeInteriorBld) {
+          const archetype = getInteriorArchetype(activeInteriorBld, prev.npcs);
+          const spec = getInteriorRoomSpec(archetype);
+          const resolved = resolveInteriorPlayerMovement(p.x, p.z, moveX, moveZ, spec);
+          nextX = resolved.x;
+          nextZ = resolved.z;
+          nextY = 0;
           nextVy = 0;
           grounded = true;
+          inWater = false;
           coyote = 0.14;
+          jumpBuffer = 0;
           nextFallTime = 0;
-        } else {
-          grounded = false;
-        }
-
-        if (inputMag > 0.18 && (grounded || inWater)) {
-          const surf = inWater
-            ? 'water'
-            : onBridge
-              ? 'wood'
-              : TerrainEngine.getRoadProximity(nextX, nextZ, prev.roads) < 1.15
+          if (inputMag > 0.18) {
+            const surf =
+              archetype === 'BLACKSMITH_FORGE' ||
+              archetype === 'VILLAGE_HALL' ||
+              archetype === 'GRANARY_BARN'
                 ? 'stone'
-                : 'grass';
-          audioEngine.playFootstep(surf, canSprint);
+                : 'wood';
+            audioEngine.playFootstep(surf, canSprint);
+          }
+        } else {
+          nextX = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.x + moveX));
+          nextZ = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.z + moveZ));
+
+          const collidesAt = (cx: number, cz: number): boolean => {
+            if (prev.buildings.some((b) => TerrainEngine.isPointInsideBuilding(cx, cz, b, 0.05))) {
+              return true;
+            }
+            if (isPointBlockedByTropicalRuin(cx, cz, 0.22)) {
+              return true;
+            }
+            return prev.resourceNodes.some(
+              (n) =>
+                n.remaining > 0 &&
+                (n.type === ResourceNodeType.TREE ||
+                  n.type === ResourceNodeType.STONE_ROCK ||
+                  n.type === ResourceNodeType.ORE_VEIN ||
+                  n.type === ResourceNodeType.CAVE_ENTRANCE) &&
+                Math.hypot(cx - n.x, cz - n.z) < 0.85 * n.scale
+            );
+          };
+
+          if (collidesAt(nextX, p.z)) nextX = p.x;
+          if (collidesAt(nextX, nextZ)) nextZ = p.z;
+
+          let surfaceY = TerrainEngine.getSurfaceHeight(nextX, nextZ, prev.roads);
+          let rawGroundY = TerrainEngine.getHeight(nextX, nextZ);
+          let onBridge = surfaceY > rawGroundY + 0.12;
+
+          if (!onBridge && p.isGrounded && surfaceY - p.y > 0.58 && p.jumpBufferTimer <= 0) {
+            nextX = p.x;
+            nextZ = p.z;
+            surfaceY = TerrainEngine.getSurfaceHeight(nextX, nextZ, prev.roads);
+            rawGroundY = TerrainEngine.getHeight(nextX, nextZ);
+            onBridge = surfaceY > rawGroundY + 0.12;
+          }
+
+          inWater = !onBridge && rawGroundY < TerrainEngine.WATER_LEVEL;
+          const floorY = inWater ? TerrainEngine.WATER_LEVEL - 0.35 : surfaceY;
+
+          if (jumpBuffer > 0 && (coyote > 0 || inWater)) {
+            nextVy = inWater ? 4.6 : 6.4;
+            grounded = false;
+            coyote = 0;
+            jumpBuffer = 0;
+          }
+
+          nextVy -= 18.0 * dt;
+          nextY += nextVy * dt;
+
+          if (nextY <= floorY || (nextY - floorY < 0.06 && nextVy <= 0)) {
+            if (!grounded && nextFallTime > 0.28) {
+              nextLandTimer = 0.22;
+            }
+            nextY = floorY;
+            nextVy = 0;
+            grounded = true;
+            coyote = 0.14;
+            nextFallTime = 0;
+          } else {
+            grounded = false;
+          }
+
+          if (inputMag > 0.18 && (grounded || inWater)) {
+            const surf = inWater
+              ? 'water'
+              : onBridge
+                ? 'wood'
+                : TerrainEngine.getRoadProximity(nextX, nextZ, prev.roads) < 1.15
+                  ? 'stone'
+                  : 'grass';
+            audioEngine.playFootstep(surf, canSprint);
+          }
         }
 
         const facing = inputMag > 0.08 ? Math.atan2(inZ, inX) : p.facingAngle;
@@ -2165,11 +2491,13 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             : Math.min(p.maxStamina, p.stamina + 9 * dt);
 
         const nextHunger = Math.max(0, p.hunger - 0.14 * energyDrainMult * dt);
-        const nearWarmth = prev.buildings.some(
-          (b) =>
-            (b.type === BuildingType.CAMPFIRE || b.type === BuildingType.WELL) &&
-            Math.hypot(b.x - nextX, b.z - nextZ) <= 5.5
-        );
+        const nearWarmth =
+          activeInteriorBld !== null ||
+          prev.buildings.some(
+            (b) =>
+              (b.type === BuildingType.CAMPFIRE || b.type === BuildingType.WELL) &&
+              Math.hypot(b.x - nextX, b.z - nextZ) <= 5.5
+          );
         const nextHealth =
           inWater && nextStamina <= 0.5
             ? Math.max(5, p.health - 1.6 * dt)
@@ -2229,10 +2557,12 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         };
 
         const nextWaypoint =
-          prev.mapWaypoint &&
-          Math.hypot(p.x - prev.mapWaypoint[0], p.z - prev.mapWaypoint[1]) > 4.5
+          activeInteriorBld
             ? prev.mapWaypoint
-            : null;
+            : prev.mapWaypoint &&
+                Math.hypot(p.x - prev.mapWaypoint[0], p.z - prev.mapWaypoint[1]) > 4.5
+              ? prev.mapWaypoint
+              : null;
 
         let nodesChanged = false;
         const updatedNodes = prev.resourceNodes.map((node) => {
@@ -2259,80 +2589,91 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         let nextToast = clearedToast;
 
         let nextDiscovered = prev.discoveredRegionIds;
-        for (const reg of prev.regions) {
-          if (
-            !nextDiscovered.includes(reg.id) &&
-            Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16
-          ) {
-            nextDiscovered = [...nextDiscovered, reg.id];
-            const [leveledRegPlayer, regLvlMsg] = applyPlayerXp(p, 35);
-            p = leveledRegPlayer;
-            nextChronicle = TechAndPoliticsEngine.appendChronicle(
-              nextChronicle,
-              authTime.year,
-              authTime.day,
-              ChronicleCategory.HERO,
-              `Penemuan Wilayah: ${reg.name}`,
-              `${p.profile.name} menjelajahi ${reg.name} (${reg.specialty}).`
-            );
-            nextToast = regLvlMsg ?? `Wilayah Baru Ditemukan: ${reg.name} (+35 XP)`;
-            toastTimerRef.current = 3.5;
-          }
-        }
-
         let nextDiscoveredWildlife: WildlifeKind[] = prev.discoveredWildlifeKinds;
-        for (const w of prev.wildlife) {
-          if (
-            !nextDiscoveredWildlife.includes(w.kind) &&
-            Math.hypot(p.x - w.x, p.z - w.z) < 12.5
-          ) {
-            nextDiscoveredWildlife = [...nextDiscoveredWildlife, w.kind];
-            const wMeta = WILDLIFE_KIND_META[w.kind];
-            const [leveledWildPlayer, wildLvlMsg] = applyPlayerXp(p, 15);
-            p = leveledWildPlayer;
-            nextChronicle = TechAndPoliticsEngine.appendChronicle(
-              nextChronicle,
-              authTime.year,
-              authTime.day,
-              ChronicleCategory.ECOLOGY,
-              `Penemuan Satwa: ${wMeta.displayName}`,
-              `${p.profile.name} mendokumentasikan ${wMeta.displayName} di habitat ${wMeta.habitat}.`
-            );
-            nextToast = wildLvlMsg ?? `Spesies Baru Ditemukan: ${wMeta.displayName} (+15 XP)`;
-            toastTimerRef.current = 3.2;
-          }
-        }
-
         let nextQuests = prev.quests;
-        const visitQuestMap: Record<string, string> = {
-          reg_everdale: 'q_visit_everdale',
-          reg_oakhaven: 'q_visit_oakhaven',
-          reg_ironcrest: 'q_visit_ironcrest',
-        };
-        for (const reg of prev.regions) {
-          const qid = visitQuestMap[reg.id];
-          if (!qid) continue;
-          if (Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16) {
-            const qRes = advanceQuestWithRewards(nextQuests, qid, 1, () => {
-              toastTimerRef.current = 3.5;
-            });
-            nextQuests = qRes.quests;
-            if (qRes.completedTitle) {
-              const [leveledQuestPlayer] = applyPlayerXp(
-                { ...p, coins: p.coins + qRes.rewardCoins },
-                qRes.rewardXp
+
+        if (!activeInteriorBld) {
+          for (const reg of prev.regions) {
+            if (
+              !nextDiscovered.includes(reg.id) &&
+              Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16
+            ) {
+              nextDiscovered = [...nextDiscovered, reg.id];
+              const [leveledRegPlayer, regLvlMsg] = applyPlayerXp(p, 35);
+              p = leveledRegPlayer;
+              nextChronicle = TechAndPoliticsEngine.appendChronicle(
+                nextChronicle,
+                authTime.year,
+                authTime.day,
+                ChronicleCategory.HERO,
+                `Penemuan Wilayah: ${reg.name}`,
+                `${p.profile.name} menjelajahi ${reg.name} (${reg.specialty}).`
               );
-              p = leveledQuestPlayer;
-              audioEngine.playSuccess();
-              nextToast = `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin, +${qRes.rewardXp} XP)`;
+              nextToast = regLvlMsg ?? `Wilayah Baru Ditemukan: ${reg.name} (+35 XP)`;
               toastTimerRef.current = 3.5;
+            }
+          }
+
+          for (const w of prev.wildlife) {
+            if (
+              !nextDiscoveredWildlife.includes(w.kind) &&
+              Math.hypot(p.x - w.x, p.z - w.z) < 12.5
+            ) {
+              nextDiscoveredWildlife = [...nextDiscoveredWildlife, w.kind];
+              const wMeta = WILDLIFE_KIND_META[w.kind];
+              const [leveledWildPlayer, wildLvlMsg] = applyPlayerXp(p, 15);
+              p = leveledWildPlayer;
+              nextChronicle = TechAndPoliticsEngine.appendChronicle(
+                nextChronicle,
+                authTime.year,
+                authTime.day,
+                ChronicleCategory.ECOLOGY,
+                `Penemuan Satwa: ${wMeta.displayName}`,
+                `${p.profile.name} mendokumentasikan ${wMeta.displayName} di habitat ${wMeta.habitat}.`
+              );
+              nextToast = wildLvlMsg ?? `Spesies Baru Ditemukan: ${wMeta.displayName} (+15 XP)`;
+              toastTimerRef.current = 3.2;
+            }
+          }
+
+          const visitQuestMap: Record<string, string> = {
+            reg_everdale: 'q_visit_everdale',
+            reg_oakhaven: 'q_visit_oakhaven',
+            reg_ironcrest: 'q_visit_ironcrest',
+            reg_greenheart: 'q_visit_greenheart',
+            reg_silverpeak: 'q_visit_silverpeak',
+            reg_solhaven: 'q_visit_solhaven',
+          };
+          for (const reg of prev.regions) {
+            const qid = visitQuestMap[reg.id];
+            if (!qid) continue;
+            if (Math.hypot(p.x - reg.centerX, p.z - reg.centerZ) < 16) {
+              const qRes = advanceQuestWithRewards(nextQuests, qid, 1, () => {
+                toastTimerRef.current = 3.5;
+              });
+              nextQuests = qRes.quests;
+              if (qRes.completedTitle) {
+                const [leveledQuestPlayer] = applyPlayerXp(
+                  { ...p, coins: p.coins + qRes.rewardCoins },
+                  qRes.rewardXp
+                );
+                p = leveledQuestPlayer;
+                audioEngine.playSuccess();
+                nextToast = `Misi selesai: ${qRes.completedTitle} (+${qRes.rewardCoins} Koin, +${qRes.rewardXp} XP)`;
+                toastTimerRef.current = 3.5;
+              }
             }
           }
         }
 
-        const [cx, cz] = TerrainEngine.getChunkCoords(p.x, p.z);
-        const biome = TerrainEngine.getBiome(p.x, p.z);
-        const chunkLabel = `Chunk (${cx}, ${cz}) • ${TERRAIN_BIOME_DISPLAY[biome]}`;
+        let chunkLabel: string;
+        if (activeInteriorBld) {
+          chunkLabel = `Interior • ${activeInteriorBld.name}`;
+        } else {
+          const [cx, cz] = TerrainEngine.getChunkCoords(p.x, p.z);
+          const biome = TerrainEngine.getBiome(p.x, p.z);
+          chunkLabel = `Chunk (${cx}, ${cz}) • ${TERRAIN_BIOME_DISPLAY[biome]}`;
+        }
 
         return {
           ...prev,

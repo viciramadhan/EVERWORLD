@@ -29191,6 +29191,120 @@ class DodecahedronGeometry extends PolyhedronGeometry {
     return new DodecahedronGeometry(data.radius, data.detail);
   }
 }
+class IcosahedronGeometry extends PolyhedronGeometry {
+  constructor(radius = 1, detail = 0) {
+    const t = (1 + Math.sqrt(5)) / 2;
+    const vertices = [
+      -1,
+      t,
+      0,
+      1,
+      t,
+      0,
+      -1,
+      -t,
+      0,
+      1,
+      -t,
+      0,
+      0,
+      -1,
+      t,
+      0,
+      1,
+      t,
+      0,
+      -1,
+      -t,
+      0,
+      1,
+      -t,
+      t,
+      0,
+      -1,
+      t,
+      0,
+      1,
+      -t,
+      0,
+      -1,
+      -t,
+      0,
+      1
+    ];
+    const indices = [
+      0,
+      11,
+      5,
+      0,
+      5,
+      1,
+      0,
+      1,
+      7,
+      0,
+      7,
+      10,
+      0,
+      10,
+      11,
+      1,
+      5,
+      9,
+      5,
+      11,
+      4,
+      11,
+      10,
+      2,
+      10,
+      7,
+      6,
+      7,
+      1,
+      8,
+      3,
+      9,
+      4,
+      3,
+      4,
+      2,
+      3,
+      2,
+      6,
+      3,
+      6,
+      8,
+      3,
+      8,
+      9,
+      4,
+      9,
+      5,
+      2,
+      4,
+      11,
+      6,
+      2,
+      10,
+      8,
+      6,
+      7,
+      9,
+      8,
+      1
+    ];
+    super(vertices, indices, radius, detail);
+    this.type = "IcosahedronGeometry";
+    this.parameters = {
+      radius,
+      detail
+    };
+  }
+  static fromJSON(data) {
+    return new IcosahedronGeometry(data.radius, data.detail);
+  }
+}
 class PlaneGeometry extends BufferGeometry {
   constructor(width = 1, height = 1, widthSegments = 1, heightSegments = 1) {
     super();
@@ -64296,7 +64410,7 @@ const BuildingInteriorOverlay = ({
     }
   );
 };
-function makeRng(seed) {
+function makeRng$1(seed) {
   let s = seed >>> 0 || 1;
   return () => {
     s = s + 1831565813 >>> 0;
@@ -64321,7 +64435,7 @@ function normalizeForMerge(raw) {
 function createOrganicLobeGeometry(rx, ry, rz, tx, ty, tz, seed, detail = 1, jaggedness = 0.16, rotY = 0) {
   const base = new DodecahedronGeometry(1, detail);
   const pos = base.getAttribute("position");
-  const rng = makeRng(seed);
+  const rng = makeRng$1(seed);
   const dispMap = /* @__PURE__ */ new Map();
   for (let i = 0; i < pos.count; i++) {
     const vx = pos.getX(i);
@@ -64430,8 +64544,91 @@ function createOrganicBioBushGeometry() {
   ];
   return safeMerge(parts);
 }
-const SHARED_LOBE_GEO = new DodecahedronGeometry(0.5, 1);
-const SHARED_CRISP_LOBE_GEO = new DodecahedronGeometry(0.5, 0);
+function createOrganicBioDeadSnagGeometry() {
+  const parts = [
+    // Buttressed root flare
+    createBarkSegment(0.14, 0.22, 0.16, 0, 0.08, 0, 0, 0, 0, 6),
+    // Slightly crooked lower trunk
+    createBarkSegment(0.095, 0.145, 0.44, 0.015, 0.34, 0, 0.03, 0, -0.06, 6),
+    // Weathered upper trunk leaning subtly
+    createBarkSegment(0.045, 0.095, 0.42, -0.02, 0.72, 0.02, -0.05, 0, 0.09, 5),
+    // 3 jagged asymmetric dead limbs
+    createBarkSegment(0.018, 0.046, 0.34, 0.15, 0.62, 0.04, 0.12, 0, -0.82, 5),
+    createBarkSegment(0.016, 0.042, 0.3, -0.14, 0.7, -0.06, -0.22, 0, 0.76, 5),
+    createBarkSegment(0.014, 0.036, 0.25, 0.03, 0.82, 0.13, 0.74, 0, -0.18, 5)
+  ];
+  return safeMerge(parts);
+}
+function createOrganicBioWheatGeometry() {
+  const parts = [];
+  const stalks = [
+    [0, 0, 0.03, -0.02, 0.96],
+    [0.14, 0.08, 0.16, -0.22, 0.88],
+    [-0.14, 0.06, 0.14, 0.24, 0.9],
+    [0.08, -0.14, -0.2, -0.14, 0.84],
+    [-0.1, -0.12, -0.18, 0.2, 0.86]
+  ];
+  for (let i = 0; i < stalks.length; i++) {
+    const [ox, oz, rx, rz, h] = stalks[i];
+    parts.push(createBarkSegment(0.028, 0.044, h * 0.78, ox * 0.6, h * 0.39, oz * 0.6, rx, 0, rz, 4));
+    parts.push(
+      createOrganicLobeGeometry(
+        0.075,
+        0.16,
+        0.068,
+        ox * 1.15,
+        h * 0.84,
+        oz * 1.15,
+        510 + i * 17,
+        0,
+        0.16,
+        i * 0.9
+      )
+    );
+  }
+  return safeMerge(parts);
+}
+function createOrganicBioHerbGeometry() {
+  const parts = [
+    createBarkSegment(0.04, 0.065, 0.24, 0, 0.12, 0, 0, 0, 0, 5)
+  ];
+  const leaves = 5;
+  for (let i = 0; i < leaves; i++) {
+    const a = i / leaves * Math.PI * 2 + 0.35;
+    parts.push(
+      createOrganicLobeGeometry(
+        0.24,
+        0.095,
+        0.14,
+        Math.cos(a) * 0.18,
+        0.26 + i % 2 * 0.11,
+        Math.sin(a) * 0.18,
+        620 + i * 23,
+        0,
+        0.18,
+        -a
+      )
+    );
+  }
+  parts.push(createOrganicLobeGeometry(0.14, 0.15, 0.14, 0, 0.44, 0, 699, 0, 0.16, 0.4));
+  return safeMerge(parts);
+}
+function createOrganicFallbackGrassGeometry() {
+  const parts = [];
+  const blades = [
+    [0, 0, 0.06, -0.04, 0.66],
+    [0.09, 0.05, 0.24, -0.32, 0.56],
+    [-0.09, 0.06, 0.28, 0.28, 0.58],
+    [0.05, -0.09, -0.3, -0.18, 0.52],
+    [-0.07, -0.08, -0.26, 0.26, 0.54]
+  ];
+  for (const [ox, oz, rx, rz, h] of blades) {
+    parts.push(createBarkSegment(0.012, 0.052, h, ox, h * 0.48, oz, rx, 0, rz, 4));
+  }
+  return safeMerge(parts);
+}
+const SHARED_LOBE_GEO = createOrganicLobeGeometry(0.52, 0.48, 0.5, 0, 0, 0, 7711, 1, 0.22, 0.3);
+const SHARED_CRISP_LOBE_GEO = createOrganicLobeGeometry(0.54, 0.46, 0.51, 0, 0, 0, 8821, 0, 0.26, 0.7);
 const SHARED_TRUNK_GEO = new CylinderGeometry(0.34, 0.5, 1, 7);
 const SHARED_BRANCH_GEO = new CylinderGeometry(0.24, 0.45, 1, 6);
 const SHARED_ACCENT_GEO = new SphereGeometry(0.5, 6, 5);
@@ -64492,7 +64689,7 @@ function buildOrganicProceduralTreeGroup(opts) {
     isFlowering = false,
     isFruiting = false
   } = opts;
-  const rng = makeRng(seed + 7919);
+  const rng = makeRng$1(seed + 7919);
   const pivot = new Group();
   pivot.name = "sway_pivot";
   pivot.rotation.y = rng() * Math.PI * 2;
@@ -64938,13 +65135,674 @@ function buildOrganicProceduralTreeGroup(opts) {
   }
   return pivot;
 }
+function makeRng(seed) {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = s + 1831565813 >>> 0;
+    let t = Math.imul(s ^ s >>> 15, 1 | s);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+let cachedStoneDetailTextures = null;
+function getStoneDetailTextures() {
+  if (cachedStoneDetailTextures) return cachedStoneDetailTextures;
+  const size = 128;
+  const albedoData = new Uint8Array(size * size * 4);
+  const bumpData = new Uint8Array(size * size * 4);
+  const tau = Math.PI * 2;
+  for (let y = 0; y < size; y++) {
+    const v = y / size;
+    for (let x = 0; x < size; x++) {
+      const u = x / size;
+      const strata = Math.sin(v * tau * 4 + Math.sin(u * tau * 2) * 0.65) * 0.42;
+      const cross = Math.cos(u * tau * 6 - v * tau * 5) * 0.28;
+      const vein = Math.abs(Math.sin((u * 3 + v * 2) * tau + Math.cos(v * tau * 4) * 0.8));
+      const crevice = vein < 0.09 ? -0.58 : 0;
+      const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+      const mineral = (hash - Math.floor(hash) - 0.5) * 0.34;
+      const combined = Math.max(-1, Math.min(1, strata + cross + crevice + mineral));
+      const lum = Math.round(228 + combined * 25);
+      const warm = Math.round(strata * 6);
+      const idx = (y * size + x) * 4;
+      albedoData[idx] = Math.max(180, Math.min(255, lum + warm));
+      albedoData[idx + 1] = Math.max(180, Math.min(255, lum + Math.round(warm * 0.5)));
+      albedoData[idx + 2] = Math.max(178, Math.min(255, lum - warm));
+      albedoData[idx + 3] = 255;
+      const bump = Math.max(0, Math.min(255, Math.round(128 + combined * 112)));
+      bumpData[idx] = bump;
+      bumpData[idx + 1] = bump;
+      bumpData[idx + 2] = bump;
+      bumpData[idx + 3] = 255;
+    }
+  }
+  const albedoMap = new DataTexture(albedoData, size, size, RGBAFormat);
+  albedoMap.colorSpace = SRGBColorSpace;
+  albedoMap.wrapS = RepeatWrapping;
+  albedoMap.wrapT = RepeatWrapping;
+  albedoMap.repeat.set(2, 2);
+  albedoMap.magFilter = LinearFilter;
+  albedoMap.minFilter = LinearMipmapLinearFilter;
+  albedoMap.generateMipmaps = true;
+  albedoMap.needsUpdate = true;
+  const bumpMap = new DataTexture(bumpData, size, size, RGBAFormat);
+  bumpMap.colorSpace = NoColorSpace;
+  bumpMap.wrapS = RepeatWrapping;
+  bumpMap.wrapT = RepeatWrapping;
+  bumpMap.repeat.set(2, 2);
+  bumpMap.magFilter = LinearFilter;
+  bumpMap.minFilter = LinearMipmapLinearFilter;
+  bumpMap.generateMipmaps = true;
+  bumpMap.needsUpdate = true;
+  cachedStoneDetailTextures = { albedoMap, bumpMap };
+  return cachedStoneDetailTextures;
+}
+const STONE_MAT_CACHE = /* @__PURE__ */ new Map();
+function createTexturedStoneMaterial(colorHex, roughness = 0.89, metalness = 0.04, bumpScale = 0.16, flatShading = false) {
+  const key = `${colorHex}_${Math.round(roughness * 100)}_${Math.round(metalness * 100)}_${Math.round(bumpScale * 100)}_${flatShading ? 1 : 0}`;
+  let mat = STONE_MAT_CACHE.get(key);
+  if (!mat) {
+    const tex = getStoneDetailTextures();
+    mat = new MeshStandardMaterial({
+      color: colorHex,
+      map: tex.albedoMap,
+      bumpMap: tex.bumpMap,
+      bumpScale,
+      roughness,
+      metalness,
+      flatShading
+    });
+    STONE_MAT_CACHE.set(key, mat);
+  }
+  return mat;
+}
+function getBiomeRockColorHex(biome, x, z, seed = 0) {
+  const rng = makeRng(Math.abs(Math.round(x * 37 + z * 91 + seed * 13)) + 17);
+  const v = (rng() - 0.5) * 0.08;
+  const c = new Color();
+  const nearFrostpeak = Math.hypot(x - 116, z + 92) < 55;
+  const nearVeridia = Math.hypot(x + 102, z + 88) < 56;
+  const nearIroncrest = Math.hypot(x - 122, z - 88) < 54;
+  if (nearFrostpeak) {
+    c.setHex(7239812);
+    c.offsetHSL(0, 0, v);
+  } else if (nearIroncrest) {
+    c.setHex(5395804);
+    c.offsetHSL(-0.01, 0.03, v);
+  } else if (nearVeridia) {
+    c.setHex(5661015);
+    c.offsetHSL(0.02, 0.04, v);
+  } else if (biome === TerrainBiome.BEACH) {
+    c.setHex(10129275);
+    c.offsetHSL((rng() - 0.5) * 0.02, 0.02, v);
+  } else if (biome === TerrainBiome.FOREST) {
+    c.setHex(6252640);
+    c.offsetHSL(0.01, 0.03, v);
+  } else if (biome === TerrainBiome.MOUNTAIN) {
+    c.setHex(6515315);
+    c.offsetHSL(0, 0.01, v);
+  } else if (biome === TerrainBiome.HIGHLAND) {
+    c.setHex(7763054);
+    c.offsetHSL(0, 0.02, v);
+  } else {
+    c.setHex(8158068);
+    c.offsetHSL(0, 0.01, v);
+  }
+  return c.getHex();
+}
+function getBiomeRockInstanceTint(biome, roll, x = 0, z = 0) {
+  const shade = 0.84 + roll * 0.22;
+  let rM = 1;
+  let gM = 1;
+  let bM = 0.99;
+  if (Math.hypot(x - 116, z + 92) < 55 || biome === TerrainBiome.MOUNTAIN) {
+    rM = 0.92;
+    gM = 0.96;
+    bM = 1.04;
+  } else if (biome === TerrainBiome.BEACH) {
+    rM = 1.08;
+    gM = 1.01;
+    bM = 0.86;
+  } else if (biome === TerrainBiome.FOREST || Math.hypot(x + 102, z + 88) < 56) {
+    rM = 0.88;
+    gM = 0.98;
+    bM = 0.89;
+  } else if (biome === TerrainBiome.HIGHLAND) {
+    rM = 1.01;
+    gM = 0.97;
+    bM = 0.92;
+  } else {
+    rM = 1.02;
+    gM = 1;
+    bM = 0.95;
+  }
+  const r = Math.min(255, Math.round(255 * shade * rM));
+  const g = Math.min(255, Math.round(255 * shade * gM));
+  const b = Math.min(255, Math.round(255 * shade * bM));
+  return r << 16 | g << 8 | b;
+}
+function createSculptedRockVariant(variant) {
+  const detail = variant === 1 ? 1 : 1;
+  const geo = new IcosahedronGeometry(0.5, detail);
+  const pos = geo.getAttribute("position");
+  const rng = makeRng(9001 + variant * 7919);
+  const sx = variant === 1 ? 1.28 : variant === 2 ? 0.92 : variant === 3 ? 1.18 : 1.08;
+  const sy = variant === 1 ? 0.68 : variant === 2 ? 1.24 : variant === 3 ? 0.76 : 0.95;
+  const sz = variant === 1 ? 1.06 : variant === 2 ? 0.88 : variant === 3 ? 1.12 : 0.96;
+  const planes = [];
+  for (let p = 0; p < 5; p++) {
+    const a = rng() * Math.PI * 2;
+    const e = (rng() - 0.35) * 1.1;
+    planes.push([Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), 0.28 + rng() * 0.18]);
+  }
+  const dispCache = /* @__PURE__ */ new Map();
+  let minY = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < pos.count; i++) {
+    const vx = pos.getX(i);
+    const vy = pos.getY(i);
+    const vz = pos.getZ(i);
+    const key = `${Math.round(vx * 200)}_${Math.round(vy * 200)}_${Math.round(vz * 200)}`;
+    let mapped = dispCache.get(key);
+    if (!mapped) {
+      const crag = Math.sin(vx * 7.3 + vy * 5.1 + variant * 1.9) * 0.14 + Math.cos(vz * 6.7 - vx * 4.4 + variant * 2.7) * 0.12 + (rng() - 0.5) * 0.15;
+      let nx = vx * (1 + crag);
+      let ny = vy * (1 + crag * 0.85);
+      let nz = vz * (1 + crag);
+      for (const [px, py, pz, dist] of planes) {
+        const dot = nx * px + ny * py + nz * pz;
+        if (dot > dist) {
+          const pull = (dot - dist) * 0.68;
+          nx -= px * pull;
+          ny -= py * pull;
+          nz -= pz * pull;
+        }
+      }
+      if (ny < -0.22) {
+        ny = -0.22 + (ny + 0.22) * 0.42;
+      }
+      if (variant === 1) {
+        const ridge = Math.sin(ny * 18) * 0.04;
+        nx *= 1 + ridge;
+        nz *= 1 + ridge;
+      }
+      mapped = [nx * sx, ny * sy, nz * sz];
+      dispCache.set(key, mapped);
+    }
+    pos.setXYZ(i, mapped[0], mapped[1], mapped[2]);
+    if (mapped[1] < minY) minY = mapped[1];
+  }
+  if (Number.isFinite(minY)) {
+    geo.translate(0, -minY, 0);
+  }
+  pos.needsUpdate = true;
+  const faceted = geo.index ? geo.toNonIndexed() : geo;
+  if (faceted !== geo) geo.dispose();
+  faceted.computeVertexNormals();
+  faceted.computeBoundingBox();
+  faceted.computeBoundingSphere();
+  return faceted;
+}
+let cachedRockGeos = null;
+function getSculptedRockGeometry(variantIndex) {
+  if (!cachedRockGeos) {
+    cachedRockGeos = [
+      createSculptedRockVariant(0),
+      createSculptedRockVariant(1),
+      createSculptedRockVariant(2),
+      createSculptedRockVariant(3)
+    ];
+  }
+  const idx = (variantIndex % cachedRockGeos.length + cachedRockGeos.length) % cachedRockGeos.length;
+  return cachedRockGeos[idx];
+}
+function buildOrganicRockClusterGroup(opts) {
+  const {
+    seed,
+    scale: s,
+    biome,
+    worldX,
+    worldZ,
+    isOre = false,
+    withMossCap = biome === TerrainBiome.FOREST || biome === TerrainBiome.VALLEY,
+    rockCount = 3
+  } = opts;
+  const g = new Group();
+  const rng = makeRng(seed + 431);
+  const baseHex = isOre ? 4541268 : getBiomeRockColorHex(biome, worldX, worldZ, seed);
+  const darkColor = new Color(baseHex).multiplyScalar(0.82).getHex();
+  const mainMat = createTexturedStoneMaterial(baseHex, isOre ? 0.84 : 0.9, isOre ? 0.14 : 0.04, 0.18, true);
+  const subMat = createTexturedStoneMaterial(darkColor, 0.92, 0.04, 0.16, true);
+  const mainVar = Math.floor(rng() * 4);
+  const mainMesh = new Mesh(getSculptedRockGeometry(mainVar), mainMat);
+  const mainSx = (1.42 + rng() * 0.34) * s;
+  const mainSy = (0.98 + rng() * 0.32) * s;
+  const mainSz = (1.28 + rng() * 0.34) * s;
+  mainMesh.scale.set(mainSx, mainSy, mainSz);
+  mainMesh.position.set(0, -0.06 * s, 0);
+  mainMesh.rotation.set((rng() - 0.5) * 0.16, rng() * Math.PI * 2, (rng() - 0.5) * 0.16);
+  mainMesh.castShadow = true;
+  mainMesh.receiveShadow = true;
+  g.add(mainMesh);
+  const extras = Math.max(1, Math.min(4, rockCount - 1));
+  for (let i = 0; i < extras; i++) {
+    const angle = i / extras * Math.PI * 2 + (rng() - 0.5) * 0.75;
+    const dist = (0.58 + rng() * 0.32) * s;
+    const subMesh = new Mesh(getSculptedRockGeometry((mainVar + i + 1) % 4), i % 2 === 0 ? subMat : mainMat);
+    const subS = (0.55 + rng() * 0.38) * s;
+    subMesh.scale.set(subS * (0.9 + rng() * 0.35), subS * (0.65 + rng() * 0.45), subS * (0.85 + rng() * 0.35));
+    subMesh.position.set(Math.cos(angle) * dist, -0.08 * s, Math.sin(angle) * dist);
+    subMesh.rotation.set((rng() - 0.5) * 0.25, rng() * Math.PI * 2, (rng() - 0.5) * 0.25);
+    subMesh.castShadow = true;
+    subMesh.receiveShadow = true;
+    g.add(subMesh);
+  }
+  if (withMossCap && !isOre && rng() > 0.3) {
+    const mossMat = createTexturedStoneMaterial(4157243, 0.94, 0.02, 0.12, true);
+    const moss = new Mesh(getSculptedRockGeometry(1), mossMat);
+    moss.scale.set(mainSx * 0.68, 0.18 * s, mainSz * 0.64);
+    moss.position.set((rng() - 0.5) * 0.14 * s, mainSy * 0.72, (rng() - 0.5) * 0.14 * s);
+    moss.rotation.y = rng() * Math.PI;
+    moss.castShadow = false;
+    moss.receiveShadow = true;
+    g.add(moss);
+  }
+  return g;
+}
+function buildNaturalStoneArchGroup(opts) {
+  const {
+    x,
+    z,
+    yawRad = 0,
+    spanWidth,
+    clearHeight,
+    thickness,
+    rockHex,
+    darkRockHex,
+    topAccentHex,
+    seed,
+    isSnowy = false
+  } = opts;
+  const group = new Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = yawRad;
+  const rng = makeRng(seed);
+  const cosY = Math.cos(yawRad);
+  const sinY = Math.sin(yawRad);
+  const localToWorld = (lx, lz) => [
+    x + lx * cosY + lz * sinY,
+    z - lx * sinY + lz * cosY
+  ];
+  const mainMat = createTexturedStoneMaterial(rockHex, 0.9, 0.04, 0.22, true);
+  const darkMat = createTexturedStoneMaterial(darkRockHex, 0.93, 0.04, 0.2, true);
+  const accentMat = createTexturedStoneMaterial(topAccentHex, isSnowy ? 0.8 : 0.92, 0.02, 0.14, true);
+  const halfSpan = spanWidth * 0.5;
+  const centerGroundY = TerrainEngine.getHeight(x, z);
+  const crownInnerY = centerGroundY + clearHeight;
+  const springY = crownInnerY - clearHeight * 0.34;
+  for (const side of [-1, 1]) {
+    const pierX = side * halfSpan;
+    const [wx, wz] = localToWorld(pierX, 0);
+    const pierGroundY = TerrainEngine.getHeight(wx, wz);
+    const baseBottomY = pierGroundY - 0.95;
+    const pierTopY = springY + 0.35;
+    const totalPierH = Math.max(2.6, pierTopY - baseBottomY);
+    const strataCount = 4;
+    for (let st = 0; st < strataCount; st++) {
+      const frac = st / strataCount;
+      const layerH = totalPierH / strataCount * 1.24;
+      const yPos = baseBottomY + frac * totalPierH;
+      const taper = 1.18 - frac * 0.26;
+      const wLayer = thickness * taper * (0.94 + rng() * 0.14);
+      const dLayer = thickness * (0.98 + rng() * 0.16) * (1.08 - frac * 0.14);
+      const mesh = new Mesh(
+        getSculptedRockGeometry((st + (side > 0 ? 1 : 0)) % 4),
+        st === 0 ? darkMat : mainMat
+      );
+      mesh.position.set(
+        pierX + side * (0.28 - frac * 0.35) + (rng() - 0.5) * 0.18,
+        yPos,
+        (rng() - 0.5) * 0.22
+      );
+      mesh.scale.set(wLayer, layerH, dLayer);
+      mesh.rotation.set((rng() - 0.5) * 0.08, rng() * Math.PI * 2, side * (0.06 - frac * 0.12));
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    for (let b = 0; b < 3; b++) {
+      const bx = pierX + side * (thickness * 0.52 + b * 0.55) + (rng() - 0.5) * 0.4;
+      const bz = (b === 0 ? 0.95 : b === 1 ? -0.95 : 0.2) * (thickness * 0.42);
+      const [bwx, bwz] = localToWorld(bx, bz);
+      const by = TerrainEngine.getHeight(bwx, bwz) - 0.18;
+      const boulder = new Mesh(getSculptedRockGeometry((b + 2) % 4), b === 0 ? darkMat : mainMat);
+      const bs = 1.05 + (2 - b) * 0.32 + rng() * 0.25;
+      boulder.position.set(bx, by, bz);
+      boulder.scale.set(bs * 1.18, bs * (0.72 + rng() * 0.22), bs * 0.95);
+      boulder.rotation.set((rng() - 0.5) * 0.15, rng() * Math.PI * 2, (rng() - 0.5) * 0.15);
+      boulder.castShadow = true;
+      boulder.receiveShadow = true;
+      group.add(boulder);
+    }
+  }
+  const archSegments = 7;
+  const archRise = crownInnerY - springY;
+  let crestTopY = crownInnerY + 1.2;
+  for (let i = 0; i < archSegments; i++) {
+    const u = -1 + 2 * i / (archSegments - 1);
+    const segX = u * (halfSpan * 0.96);
+    const curveY = springY + archRise * (1 - u * u);
+    const slopeAngle = Math.atan2(-2 * archRise * u, halfSpan * 0.96);
+    const segThicknessY = (1.12 + u * u * 0.48) * (0.92 + rng() * 0.14);
+    const segWidthX = spanWidth / (archSegments - 1) * 1.48;
+    const segDepthZ = thickness * (0.86 + Math.abs(u) * 0.14) * (0.94 + rng() * 0.12);
+    const block = new Mesh(getSculptedRockGeometry((i + 1) % 4), i % 3 === 0 ? darkMat : mainMat);
+    block.position.set(segX, curveY - 0.08, (rng() - 0.5) * 0.16);
+    block.scale.set(segWidthX, segThicknessY, segDepthZ);
+    block.rotation.set((rng() - 0.5) * 0.06, (rng() - 0.5) * 0.28, slopeAngle * 0.72);
+    block.castShadow = true;
+    block.receiveShadow = true;
+    group.add(block);
+    const topSurfaceY = curveY + segThicknessY * 0.78;
+    if (Math.abs(u) < 0.2) {
+      crestTopY = Math.max(crestTopY, topSurfaceY);
+    }
+    if (i >= 1 && i <= archSegments - 2) {
+      const cap = new Mesh(getSculptedRockGeometry(1), accentMat);
+      cap.position.set(segX, topSurfaceY - 0.1, (rng() - 0.5) * 0.14);
+      cap.scale.set(segWidthX * 0.88, isSnowy ? 0.34 : 0.28, segDepthZ * 0.82);
+      cap.rotation.set(0, rng() * 0.4, slopeAngle * 0.58);
+      cap.castShadow = false;
+      cap.receiveShadow = true;
+      group.add(cap);
+    }
+  }
+  return { group, crestWorldY: crestTopY };
+}
+function buildWaterfallCliffGroup(opts) {
+  const {
+    x,
+    z,
+    baseY,
+    topY,
+    width,
+    yawRad = 0,
+    rockHex,
+    wetRockHex,
+    mossHex,
+    waterColorHex,
+    waterEmissiveHex,
+    foamColorHex,
+    ribbonName,
+    foamName,
+    seed
+  } = opts;
+  const group = new Group();
+  group.position.set(x, 0, z);
+  group.rotation.y = yawRad;
+  const rng = makeRng(seed);
+  const fallH = Math.max(4.5, topY - baseY);
+  const cliffMat = createTexturedStoneMaterial(rockHex, 0.9, 0.04, 0.22, true);
+  const wetBasaltMat = createTexturedStoneMaterial(wetRockHex, 0.56, 0.08, 0.2, true);
+  const mossMat = createTexturedStoneMaterial(mossHex, 0.92, 0.02, 0.12, true);
+  const tiers = 3;
+  for (let t = 0; t < tiers; t++) {
+    const ty = baseY - 0.6 + t / tiers * fallH;
+    const tierH = fallH / tiers * 1.38;
+    const backOffset = -1.75 - t * 0.35;
+    for (const side of [-1, 0, 1]) {
+      const rock = new Mesh(
+        getSculptedRockGeometry((t + Math.abs(side) + 1) % 4),
+        t === 0 ? wetBasaltMat : cliffMat
+      );
+      const sx = width * (side === 0 ? 1.15 : 0.92) * (0.9 + rng() * 0.2);
+      const sz = width * (side === 0 ? 0.72 : 0.65) * (0.9 + rng() * 0.18);
+      rock.position.set(
+        side * width * 0.72 + (rng() - 0.5) * 0.35,
+        ty,
+        backOffset + (side === 0 ? -0.35 : 0.25)
+      );
+      rock.scale.set(sx, tierH, sz);
+      rock.rotation.set((rng() - 0.5) * 0.1, rng() * Math.PI * 2, (rng() - 0.5) * 0.12);
+      rock.castShadow = true;
+      rock.receiveShadow = true;
+      group.add(rock);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const cap = new Mesh(getSculptedRockGeometry(1), mossMat);
+    cap.position.set(side * width * 0.65, topY - 0.25, -2.1);
+    cap.scale.set(width * 0.85, 0.65, width * 0.65);
+    cap.rotation.y = rng() * Math.PI;
+    cap.receiveShadow = true;
+    group.add(cap);
+  }
+  const poolRocks = [
+    [-width * 0.68, 0.72, 1.55, 1.05],
+    [width * 0.66, 0.82, 1.72, 1.15],
+    [-width * 0.98, 0.18, 1.22, 0.85],
+    [width * 0.96, 0.22, 1.28, 0.88]
+  ];
+  for (let i = 0; i < poolRocks.length; i++) {
+    const [rx, rz, rs, ryScale] = poolRocks[i];
+    const b = new Mesh(getSculptedRockGeometry(i % 4), wetBasaltMat);
+    b.position.set(rx, baseY - 0.32, rz);
+    b.scale.set(rs * 1.15, rs * ryScale, rs);
+    b.rotation.set((rng() - 0.5) * 0.14, rng() * Math.PI * 2, (rng() - 0.5) * 0.14);
+    b.castShadow = true;
+    b.receiveShadow = true;
+    group.add(b);
+    if (i < 2) {
+      const mCap = new Mesh(getSculptedRockGeometry(1), mossMat);
+      mCap.position.set(rx, baseY + rs * ryScale * 0.68 - 0.28, rz);
+      mCap.scale.set(rs * 0.78, 0.28, rs * 0.72);
+      mCap.rotation.y = rng() * Math.PI;
+      mCap.receiveShadow = true;
+      group.add(mCap);
+    }
+  }
+  const fallMat = new MeshStandardMaterial({
+    color: waterColorHex,
+    emissive: waterEmissiveHex,
+    emissiveIntensity: 0.66,
+    transparent: true,
+    opacity: 0.82,
+    roughness: 0.14,
+    metalness: 0.08
+  });
+  const ribbonGeo = new PlaneGeometry(width * 0.86, fallH, 6, 12);
+  const rPos = ribbonGeo.getAttribute("position");
+  for (let i = 0; i < rPos.count; i++) {
+    const py = rPos.getY(i);
+    const px = rPos.getX(i);
+    const t = 0.5 - py / fallH;
+    const arcZ = Math.sin(t * Math.PI * 0.5) * 1.15 + Math.sin(px * 3.1 + t * 5) * 0.08;
+    rPos.setZ(i, arcZ);
+  }
+  ribbonGeo.computeVertexNormals();
+  const ribbon = new Mesh(ribbonGeo, fallMat);
+  ribbon.name = ribbonName;
+  ribbon.position.set(0, baseY + fallH * 0.5, -1.15);
+  ribbon.castShadow = false;
+  ribbon.receiveShadow = false;
+  group.add(ribbon);
+  const veilMat = new MeshStandardMaterial({
+    color: foamColorHex,
+    emissive: waterEmissiveHex,
+    emissiveIntensity: 0.45,
+    transparent: true,
+    opacity: 0.36,
+    roughness: 0.22,
+    depthWrite: false
+  });
+  const veil = new Mesh(ribbonGeo, veilMat);
+  veil.position.set(0, baseY + fallH * 0.48, -0.96);
+  veil.scale.set(1.12, 0.98, 1.04);
+  veil.castShadow = false;
+  group.add(veil);
+  const foamGeo = new CylinderGeometry(0.5, 0.5, 1, 14);
+  const foam = new Mesh(
+    foamGeo,
+    new MeshBasicMaterial({
+      color: foamColorHex,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false
+    })
+  );
+  foam.name = foamName;
+  foam.position.set(0, baseY + 0.07, 0.38);
+  foam.scale.set(width * 1.48, 0.1, width * 1.32);
+  group.add(foam);
+  return { group, ribbon, foam };
+}
+function buildWaterSurfaceGeometry(centerX, centerZ, radiusMeters = 112, segments = 44) {
+  const snapX = Math.floor(centerX / 8) * 8;
+  const snapZ = Math.floor(centerZ / 8) * 8;
+  const span = radiusMeters * 2;
+  const segs = Math.max(12, Math.min(64, Math.floor(segments)));
+  const grid = segs + 1;
+  const vertCount = grid * grid;
+  const positions = new Float32Array(vertCount * 3);
+  const normals = new Float32Array(vertCount * 3);
+  const uvs = new Float32Array(vertCount * 2);
+  const depths = new Float32Array(vertCount);
+  const startX = snapX - radiusMeters;
+  const startZ = snapZ - radiusMeters;
+  const step = span / segs;
+  for (let rz = 0; rz < grid; rz++) {
+    const wz = startZ + rz * step;
+    for (let cx = 0; cx < grid; cx++) {
+      const wx = startX + cx * step;
+      const vIdx = rz * grid + cx;
+      const i3 = vIdx * 3;
+      const i2 = vIdx * 2;
+      positions[i3] = wx;
+      positions[i3 + 1] = 0;
+      positions[i3 + 2] = wz;
+      normals[i3] = 0;
+      normals[i3 + 1] = 1;
+      normals[i3 + 2] = 0;
+      uvs[i2] = wx * 0.11;
+      uvs[i2 + 1] = wz * 0.11;
+      const groundH = TerrainEngine.getHeight(wx, wz);
+      depths[vIdx] = Math.max(-2.5, Math.min(8, TerrainEngine.WATER_LEVEL - groundH));
+    }
+  }
+  const indices = [];
+  for (let rz = 0; rz < segs; rz++) {
+    for (let cx = 0; cx < segs; cx++) {
+      const a = rz * grid + cx;
+      const b = (rz + 1) * grid + cx;
+      const c = (rz + 1) * grid + cx + 1;
+      const d = rz * grid + cx + 1;
+      indices.push(a, b, c, a, c, d);
+    }
+  }
+  const geo = new BufferGeometry();
+  geo.setAttribute("position", new BufferAttribute(positions, 3));
+  geo.setAttribute("normal", new BufferAttribute(normals, 3));
+  geo.setAttribute("uv", new BufferAttribute(uvs, 2));
+  geo.setAttribute("aWaterDepth", new BufferAttribute(depths, 1));
+  geo.setIndex(indices);
+  geo.computeBoundingSphere();
+  return geo;
+}
+function createRealisticWaterMaterial(normalMap) {
+  const uniforms = {
+    uTime: { value: 0 },
+    uWind: { value: 0.35 },
+    uSkyColor: { value: new Color(8964341) },
+    uShallowColor: { value: new Color(3847858) },
+    uDeepColor: { value: new Color(1264230) }
+  };
+  const material = new MeshStandardMaterial({
+    color: 2258580,
+    emissive: 400424,
+    emissiveIntensity: 0.28,
+    normalMap,
+    normalScale: new Vector2(0.46, 0.46),
+    roughness: 0.14,
+    metalness: 0.24,
+    transparent: true,
+    opacity: 0.88,
+    depthWrite: false
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uTime = uniforms.uTime;
+    shader.uniforms.uWind = uniforms.uWind;
+    shader.uniforms.uSkyColor = uniforms.uSkyColor;
+    shader.uniforms.uShallowColor = uniforms.uShallowColor;
+    shader.uniforms.uDeepColor = uniforms.uDeepColor;
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      `#include <common>
+        attribute float aWaterDepth;
+        uniform float uTime;
+        uniform float uWind;
+        varying float vWaterDepth;
+        varying vec3 vWaterWorldPos;`
+    ).replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+        vWaterDepth = aWaterDepth;
+        float shoreDamp = smoothstep(0.0, 0.48, aWaterDepth);
+        float wAmp = (0.032 + uWind * 0.022) * shoreDamp;
+        float w1 = sin(position.x * 0.48 + uTime * 1.65 + position.z * 0.28);
+        float w2 = cos(position.z * 0.62 - uTime * 1.32 + position.x * 0.22);
+        transformed.y += (w1 * 0.62 + w2 * 0.38) * wAmp;
+        vec4 wpTemp = modelMatrix * vec4(transformed, 1.0);
+        vWaterWorldPos = wpTemp.xyz;`
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <common>",
+      `#include <common>
+        uniform float uTime;
+        uniform float uWind;
+        uniform vec3 uSkyColor;
+        uniform vec3 uShallowColor;
+        uniform vec3 uDeepColor;
+        varying float vWaterDepth;
+        varying vec3 vWaterWorldPos;`
+    ).replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+        float depthT = clamp(vWaterDepth / 2.2, 0.0, 1.0);
+        vec3 depthTint = mix(uShallowColor, uDeepColor, smoothstep(0.04, 0.92, depthT));
+
+        // Dual animated ripple bands for subtle aquatic light caustics & surface motion
+        float ripA = sin(vWaterWorldPos.x * 1.35 + vWaterWorldPos.z * 0.95 + uTime * 1.9);
+        float ripB = cos(vWaterWorldPos.x * 1.05 - vWaterWorldPos.z * 1.45 - uTime * 1.45);
+        float ripplePattern = (ripA * 0.5 + ripB * 0.5);
+        depthTint += vec3(0.03, 0.06, 0.065) * ripplePattern * (1.0 - depthT * 0.55);
+
+        // Animated shoreline foam lace along sandbars & riverbanks
+        float foamNoise = sin(vWaterWorldPos.x * 2.1 - vWaterWorldPos.z * 1.7 + uTime * 2.2) * 0.075
+                        + cos(vWaterWorldPos.x * 3.4 + vWaterWorldPos.z * 2.9 - uTime * 1.6) * 0.045;
+        float foamBand = (1.0 - smoothstep(0.02, 0.34, vWaterDepth + foamNoise))
+                       * smoothstep(-0.08, 0.05, vWaterDepth + foamNoise);
+        float foamCrest = smoothstep(0.32, 0.78, foamBand * (0.72 + 0.35 * sin(vWaterWorldPos.x * 1.8 + uTime * 2.4)));
+
+        // Grazing-angle Fresnel sky reflection
+        vec3 waterViewDir = normalize(cameraPosition - vWaterWorldPos);
+        float fresnel = pow(1.0 - clamp(waterViewDir.y, 0.0, 1.0), 3.0);
+        vec3 waterFinal = mix(depthTint, uSkyColor * 0.94, fresnel * 0.44);
+        waterFinal = mix(waterFinal, vec3(0.90, 0.96, 0.98), foamCrest * 0.72);
+
+        diffuseColor.rgb = waterFinal;
+        float shoreFeather = smoothstep(-0.06, 0.15, vWaterDepth);
+        float depthOpacity = mix(0.46, 0.90, smoothstep(0.0, 1.45, vWaterDepth));
+        diffuseColor.a = clamp(max(depthOpacity, foamCrest * 0.85) * shoreFeather, 0.0, 0.94);`
+    );
+  };
+  material.customProgramCacheKey = () => "everworld_realistic_water_v1";
+  return { material, uniforms };
+}
 const GEO_BOX = new BoxGeometry(1, 1, 1);
 const GEO_CYL = new CylinderGeometry(0.5, 0.5, 1, 10);
 const GEO_OCT = new CylinderGeometry(0.5, 0.5, 1, 8);
 const GEO_CONE = new ConeGeometry(0.5, 1, 8);
 const GEO_SPHERE = new SphereGeometry(0.5, 10, 8);
 const GEO_ORE_CHUNK = new DodecahedronGeometry(0.5, 0);
-const GEO_ROCK_FACET = new DodecahedronGeometry(0.5, 1);
 function createGableRoofGeometry() {
   const geo = new BufferGeometry();
   const hw = 0.54;
@@ -65220,13 +66078,14 @@ function buildTerrainGeometry(centerX, centerZ, roads, radiusMeters, step) {
     const nz = hD - hU;
     const len = Math.max(1e-3, Math.hypot(nx, ny, nz));
     const nyn = ny / len;
-    const broadPatch = Math.sin(wx * 0.065 + wz * 0.052) * 0.032;
-    const tintNoise = Math.sin(wx * 0.17 + wz * 0.13) * 0.036 + Math.cos(wx * 0.43 - wz * 0.37) * 0.018;
+    const broadPatch = Math.sin(wx * 0.065 + wz * 0.052) * 0.036;
+    const microClearing = Math.cos(wx * 0.095 - wz * 0.088 + 0.7) * 0.024;
+    const tintNoise = Math.sin(wx * 0.17 + wz * 0.13) * 0.038 + Math.cos(wx * 0.43 - wz * 0.37) * 0.02 + Math.sin(wx * 0.85 + wz * 0.72) * 0.01;
     const roadProx = TerrainEngine.getRoadProximity(wx, wz, roads);
     let rgb = [
-      0.29 + tintNoise + broadPatch * 0.6,
-      0.56 + tintNoise * 1.05 + broadPatch,
-      0.24 + broadPatch * 0.25
+      0.29 + tintNoise + broadPatch * 0.65 + microClearing * 0.4,
+      0.55 + tintNoise * 1.02 + broadPatch + microClearing * 0.35,
+      0.23 + broadPatch * 0.25
     ];
     const distVillage = Math.hypot(
       wx - TerrainEngine.VILLAGE_CENTER_X,
@@ -65234,25 +66093,28 @@ function buildTerrainGeometry(centerX, centerZ, roads, radiusMeters, step) {
     );
     const forestMask = smoothstep01(-0.08, 0.28, Math.sin(wx * 0.08 + wz * 0.06)) * smoothstep01(22, 31, distVillage);
     if (forestMask > 1e-3) {
-      rgb = lerpRgb(
-        rgb,
-        [0.19 + tintNoise * 0.7, 0.43 + tintNoise * 0.85, 0.2 + tintNoise * 0.3],
-        forestMask
-      );
+      const leafLitter = smoothstep01(0.18, 0.72, Math.sin(wx * 0.21 - wz * 0.19) * 0.5 + 0.5);
+      const forestRgb = [
+        0.18 + leafLitter * 0.07 + tintNoise * 0.7,
+        0.41 - leafLitter * 0.03 + tintNoise * 0.85,
+        0.19 - leafLitter * 0.02 + tintNoise * 0.3
+      ];
+      rgb = lerpRgb(rgb, forestRgb, forestMask);
     }
     const highlandBlend = smoothstep01(1.85, 3.35, h);
     if (highlandBlend > 1e-3) {
       rgb = lerpRgb(
         rgb,
-        [0.28 + tintNoise * 0.7, 0.46 + tintNoise * 0.7, 0.24 + tintNoise * 0.4],
+        [0.29 + tintNoise * 0.75, 0.45 + tintNoise * 0.7, 0.24 + tintNoise * 0.4],
         highlandBlend
       );
     }
-    const rockElevBlend = smoothstep01(3.8, 5.4, h);
+    const rockElevBlend = smoothstep01(3.75, 5.35, h);
     if (rockElevBlend > 1e-3) {
+      const lichen = smoothstep01(0.35, 0.85, Math.cos(wx * 0.24 + wz * 0.28) * 0.5 + 0.5) * 0.04;
       rgb = lerpRgb(
         rgb,
-        [0.45 + tintNoise * 0.7, 0.46 + tintNoise * 0.7, 0.48 + tintNoise * 0.6],
+        [0.44 + tintNoise * 0.75 + lichen * 0.4, 0.45 + tintNoise * 0.7 + lichen, 0.47 + tintNoise * 0.6],
         rockElevBlend
       );
     }
@@ -65262,28 +66124,34 @@ function buildTerrainGeometry(centerX, centerZ, roads, radiusMeters, step) {
     }
     const slopeRock = smoothstep01(0.86, 0.71, nyn) * smoothstep01(TerrainEngine.WATER_LEVEL + 0.15, TerrainEngine.WATER_LEVEL + 0.9, h);
     if (slopeRock > 1e-3) {
+      const strataBand = Math.sin(h * 3.8 + wx * 0.12) * 0.035;
       rgb = lerpRgb(
         rgb,
-        [0.42 + tintNoise * 0.8, 0.43 + tintNoise * 0.75, 0.44 + tintNoise * 0.6],
+        [0.41 + tintNoise * 0.8 + strataBand, 0.42 + tintNoise * 0.75 + strataBand, 0.43 + tintNoise * 0.6 + strataBand * 0.8],
         slopeRock * 0.92
       );
     }
-    const beachMask = 1 - smoothstep01(TerrainEngine.WATER_LEVEL + 0.38, TerrainEngine.WATER_LEVEL + 1.25, h);
+    const bankLoamMask = (1 - smoothstep01(TerrainEngine.WATER_LEVEL + 0.85, TerrainEngine.WATER_LEVEL + 1.55, h)) * smoothstep01(TerrainEngine.WATER_LEVEL + 0.35, TerrainEngine.WATER_LEVEL + 0.95, h);
+    if (bankLoamMask > 1e-3) {
+      rgb = lerpRgb(rgb, [0.43 + tintNoise * 0.5, 0.44 + tintNoise * 0.45, 0.31], bankLoamMask * 0.46);
+    }
+    const beachMask = 1 - smoothstep01(TerrainEngine.WATER_LEVEL + 0.32, TerrainEngine.WATER_LEVEL + 1.15, h);
     if (beachMask > 1e-3) {
+      const pebbleVar = Math.sin(wx * 0.7 + wz * 0.65) * 0.03;
       const sandRgb = [
-        0.8 + tintNoise * 0.85,
-        0.71 + tintNoise * 0.75,
-        0.51 + tintNoise * 0.45
+        0.79 + tintNoise * 0.85 + pebbleVar,
+        0.71 + tintNoise * 0.75 + pebbleVar * 0.8,
+        0.53 + tintNoise * 0.45 + pebbleVar * 0.4
       ];
       rgb = lerpRgb(rgb, sandRgb, beachMask);
     }
-    const wetShoreMask = 1 - smoothstep01(TerrainEngine.WATER_LEVEL - 0.15, TerrainEngine.WATER_LEVEL + 0.32, h);
+    const wetShoreMask = 1 - smoothstep01(TerrainEngine.WATER_LEVEL - 0.14, TerrainEngine.WATER_LEVEL + 0.34, h);
     if (wetShoreMask > 1e-3) {
-      rgb = lerpRgb(rgb, [0.46 + tintNoise * 0.4, 0.45 + tintNoise * 0.4, 0.37], wetShoreMask * 0.72);
+      rgb = lerpRgb(rgb, [0.42 + tintNoise * 0.35, 0.41 + tintNoise * 0.35, 0.33], wetShoreMask * 0.76);
     }
-    const riverbedMask = 1 - smoothstep01(TerrainEngine.WATER_LEVEL - 0.85, TerrainEngine.WATER_LEVEL - 0.05, h);
+    const riverbedMask = 1 - smoothstep01(TerrainEngine.WATER_LEVEL - 0.95, TerrainEngine.WATER_LEVEL - 0.06, h);
     if (riverbedMask > 1e-3) {
-      rgb = lerpRgb(rgb, [0.19, 0.29, 0.29], riverbedMask);
+      rgb = lerpRgb(rgb, [0.16, 0.27, 0.28], riverbedMask);
     }
     if (roadProx < 1.38 && h >= TerrainEngine.WATER_LEVEL + 0.08) {
       const roadBlend = smoothstep01(1.38, 0.48, roadProx);
@@ -65413,8 +66281,9 @@ function buildRoadOrBridgeGroup(road, isNight, crystalLanterns, allRoads = [road
     deckMesh.receiveShadow = true;
     deckMesh.userData.ownedDisposable = true;
     g.add(deckMesh);
-    const stoneMat = stdMat(7895680, 0.88, 0.04);
-    const woodMat = stdMat(5388324, 0.82, 0.04);
+    const stoneMat = createTexturedStoneMaterial(8158850, 0.88, 0.04, 0.16);
+    const darkStoneMat = createTexturedStoneMaterial(6119526, 0.91, 0.04, 0.18);
+    const woodMat = stdMat(5979944, 0.84, 0.04);
     const emOn = isNight || crystalLanterns;
     const orbMat = stdMat(
       crystalLanterns ? 7594239 : 16769131,
@@ -65438,31 +66307,121 @@ function buildRoadOrBridgeGroup(road, isNight, crystalLanterns, allRoads = [road
       const rx = a.tz;
       const rz = -a.tx;
       for (const side of [-1, 1]) {
-        const wall = addPart(
+        const edgeX = midX + rx * side * road.width * 0.49;
+        const edgeZ = midZ + rz * side * road.width * 0.49;
+        const kerb = addPart(
           g,
           GEO_BOX,
           stoneMat,
-          midX + rx * side * road.width * 0.48,
-          midY + 0.34,
-          midZ + rz * side * road.width * 0.48,
+          edgeX,
+          midY + 0.24,
+          edgeZ,
           0.26,
-          0.54,
-          segLen * 1.02,
+          0.32,
+          segLen * 1.03,
           0,
           yawDeg,
           0
         );
-        wall.castShadow = true;
-        wall.receiveShadow = true;
+        kerb.castShadow = true;
+        kerb.receiveShadow = true;
+        const rail = addPart(
+          g,
+          GEO_BOX,
+          woodMat,
+          edgeX,
+          midY + 0.78,
+          edgeZ,
+          0.16,
+          0.12,
+          segLen * 1.03,
+          0,
+          yawDeg,
+          0
+        );
+        rail.castShadow = true;
+        rail.receiveShadow = true;
+        if (i % 4 === 0) {
+          const postX = a.x + rx * side * road.width * 0.49;
+          const postZ = a.z + rz * side * road.width * 0.49;
+          const pilaster = addPart(
+            g,
+            GEO_BOX,
+            darkStoneMat,
+            postX,
+            yA + 0.48,
+            postZ,
+            0.34,
+            0.84,
+            0.34,
+            0,
+            yawDeg,
+            0
+          );
+          pilaster.castShadow = true;
+          pilaster.receiveShadow = true;
+          const cap = addPart(
+            g,
+            GEO_BOX,
+            stoneMat,
+            postX,
+            yA + 0.92,
+            postZ,
+            0.4,
+            0.1,
+            0.4,
+            0,
+            yawDeg,
+            0
+          );
+          cap.receiveShadow = true;
+        }
       }
     }
     for (const u of [0.22, 0.5, 0.78]) {
       const idx = Math.min(samples2.length - 1, Math.floor(u * (samples2.length - 1)));
       const s = samples2[idx];
       const deckY = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
-      const pier = addPart(g, GEO_CYL, stoneMat, s.x, deckY - 1.2, s.z, 0.58, 2.6, 0.58);
-      pier.castShadow = true;
-      pier.receiveShadow = true;
+      const bedY = TerrainEngine.getHeight(s.x, s.z) - 0.65;
+      const pierH = Math.max(1.8, deckY + 0.1 - bedY);
+      const pierCenterY = bedY + pierH * 0.5;
+      const rx = s.tz;
+      const rz = -s.tx;
+      const yawDeg = Math.atan2(s.tx, s.tz) * 180 / Math.PI;
+      for (const side of [-0.34, 0.34]) {
+        const px = s.x + rx * side * road.width;
+        const pz = s.z + rz * side * road.width;
+        const pier = addPart(g, GEO_OCT, darkStoneMat, px, pierCenterY, pz, 0.62, pierH, 0.68, 0, yawDeg, 0);
+        pier.castShadow = true;
+        pier.receiveShadow = true;
+      }
+      const beam = addPart(g, GEO_BOX, stoneMat, s.x, deckY - 0.14, s.z, road.width * 0.96, 0.34, 0.58, 0, yawDeg, 0);
+      beam.castShadow = true;
+      beam.receiveShadow = true;
+    }
+    for (const u of [0.02, 0.98]) {
+      const idx = Math.min(samples2.length - 1, Math.floor(u * (samples2.length - 1)));
+      const s = samples2[idx];
+      const deckY = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
+      const bankY = TerrainEngine.getHeight(s.x, s.z) - 0.55;
+      const abutH = Math.max(0.85, deckY + 0.08 - bankY);
+      const yawDeg = Math.atan2(s.tx, s.tz) * 180 / Math.PI;
+      const abut = addPart(
+        g,
+        GEO_BOX,
+        darkStoneMat,
+        s.x,
+        bankY + abutH * 0.5,
+        s.z,
+        road.width * 1.1,
+        abutH,
+        0.95,
+        0,
+        yawDeg,
+        0
+      );
+      abut.castShadow = true;
+      abut.receiveShadow = true;
     }
     for (const u of [0.12, 0.88]) {
       const idx = Math.min(samples2.length - 1, Math.floor(u * (samples2.length - 1)));
@@ -65470,11 +66429,12 @@ function buildRoadOrBridgeGroup(road, isNight, crystalLanterns, allRoads = [road
       const deckY = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
       const rx = s.tz;
       const rz = -s.tx;
-      const lx = s.x + rx * road.width * 0.48;
-      const lz = s.z + rz * road.width * 0.48;
-      const post = addPart(g, GEO_CYL, woodMat, lx, deckY + 0.9, lz, 0.18, 1.15, 0.18);
+      const lx = s.x + rx * road.width * 0.49;
+      const lz = s.z + rz * road.width * 0.49;
+      const post = addPart(g, GEO_CYL, woodMat, lx, deckY + 1.02, lz, 0.16, 1.3, 0.16);
       post.castShadow = true;
-      addPart(g, GEO_SPHERE, orbMat, lx, deckY + 1.54, lz, 0.36, 0.36, 0.36);
+      addPart(g, GEO_OCT, darkStoneMat, lx, deckY + 1.82, lz, 0.34, 0.14, 0.34);
+      addPart(g, GEO_SPHERE, orbMat, lx, deckY + 1.62, lz, 0.3, 0.3, 0.3);
     }
     return g;
   }
@@ -65963,29 +66923,55 @@ function buildBuildingGroup(bld, isNight, crystalLanterns, enableShadows) {
       break;
     }
     case BuildingType.QUARRY: {
-      addPart(g, GEO_BOX, stdMat(8028295, 0.88), 0, 0.28, 0, w, 0.56, d);
-      const glbTent = placeStructureProp(g, "tent_open", -1.25, 0.54, -0.45, 0.45, {
+      const quarryStoneMat = createTexturedStoneMaterial(7633021, 0.91, 0.04, 0.18);
+      const quarryCurbMat = createTexturedStoneMaterial(6053990, 0.93, 0.05, 0.2);
+      addPart(g, GEO_BOX, quarryCurbMat, 0, 0.06, 0, w + 0.35, 0.62, d + 0.35);
+      addPart(g, GEO_BOX, quarryStoneMat, 0, 0.34, 0, w * 0.96, 0.36, d * 0.96);
+      const qBiome = TerrainEngine.getBiome(bld.x, bld.z);
+      const cornerRockA = buildOrganicRockClusterGroup({
+        seed: 8801 + Math.round(bld.x * 7),
+        scale: 0.72,
+        biome: qBiome,
+        worldX: bld.x - w * 0.42,
+        worldZ: bld.z - d * 0.38,
+        withMossCap: false,
+        rockCount: 2
+      });
+      cornerRockA.position.set(-w * 0.42, 0.48, -d * 0.38);
+      g.add(cornerRockA);
+      const cornerRockB = buildOrganicRockClusterGroup({
+        seed: 8847 + Math.round(bld.z * 7),
+        scale: 0.64,
+        biome: qBiome,
+        worldX: bld.x + w * 0.44,
+        worldZ: bld.z - d * 0.34,
+        withMossCap: false,
+        rockCount: 2
+      });
+      cornerRockB.position.set(w * 0.44, 0.48, -d * 0.34);
+      g.add(cornerRockB);
+      const glbTent = placeStructureProp(g, "tent_open", -1.25, 0.52, -0.45, 0.45, {
         fitMode: "FOOTPRINT",
         targetWidth: 3.1
       });
       if (!glbTent) {
-        addPart(g, GEO_BOX, stdMat(10911826, 0.82), -1.5, 1.2, 0, 1.4, 1.6, 1.4);
+        addPart(g, GEO_BOX, stdMat(10911826, 0.84), -1.5, 1.2, 0, 1.4, 1.6, 1.4);
       }
-      placeStructureProp(g, "cart", 1.45, 0.54, 0.75, -0.6, {
+      placeStructureProp(g, "cart", 1.45, 0.52, 0.75, -0.6, {
         fitMode: "FOOTPRINT",
         targetWidth: 2.1
       });
-      placeStructureProp(g, "crate", 1.55, 0.54, -1.1, 0.2, {
+      placeStructureProp(g, "crate", 1.55, 0.52, -1.1, 0.2, {
         fitMode: "HEIGHT",
         targetHeight: 0.84
       });
-      placeStructureProp(g, "log_stack", -1.4, 0.54, 1.45, 0.3, {
+      placeStructureProp(g, "log_stack", -1.4, 0.52, 1.45, 0.3, {
         fitMode: "FOOTPRINT",
         targetWidth: 1.7
       });
       const quarryHammer = glbAssetManager.instantiateWeaponGlbSync("hammer_war", 0.88);
       if (quarryHammer) {
-        quarryHammer.position.set(-0.4, 0.58, 0.65);
+        quarryHammer.position.set(-0.4, 0.56, 0.65);
         quarryHammer.rotation.set(0.28, 0.45, -0.2);
         g.add(quarryHammer);
       }
@@ -66544,11 +67530,22 @@ function buildResourceNodeGroup(node, enableShadows, plantStage) {
     case ResourceNodeType.STONE_ROCK:
     case ResourceNodeType.ORE_VEIN: {
       const isOre = node.type === ResourceNodeType.ORE_VEIN;
+      const nodeBiome = TerrainEngine.getBiome(node.x, node.z);
+      const nodeSlope = TerrainEngine.getSlope(node.x, node.z);
+      const slopeSink = Math.min(0.18, nodeSlope * 0.22);
       if (isOre) {
-        const glbOre = placeStructureProp(g, "ore_vein", 0, -0.04 * s, 0, seed % 360 * Math.PI / 180, {
-          fitMode: "FOOTPRINT",
-          targetWidth: 2.05 * s
-        });
+        const glbOre = placeStructureProp(
+          g,
+          "ore_vein",
+          0,
+          -0.06 * s - slopeSink,
+          0,
+          seed % 360 * Math.PI / 180,
+          {
+            fitMode: "FOOTPRINT",
+            targetWidth: 2.05 * s
+          }
+        );
         if (glbOre) {
           g.userData.isGlb = true;
           break;
@@ -66558,28 +67555,36 @@ function buildResourceNodeGroup(node, enableShadows, plantStage) {
       const glbRock = glbAssetManager.instantiateNatureVariant("rocks", seed % 5, rockScale);
       if (glbRock) {
         markSharedGlb(glbRock);
-        glbRock.position.y = -0.06 * s;
-        glbRock.rotation.y = seed % 360 * Math.PI / 180;
+        const asymX = 0.92 + seed % 19 / 19 * 0.22;
+        const asymY = 0.86 + (seed >> 3) % 17 / 17 * 0.28;
+        const asymZ = 0.9 + (seed >> 5) % 13 / 13 * 0.24;
+        glbRock.scale.multiply(new Vector3(asymX, asymY, asymZ));
+        glbRock.position.y = -0.07 * s - slopeSink;
+        glbRock.rotation.set(
+          (seed % 11 / 11 - 0.5) * 0.14,
+          seed % 360 * Math.PI / 180,
+          ((seed >> 2) % 11 / 11 - 0.5) * 0.14
+        );
         if (isOre) {
           applyTintedCloneMaterial(glbRock, 3685702, 0.46);
+        } else {
+          const biomeRockHex = getBiomeRockColorHex(nodeBiome, node.x, node.z, seed);
+          applyTintedCloneMaterial(glbRock, biomeRockHex, 0.32);
         }
         g.add(glbRock);
         g.userData.isGlb = true;
       } else {
-        addPart(
-          g,
-          GEO_ROCK_FACET,
-          stdMat(isOre ? 4541268 : 7897221, 0.88, isOre ? 0.16 : 0.08),
-          0,
-          0.52 * s,
-          0,
-          1.7 * s,
-          1.12 * s,
-          1.52 * s,
-          0,
-          node.x * 37 % 360,
-          0
-        );
+        const rockCluster = buildOrganicRockClusterGroup({
+          seed,
+          scale: s * 0.95,
+          biome: nodeBiome,
+          worldX: node.x,
+          worldZ: node.z,
+          isOre,
+          rockCount: 3
+        });
+        rockCluster.position.y = -slopeSink;
+        g.add(rockCluster);
       }
       if (isOre) {
         const ironMetallicMat = new MeshStandardMaterial({
@@ -66652,11 +67657,22 @@ function buildResourceNodeGroup(node, enableShadows, plantStage) {
         });
         break;
       }
-      const cliffMat = stdMat(5396577, 0.92);
-      addPart(g, GEO_ROCK_FACET, cliffMat, -1.7 * s, 1.25 * s, 0.2 * s, 2.5 * s, 2.7 * s, 2.6 * s, 0, 18, 0);
-      addPart(g, GEO_ROCK_FACET, cliffMat, 1.7 * s, 1.25 * s, 0.2 * s, 2.5 * s, 2.7 * s, 2.6 * s, 0, -24, 0);
-      addPart(g, GEO_ROCK_FACET, cliffMat, 0, 2.45 * s, -0.25 * s, 4.4 * s, 1.8 * s, 2.9 * s, 0, 10, 0);
-      addPart(g, GEO_ROCK_FACET, cliffMat, 0, 1.45 * s, -1.45 * s, 4.8 * s, 3.2 * s, 2.8 * s, 0, 42, 0);
+      const caveBiome = TerrainEngine.getBiome(node.x, node.z);
+      const caveRockHex = getBiomeRockColorHex(caveBiome, node.x, node.z, seed);
+      const cliffMat = createTexturedStoneMaterial(caveRockHex, 0.92, 0.04, 0.22, true);
+      const darkCliffMat = createTexturedStoneMaterial(
+        new Color(caveRockHex).multiplyScalar(0.76).getHex(),
+        0.94,
+        0.04,
+        0.2,
+        true
+      );
+      addPart(g, getSculptedRockGeometry(2), cliffMat, -1.75 * s, -0.18 * s, 0.15 * s, 2.55 * s, 2.95 * s, 2.5 * s, 0, 18, 5);
+      addPart(g, getSculptedRockGeometry(0), cliffMat, 1.75 * s, -0.18 * s, 0.15 * s, 2.55 * s, 2.95 * s, 2.5 * s, 0, -24, -5);
+      addPart(g, getSculptedRockGeometry(1), cliffMat, 0, 2.05 * s, -0.22 * s, 4.4 * s, 1.65 * s, 2.85 * s, 0, 10, 0);
+      addPart(g, getSculptedRockGeometry(3), darkCliffMat, 0, -0.15 * s, -1.4 * s, 4.7 * s, 3.35 * s, 2.75 * s, 0, 42, 0);
+      addPart(g, getSculptedRockGeometry(0), darkCliffMat, -2.5 * s, -0.16 * s, 1.05 * s, 1.3 * s, 0.95 * s, 1.2 * s, 0, 31, 0);
+      addPart(g, getSculptedRockGeometry(3), darkCliffMat, 2.45 * s, -0.16 * s, 1.1 * s, 1.25 * s, 0.88 * s, 1.15 * s, 0, -40, 0);
       const caveVoidMat = new MeshBasicMaterial({ color: 592656 });
       const voidMesh = addPart(g, GEO_CYL, caveVoidMat, 0, 1.05 * s, -0.35 * s, 2.15 * s, 2.2 * s, 1.15 * s);
       voidMesh.castShadow = false;
@@ -66776,163 +67792,210 @@ function buildLandmarksGroup() {
   const ax = TerrainEngine.ARCH_X;
   const az = TerrainEngine.ARCH_Z;
   const archBaseY = TerrainEngine.getHeight(ax, az);
-  const rockMat = stdMat(7172718, 0.89, 0.04);
-  const darkRockMat = stdMat(5593944, 0.92, 0.04);
-  const mossMat = stdMat(3829304, 0.9, 0.02);
-  addPart(g, GEO_SPHERE, rockMat, ax - 4.4, archBaseY + 3.2, az, 3.4, 7.4, 3.2);
-  addPart(g, GEO_SPHERE, rockMat, ax + 4.4, archBaseY + 3.2, az, 3.4, 7.4, 3.2);
-  addPart(g, GEO_BOX, rockMat, ax, archBaseY + 6.7, az, 10.6, 2.1, 3.2);
-  addPart(g, GEO_SPHERE, darkRockMat, ax - 5.4, archBaseY + 0.65, az + 1.1, 2.5, 1.7, 2.2, 0, 24, 0);
-  addPart(g, GEO_SPHERE, darkRockMat, ax + 5.2, archBaseY + 0.72, az - 0.9, 2.7, 1.9, 2.3, 0, -18, 0);
-  addPart(g, GEO_SPHERE, mossMat, ax - 3.9, archBaseY + 7.45, az + 0.4, 3.1, 0.55, 2.6);
-  addPart(g, GEO_SPHERE, mossMat, ax + 3.6, archBaseY + 7.4, az - 0.3, 2.8, 0.5, 2.4);
-  const archPineLeft = glbAssetManager.instantiateNatureVariant("pine_trees", 1, 0.62) ?? buildOrganicProceduralTreeGroup({ style: "ARCH_PINE", scale: 0.95, seed: 4101 });
-  archPineLeft.position.set(ax - 2.6, archBaseY + 7.45, az);
+  const stoneArchBuilt = buildNaturalStoneArchGroup({
+    x: ax,
+    z: az,
+    yawRad: 0,
+    spanWidth: 8.2,
+    clearHeight: 5.2,
+    thickness: 2.35,
+    rockHex: 7107179,
+    darkRockHex: 5396562,
+    topAccentHex: 3894841,
+    seed: 1409,
+    isSnowy: false
+  });
+  stoneArchBuilt.group.name = "landmark_stone_arch";
+  g.add(stoneArchBuilt.group);
+  const archCrestY = stoneArchBuilt.crestWorldY;
+  const archPineLeft = glbAssetManager.instantiateNatureVariant("pine_trees", 1, 0.56) ?? buildOrganicProceduralTreeGroup({ style: "ARCH_PINE", scale: 0.88, seed: 4101 });
+  archPineLeft.position.set(ax - 2.3, archCrestY - 0.35, az);
   if (((_a = archPineLeft.userData) == null ? void 0 : _a.isGlb) || archPineLeft.name !== "sway_pivot") {
     markSharedGlb(archPineLeft);
   }
   g.add(archPineLeft);
-  const archPineRight = glbAssetManager.instantiateNatureVariant("pine_trees", 3, 0.54) ?? buildOrganicProceduralTreeGroup({ style: "ARCH_PINE", scale: 0.85, seed: 4207 });
-  archPineRight.position.set(ax + 2.4, archBaseY + 7.4, az + 0.4);
+  const archPineRight = glbAssetManager.instantiateNatureVariant("pine_trees", 3, 0.48) ?? buildOrganicProceduralTreeGroup({ style: "ARCH_PINE", scale: 0.78, seed: 4207 });
+  archPineRight.position.set(ax + 2.2, archCrestY - 0.4, az + 0.3);
   if (((_b = archPineRight.userData) == null ? void 0 : _b.isGlb) || archPineRight.name !== "sway_pivot") {
     markSharedGlb(archPineRight);
   }
   g.add(archPineRight);
-  const vineMat = stdMat(3042094, 0.85);
-  for (const vx2 of [-2.4, -1.3, 0.2, 1.5, 2.5]) {
+  const vineMat = stdMat(3042094, 0.86);
+  for (const vx2 of [-2.2, -1.1, 0.15, 1.35, 2.3]) {
+    const vineLen = 1.65 + (Math.abs(vx2) < 0.8 ? 0.55 : 0.15);
     const vine = addPart(
       g,
       GEO_CYL,
       vineMat,
       ax + vx2,
-      archBaseY + 5.2 - Math.abs(vx2) * 0.12,
-      az + 0.9,
-      0.12,
-      2.3,
-      0.12
+      archBaseY + 4.35 - Math.abs(vx2) * 0.16,
+      az + 0.85,
+      0.09,
+      vineLen,
+      0.09
     );
     vine.name = `vine_${vx2}`;
   }
   const wx = TerrainEngine.WATERFALL_X;
   const wz = TerrainEngine.WATERFALL_Z;
   const baseY = TerrainEngine.WATER_LEVEL;
-  const topY = 9.5;
-  const fallH = topY - baseY;
-  addPart(g, GEO_SPHERE, stdMat(6712688, 0.9), wx - 1.2, baseY + fallH * 0.45, wz - 2.2, 8.5, fallH * 1.15, 5);
-  addPart(g, GEO_SPHERE, darkRockMat, wx - 2.5, baseY + 0.75, wz + 0.8, 2.6, 1.8, 2.4);
-  addPart(g, GEO_SPHERE, darkRockMat, wx + 2.4, baseY + 0.85, wz + 0.9, 2.8, 1.9, 2.5);
-  addPart(g, GEO_SPHERE, mossMat, wx - 2.3, baseY + 1.5, wz + 0.8, 1.9, 0.45, 1.8);
-  const fallMat = new MeshStandardMaterial({
-    color: 12381178,
-    emissive: 1851474,
-    emissiveIntensity: 0.72,
-    transparent: true,
-    opacity: 0.8,
-    roughness: 0.14
+  const topY = 9.2;
+  const mainWaterfall = buildWaterfallCliffGroup({
+    x: wx,
+    z: wz,
+    baseY,
+    topY,
+    width: 3.1,
+    yawRad: 0,
+    rockHex: 6581102,
+    wetRockHex: 4278348,
+    mossHex: 3894841,
+    waterColorHex: 12381178,
+    waterEmissiveHex: 1851474,
+    foamColorHex: 14940159,
+    ribbonName: "waterfall_ribbon",
+    foamName: "waterfall_foam",
+    seed: 2213
   });
-  const waterRibbon = addPart(g, GEO_BOX, fallMat, wx, baseY + fallH * 0.5, wz - 0.1, 2.6, fallH, 0.55);
-  waterRibbon.name = "waterfall_ribbon";
-  const foam = new Mesh(
-    GEO_CYL,
-    new MeshBasicMaterial({ color: 14940159, transparent: true, opacity: 0.64, depthWrite: false })
-  );
-  foam.name = "waterfall_foam";
-  foam.position.set(wx, TerrainEngine.WATER_LEVEL + 0.07, wz + 0.6);
-  foam.scale.set(4.6, 0.1, 4.2);
-  g.add(foam);
+  mainWaterfall.group.name = "landmark_main_waterfall";
+  g.add(mainWaterfall.group);
   const vx = TerrainEngine.VERIDIA_WATERFALL_X;
   const vz = TerrainEngine.VERIDIA_WATERFALL_Z;
-  const vTopY = Math.max(TerrainEngine.WATER_LEVEL + 8.5, TerrainEngine.getHeight(vx - 6, vz - 6));
-  const vFallH = vTopY - baseY;
-  const jungleRockMat = stdMat(5661018, 0.91, 0.03);
-  addPart(g, GEO_SPHERE, jungleRockMat, vx - 3.6, baseY + vFallH * 0.48, vz - 3.6, 11.5, vFallH * 1.18, 7.2, 0, 38, 0);
-  addPart(g, GEO_SPHERE, darkRockMat, vx - 4.4, baseY + 1.1, vz + 0.8, 3.4, 2.2, 3, 0, 18, 0);
-  addPart(g, GEO_SPHERE, darkRockMat, vx + 3.2, baseY + 1.2, vz - 1.4, 3.6, 2.4, 3.2, 0, -24, 0);
-  addPart(g, GEO_SPHERE, mossMat, vx - 4.2, baseY + 2, vz + 0.7, 2.7, 0.55, 2.4);
-  addPart(g, GEO_SPHERE, mossMat, vx + 3, baseY + 2.1, vz - 1.3, 2.8, 0.55, 2.4);
-  addPart(g, GEO_SPHERE, mossMat, vx - 3.4, vTopY + 0.3, vz - 3.2, 6.2, 0.85, 4.4);
-  const veridiaFallMat = new MeshStandardMaterial({
-    color: 11466218,
-    emissive: 1462859,
-    emissiveIntensity: 0.68,
-    transparent: true,
-    opacity: 0.82,
-    roughness: 0.14
+  const vTopY = Math.max(TerrainEngine.WATER_LEVEL + 8.4, TerrainEngine.getHeight(vx - 6, vz - 6));
+  const veridiaWaterfall = buildWaterfallCliffGroup({
+    x: vx,
+    z: vz,
+    baseY,
+    topY: vTopY,
+    width: 3.9,
+    yawRad: 42 * Math.PI / 180,
+    rockHex: 5661274,
+    wetRockHex: 3687229,
+    mossHex: 3107638,
+    waterColorHex: 11466218,
+    waterEmissiveHex: 1462859,
+    foamColorHex: 14679287,
+    ribbonName: "veridia_waterfall_ribbon",
+    foamName: "veridia_waterfall_foam",
+    seed: 3329
   });
-  const veridiaRibbon = addPart(
-    g,
-    GEO_BOX,
-    veridiaFallMat,
-    vx - 0.5,
-    baseY + vFallH * 0.5,
-    vz - 0.5,
-    3.4,
-    vFallH,
-    0.65,
-    0,
-    42,
-    0
-  );
-  veridiaRibbon.name = "veridia_waterfall_ribbon";
-  const veridiaFoam = new Mesh(
-    GEO_CYL,
-    new MeshBasicMaterial({ color: 14679287, transparent: true, opacity: 0.66, depthWrite: false })
-  );
-  veridiaFoam.name = "veridia_waterfall_foam";
-  veridiaFoam.position.set(vx + 0.4, TerrainEngine.WATER_LEVEL + 0.08, vz + 0.4);
-  veridiaFoam.scale.set(5.4, 0.1, 5);
-  g.add(veridiaFoam);
+  veridiaWaterfall.group.name = "landmark_veridia_waterfall";
+  g.add(veridiaWaterfall.group);
   const fx = TerrainEngine.FROSTPEAK_ARCH_X;
   const fz = TerrainEngine.FROSTPEAK_ARCH_Z;
-  const frostBaseY = TerrainEngine.getHeight(fx, fz);
-  const graniteMat = stdMat(7173245, 0.9, 0.05);
-  const snowCapMat = stdMat(15265525, 0.82, 0.02);
-  addPart(g, GEO_SPHERE, graniteMat, fx - 4.8, frostBaseY + 3.6, fz + 2.6, 3.8, 8.2, 3.6);
-  addPart(g, GEO_SPHERE, graniteMat, fx + 4.8, frostBaseY + 3.6, fz - 2.6, 3.8, 8.2, 3.6);
-  addPart(g, GEO_BOX, graniteMat, fx, frostBaseY + 7.4, fz, 12.2, 2.3, 3.5, 0, -28, 0);
-  addPart(g, GEO_BOX, snowCapMat, fx, frostBaseY + 8.65, fz, 11.4, 0.65, 3.2, 0, -28, 0);
-  addPart(g, GEO_SPHERE, darkRockMat, fx - 6, frostBaseY + 0.9, fz + 3.4, 2.8, 1.9, 2.5);
-  addPart(g, GEO_SPHERE, darkRockMat, fx + 6, frostBaseY + 0.9, fz - 3.4, 2.8, 1.9, 2.5);
-  addPart(g, GEO_OCT, graniteMat, fx + 6.4, frostBaseY + 1.2, fz - 1.2, 1.3, 2.4, 1.3);
-  addPart(g, GEO_CYL, stdMat(3817286, 0.45, 0.55), fx + 6.4, frostBaseY + 2.55, fz - 1.2, 1.45, 0.42, 1.45);
+  const frostArchBuilt = buildNaturalStoneArchGroup({
+    x: fx,
+    z: fz,
+    yawRad: -28 * Math.PI / 180,
+    spanWidth: 9,
+    clearHeight: 5.6,
+    thickness: 2.55,
+    rockHex: 7041917,
+    darkRockHex: 5199455,
+    topAccentHex: 15134197,
+    seed: 4481,
+    isSnowy: true
+  });
+  frostArchBuilt.group.name = "landmark_frostpeak_arch";
+  g.add(frostArchBuilt.group);
+  const bx = fx + 6.1;
+  const bz = fz - 1.3;
+  const beaconGroundY = TerrainEngine.getHeight(bx, bz);
+  const graniteMat = createTexturedStoneMaterial(7041917, 0.9, 0.05, 0.2);
+  addPart(g, GEO_OCT, graniteMat, bx, beaconGroundY + 0.15, bz, 1.55, 0.7, 1.55);
+  addPart(g, GEO_OCT, graniteMat, bx, beaconGroundY + 1.15, bz, 1.1, 1.7, 1.1);
+  addPart(g, GEO_CYL, stdMat(3817286, 0.45, 0.58), bx, beaconGroundY + 2.15, bz, 1.32, 0.38, 1.32);
   const frostBeacon = addPart(
     g,
     GEO_CONE,
     stdMat(16754227, 0.2, 0, 15891219, 1.45),
-    fx + 6.4,
-    frostBaseY + 3.35,
-    fz - 1.2,
-    0.85,
-    1.55,
-    0.85
+    bx,
+    beaconGroundY + 2.9,
+    bz,
+    0.78,
+    1.45,
+    0.78
   );
   frostBeacon.name = "frostpeak_beacon_flame";
   const cx = TerrainEngine.CORALBAY_LIGHTHOUSE_X;
   const cz = TerrainEngine.CORALBAY_LIGHTHOUSE_Z;
-  const coralBaseY = Math.max(TerrainEngine.WATER_LEVEL + 0.4, TerrainEngine.getHeight(cx, cz));
-  const limestoneMat = stdMat(10130310, 0.88, 0.03);
-  const towerPlasterMat = stdMat(15525076, 0.82, 0.03);
+  const coralBaseY = Math.max(TerrainEngine.WATER_LEVEL + 0.35, TerrainEngine.getHeight(cx, cz));
+  const limestoneMat = createTexturedStoneMaterial(10129793, 0.9, 0.03, 0.2, true);
+  const towerPlasterMat = createTexturedStoneMaterial(15393490, 0.84, 0.02, 0.09);
   const roofRedMat = stdMat(10241332, 0.78, 0.04);
-  addPart(g, GEO_OCT, limestoneMat, cx, coralBaseY + 0.5, cz, 5.2, 2.4, 5);
-  addPart(g, GEO_CYL, towerPlasterMat, cx, coralBaseY + 5.2, cz, 3, 7.6, 3);
-  addPart(g, GEO_CYL, roofRedMat, cx, coralBaseY + 6.8, cz, 3.16, 1.25, 3.16);
-  addPart(g, GEO_CYL, stdMat(4994854, 0.82), cx, coralBaseY + 9.15, cz, 3.7, 0.35, 3.7);
-  addPart(g, GEO_CONE, roofRedMat, cx, coralBaseY + 11.4, cz, 3.4, 2.2, 3.4);
+  const galleryWoodMat = stdMat(4994854, 0.84, 0.04);
+  const darkOpeningMat = stdMat(2237995, 0.9, 0.08);
+  addPart(g, GEO_OCT, limestoneMat, cx, coralBaseY + 0.35, cz, 5.2, 2.2, 5);
+  addPart(g, GEO_OCT, limestoneMat, cx, coralBaseY + 1.55, cz, 4.1, 0.45, 4.1);
+  const seaStackOffsets = [
+    [-2.8, 1.1, 1.9, 1.35, 1.7],
+    [2.7, -1.2, 2.1, 1.5, 1.85],
+    [-1.4, -2.7, 1.65, 1.15, 1.55],
+    [2.2, 2.2, 1.75, 1.1, 1.6]
+  ];
+  for (let i = 0; i < seaStackOffsets.length; i++) {
+    const [ox, oz, sx, sy, sz] = seaStackOffsets[i];
+    const rY = TerrainEngine.getHeight(cx + ox, cz + oz) - 0.35;
+    addPart(g, getSculptedRockGeometry(i % 4), limestoneMat, cx + ox, rY, cz + oz, sx, sy, sz, 0, i * 67, 0);
+  }
+  addPart(g, GEO_CYL, towerPlasterMat, cx, coralBaseY + 5.2, cz, 2.95, 7.2, 2.95);
+  addPart(g, GEO_CYL, roofRedMat, cx, coralBaseY + 3.4, cz, 3.06, 1.05, 3.06);
+  addPart(g, GEO_CYL, roofRedMat, cx, coralBaseY + 6.75, cz, 3.06, 1.15, 3.06);
+  addPart(g, GEO_BOX, galleryWoodMat, cx, coralBaseY + 2.45, cz + 1.48, 1.05, 1.65, 0.32);
+  addPart(g, GEO_BOX, limestoneMat, cx, coralBaseY + 3.32, cz + 1.5, 1.24, 0.24, 0.4);
+  for (const [wy, angDeg] of [
+    [4.75, 0],
+    [6.1, 90],
+    [7.4, 180],
+    [5.2, 270]
+  ]) {
+    const rad = angDeg * Math.PI / 180;
+    addPart(
+      g,
+      GEO_BOX,
+      darkOpeningMat,
+      cx + Math.sin(rad) * 1.46,
+      coralBaseY + wy,
+      cz + Math.cos(rad) * 1.46,
+      0.34,
+      0.68,
+      0.16,
+      0,
+      angDeg,
+      0
+    );
+  }
+  addPart(g, GEO_CYL, galleryWoodMat, cx, coralBaseY + 8.95, cz, 3.75, 0.36, 3.75);
+  for (let p = 0; p < 8; p++) {
+    const a = p / 8 * Math.PI * 2;
+    addPart(
+      g,
+      GEO_CYL,
+      galleryWoodMat,
+      cx + Math.cos(a) * 1.72,
+      coralBaseY + 9.48,
+      cz + Math.sin(a) * 1.72,
+      0.1,
+      0.78,
+      0.1
+    );
+  }
+  addPart(g, GEO_CONE, roofRedMat, cx, coralBaseY + 11.2, cz, 3.35, 2.15, 3.35);
   const lighthouseOrb = addPart(
     g,
     GEO_SPHERE,
     stdMat(16773283, 0.15, 0.1, 16760379, 1.65),
     cx,
-    coralBaseY + 9.95,
+    coralBaseY + 9.8,
     cz,
-    1.55,
-    1.55,
-    1.55
+    1.48,
+    1.48,
+    1.48
   );
   lighthouseOrb.name = "coralbay_lighthouse_orb";
   enableShadowHierarchy(g, true, true);
-  waterRibbon.castShadow = false;
-  veridiaRibbon.castShadow = false;
+  mainWaterfall.ribbon.castShadow = false;
+  veridiaWaterfall.ribbon.castShadow = false;
   frostBeacon.castShadow = false;
   lighthouseOrb.castShadow = false;
   return g;
@@ -67197,9 +68260,7 @@ function computeObjectBoundingSphere(obj, originX, originY, originZ, minRadius) 
 }
 function computeBiomeFoliageTint(biome, kind, roll, y = 2, x = 0, z = 0) {
   if (kind === "ROCK") {
-    const shade = 0.88 + roll * 0.2;
-    const c = Math.round(Math.min(255, shade * 255));
-    return c << 16 | c << 8 | c;
+    return getBiomeRockInstanceTint(biome, roll, x, z);
   }
   const v = 0.87 + roll * 0.22;
   let rMult = 1;
@@ -67271,7 +68332,8 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
     const vRoll = rng.nextFloat();
     const tiltRoll = rng.nextFloat();
     const gy = TerrainEngine.getHeight(gx, gz);
-    if (gy < TerrainEngine.WATER_LEVEL + 0.45) continue;
+    const isNearShoreBand = gy >= TerrainEngine.WATER_LEVEL + 0.14 && gy < TerrainEngine.WATER_LEVEL + 0.45;
+    if (gy < TerrainEngine.WATER_LEVEL + 0.14) continue;
     if (TerrainEngine.isOnRoad(gx, gz, roads, 0.9) || TerrainEngine.getRoadProximity(gx, gz, roads) < 1.35) {
       continue;
     }
@@ -67286,7 +68348,7 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
     const biome = TerrainEngine.getBiome(gx, gz);
     const slope = TerrainEngine.getSlope(gx, gz);
     if (slope > 0.95) continue;
-    const slopeSink = Math.min(0.14, slope * 0.17);
+    const slopeSink = Math.min(0.16, slope * 0.19);
     const groveDensity = sampleVegetationGroveDensity(gx, gz);
     const inVeridiaJungle = Math.hypot(gx + 102, gz + 88) < 44;
     const nearRuin = TROPICAL_RUIN_LANDMARKS.some(
@@ -67294,22 +68356,61 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
     );
     const tiltX = (tiltRoll - 0.5) * 0.09;
     const tiltZ = (vRoll - 0.5) * 0.09;
+    if (isNearShoreBand) {
+      if (i % 4 === 0 && rRoll < 0.65) {
+        const rockVar = Math.floor(vRoll * 5) % 5;
+        items.push({
+          kind: "ROCK",
+          x: gx,
+          y: gy - 0.08 - slopeSink,
+          z: gz,
+          yaw,
+          scale: 0.44 + sRoll * 0.46,
+          scaleYMult: 0.68 + rRoll * 0.28,
+          scaleZMult: 0.8 + tiltRoll * 0.38,
+          tiltX: tiltX * 1.4,
+          tiltZ: tiltZ * 1.4,
+          tintHex: computeBiomeFoliageTint(biome, "ROCK", sRoll, gy, gx, gz),
+          castShadow: false,
+          assetId: "rocks",
+          variantIndex: rockVar
+        });
+      } else if (i % 5 === 0 && rRoll >= 0.55) {
+        items.push({
+          kind: "GRASS",
+          x: gx,
+          y: gy - 0.03 - slopeSink * 0.5,
+          z: gz,
+          yaw,
+          scale: 0.68 + sRoll * 0.36,
+          scaleYMult: 0.84 + tiltRoll * 0.24,
+          tiltX,
+          tiltZ,
+          tintHex: computeBiomeFoliageTint(biome, "GRASS", vRoll, gy, gx, gz),
+          castShadow: false,
+          assetId: "fern_cluster",
+          variantIndex: 0
+        });
+      }
+      continue;
+    }
     if (biome === TerrainBiome.MOUNTAIN && gy > 10.2 && i % 6 !== 0) {
       continue;
     }
-    if (i % 8 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND) || i % 13 === 0 && (biome === TerrainBiome.BEACH || biome === TerrainBiome.FOREST) && gy < TerrainEngine.WATER_LEVEL + 1.35) {
+    if (i % 8 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND) || i % 13 === 0 && (biome === TerrainBiome.BEACH || biome === TerrainBiome.FOREST) && gy < TerrainEngine.WATER_LEVEL + 1.45 || i % 19 === 0 && biome === TerrainBiome.FOREST && slope > 0.24) {
       const rockVar = Math.floor(vRoll * 5) % 5;
       items.push({
         kind: "ROCK",
         x: gx,
-        y: gy - 0.06 - slopeSink,
+        y: gy - 0.07 - slopeSink,
         z: gz,
         yaw,
-        scale: 0.68 + sRoll * 0.62,
-        scaleYMult: 0.88 + rRoll * 0.24,
-        tiltX: tiltX * 1.4,
-        tiltZ: tiltZ * 1.4,
-        tintHex: computeBiomeFoliageTint(biome, "ROCK", sRoll),
+        scale: 0.62 + sRoll * 0.66,
+        scaleYMult: 0.78 + rRoll * 0.36,
+        scaleZMult: 0.78 + tiltRoll * 0.42,
+        tiltX: tiltX * 1.5,
+        tiltZ: tiltZ * 1.5,
+        tintHex: computeBiomeFoliageTint(biome, "ROCK", sRoll, gy, gx, gz),
         castShadow: true,
         assetId: "rocks",
         variantIndex: rockVar
@@ -67633,6 +68734,7 @@ class World3DController {
     __publicField(this, "terrainRoadCount", -1);
     __publicField(this, "waterMesh");
     __publicField(this, "waterNormalMap");
+    __publicField(this, "waterUniforms");
     __publicField(this, "sunMoonOrb");
     __publicField(this, "cloudsGroup", new Group());
     __publicField(this, "cloudCountBuilt", -1);
@@ -67682,14 +68784,14 @@ class World3DController {
     __publicField(this, "nodeRemainingMap", /* @__PURE__ */ new Map());
     __publicField(this, "bioGeoSeed", new SphereGeometry(0.5, 6, 5).translate(0, 0.25, 0));
     __publicField(this, "bioGeoSprout", createOrganicBioSproutGeometry());
-    __publicField(this, "bioGeoWheat", new CylinderGeometry(0.24, 0.42, 1, 5).translate(0, 0.5, 0));
-    __publicField(this, "bioGeoHerb", new DodecahedronGeometry(0.5, 0).translate(0, 0.4, 0));
+    __publicField(this, "bioGeoWheat", createOrganicBioWheatGeometry());
+    __publicField(this, "bioGeoHerb", createOrganicBioHerbGeometry());
     __publicField(this, "bioGeoBush", createOrganicBioBushGeometry());
     __publicField(this, "bioGeoConifer", createOrganicBioConiferCanopyGeometry());
     __publicField(this, "bioGeoConiferTrunk", createOrganicBioTrunkGeometry("CONIFER"));
     __publicField(this, "bioGeoDeciduous", createOrganicBioDeciduousCanopyGeometry());
     __publicField(this, "bioGeoDeciduousTrunk", createOrganicBioTrunkGeometry("DECIDUOUS"));
-    __publicField(this, "bioGeoDeadSnag", new CylinderGeometry(0.16, 0.36, 1, 6).translate(0, 0.5, 0));
+    __publicField(this, "bioGeoDeadSnag", createOrganicBioDeadSnagGeometry());
     __publicField(this, "bioGeoHumus", new DodecahedronGeometry(0.55, 0).translate(0, 0.2, 0));
     __publicField(this, "bioGeoAccent", new SphereGeometry(0.45, 6, 5));
     __publicField(this, "bioMatSolid", new MeshStandardMaterial({
@@ -67796,7 +68898,7 @@ class World3DController {
     this.callbacks = callbacks;
     this.scene = new Scene();
     this.scene.environment = bundle.envTexture;
-    this.scene.environmentIntensity = 0.6;
+    this.scene.environmentIntensity = 0.68;
     this.scene.background = this.skyColor;
     this.fog = new FogExp2(5744352, 72e-4);
     this.scene.fog = this.fog;
@@ -67845,24 +68947,21 @@ class World3DController {
       roughness: 0.91,
       metalness: 0.02
     });
-    const waterGeo = new PlaneGeometry(260, 260, 1, 1);
-    waterGeo.rotateX(-Math.PI / 2);
+    const initWaterSegs = bundle.isAndroidOrMobile ? 34 : 44;
+    const waterGeo = buildWaterSurfaceGeometry(
+      initialState.player.x,
+      initialState.player.z,
+      112,
+      initWaterSegs
+    );
     this.waterNormalMap = getWaterNormalTexture();
-    this.waterNormalMap.repeat.set(32, 32);
-    const waterMat = new MeshStandardMaterial({
-      color: 2258580,
-      emissive: 399908,
-      emissiveIntensity: 0.32,
-      normalMap: this.waterNormalMap,
-      normalScale: new Vector2(0.42, 0.42),
-      roughness: 0.16,
-      metalness: 0.28,
-      transparent: true,
-      opacity: 0.8
-    });
-    this.waterMesh = new Mesh(waterGeo, waterMat);
-    this.waterMesh.position.y = TerrainEngine.WATER_LEVEL;
+    this.waterNormalMap.repeat.set(1, 1);
+    const waterSetup = createRealisticWaterMaterial(this.waterNormalMap);
+    this.waterUniforms = waterSetup.uniforms;
+    this.waterMesh = new Mesh(waterGeo, waterSetup.material);
+    this.waterMesh.position.set(0, TerrainEngine.WATER_LEVEL, 0);
     this.waterMesh.receiveShadow = true;
+    this.waterMesh.renderOrder = 2;
     this.scene.add(this.waterMesh);
     this.sunMoonOrb = new Mesh(
       new SphereGeometry(4.4, 16, 12),
@@ -67874,15 +68973,17 @@ class World3DController {
     this.scene.add(this.landmarksGroup);
     this.scene.add(this.ruinsContainer);
     this.scene.add(this.villagePropsContainer);
+    const stoneDetail = getStoneDetailTextures();
     const plazaGeo = new CylinderGeometry(1, 1, 0.1, 32);
     this.plazaDisk = new Mesh(
       plazaGeo,
       new MeshStandardMaterial({
-        map: terrainDetail.albedoMap,
-        bumpMap: terrainDetail.bumpMap,
-        bumpScale: 0.08,
-        color: 10919826,
-        roughness: 0.88
+        map: stoneDetail.albedoMap,
+        bumpMap: stoneDetail.bumpMap,
+        bumpScale: 0.11,
+        color: 10787983,
+        roughness: 0.88,
+        metalness: 0.03
       })
     );
     this.plazaDisk.receiveShadow = true;
@@ -67893,6 +68994,9 @@ class World3DController {
     this.plazaRing = new Mesh(
       plazaRingGeo,
       new MeshStandardMaterial({
+        map: stoneDetail.albedoMap,
+        bumpMap: stoneDetail.bumpMap,
+        bumpScale: 0.12,
         color: 7764606,
         roughness: 0.9,
         metalness: 0.04
@@ -68160,9 +69264,12 @@ class World3DController {
       this.grassMesh = null;
     }
     this.grassCapacityBuilt = capacity;
-    const bladeGeo = new ConeGeometry(0.16, 0.68, 4);
-    bladeGeo.translate(0, 0.34, 0);
-    const bladeMat = new MeshStandardMaterial({ color: 5413186, roughness: 0.9 });
+    const bladeGeo = createOrganicFallbackGrassGeometry();
+    const bladeMat = new MeshStandardMaterial({
+      color: 5413186,
+      roughness: 0.9,
+      flatShading: true
+    });
     const mesh = new InstancedMesh(bladeGeo, bladeMat, capacity);
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -68316,7 +69423,7 @@ class World3DController {
                 proto = glbAssetManager.getNatureVariantPrototypeSync(
                   item.treeAssetId,
                   item.treeVariantIndex
-                ) ?? glbAssetManager.getNatureVariantPrototypeSync("trees", 0);
+                ) ?? glbAssetManager.getNatureVariantPrototypeSync("trees", 0) ?? glbAssetManager.getNatureVariantPrototypeSync("birch_trees", 0) ?? glbAssetManager.getNatureVariantPrototypeSync("pine_trees", 0);
               }
               break;
           }
@@ -68335,7 +69442,8 @@ class World3DController {
           this._dummyObj.position.set(item.x, item.y, item.z);
           this._dummyObj.rotation.set(item.tiltX ?? 0, item.yaw, item.tiltZ ?? 0);
           const sY = item.scale * (item.scaleYMult ?? 1);
-          this._dummyObj.scale.set(item.scale, sY, item.scale);
+          const sZ = item.scale * (item.scaleZMult ?? 1);
+          this._dummyObj.scale.set(item.scale, sY, sZ);
           this._dummyObj.updateMatrix();
           entry.matrices.push(this._dummyObj.matrix.clone());
           entry.tints.push(item.tintHex ?? 16777215);
@@ -68351,6 +69459,7 @@ class World3DController {
           for (const part of proto.parts) {
             const inst = new InstancedMesh(part.geometry, part.material, matrices.length);
             inst.userData.sharedGlbResource = true;
+            inst.userData.allowShadow = castShadow;
             inst.frustumCulled = true;
             inst.castShadow = realShadows && castShadow;
             inst.receiveShadow = false;
@@ -68409,6 +69518,12 @@ class World3DController {
       chunk.group.visible = inFrustum;
       if (inFrustum) {
         totalVisibleInstances += chunk.instanceCount;
+        const allowChunkShadow = realShadows && dist <= 44;
+        for (const child of chunk.group.children) {
+          if (child.userData.allowShadow) {
+            child.castShadow = allowChunkShadow;
+          }
+        }
       }
     }
     this.glbVegInstanceCount = totalVisibleInstances;
@@ -68720,6 +69835,7 @@ class World3DController {
     }
     const enterMax = maxRange + BIO_PLANT_CHUNK_SIZE * 0.85;
     const exitMax = enterMax + CULL_DISTANCE_HYSTERESIS;
+    const bioRealShadowsLod = quality.enableRealShadows && !this.bundle.isSoftwareGl;
     for (const chunk of this.bioPlantChunkCache.values()) {
       const dist = Math.hypot(chunk.centerX - playerX, chunk.centerZ - playerZ);
       chunk.inRange = computeDistanceHysteresis(chunk.inRange, dist, enterMax, exitMax);
@@ -68738,6 +69854,14 @@ class World3DController {
       chunk.wasInFrustum = inFrustum;
       chunk.group.visible = inFrustum;
       chunk.accentGroup.visible = inFrustum && dist <= 40;
+      if (inFrustum) {
+        const castNearBioShadow = bioRealShadowsLod && dist <= 44;
+        for (const child of chunk.group.children) {
+          if (child.isInstancedMesh && child !== chunk.accentGroup) {
+            child.castShadow = castNearBioShadow;
+          }
+        }
+      }
     }
   }
   isSphereInFrustum(x, y, z, radius) {
@@ -68931,6 +70055,11 @@ class World3DController {
         this.terrainMesh.castShadow = false;
         this.scene.add(this.terrainMesh);
       }
+      const waterRadius = Math.max(quality.terrainRadius + 16, 108);
+      const waterSegs = this.bundle.isAndroidOrMobile ? 34 : 44;
+      const newWaterGeo = buildWaterSurfaceGeometry(p.x, p.z, waterRadius, waterSegs);
+      this.waterMesh.geometry.dispose();
+      this.waterMesh.geometry = newWaterGeo;
     }
     const daylight = computeDaylightFactor(state.time);
     const h = state.time.minuteOfDay / 60;
@@ -69058,14 +70187,23 @@ class World3DController {
       const cz = -45 + i % 4 * 24;
       c.position.set(p.x + cx, 26 + i % 3 * 3.5, p.z + cz);
     });
-    this.waterMesh.position.set(
-      p.x,
-      TerrainEngine.WATER_LEVEL + Math.sin(this.animTime * 2.1) * 0.028,
-      p.z
+    this.waterMesh.position.set(0, TerrainEngine.WATER_LEVEL, 0);
+    this.waterUniforms.uTime.value = this.animTime;
+    this.waterUniforms.uWind.value = state.windStrength;
+    this.waterUniforms.uSkyColor.value.copy(this.skyColor);
+    this.waterUniforms.uShallowColor.value.setRGB(
+      lerp(0.11, 0.24, daylight),
+      lerp(0.32, 0.72, daylight),
+      lerp(0.38, 0.71, daylight)
+    );
+    this.waterUniforms.uDeepColor.value.setRGB(
+      lerp(0.04, 0.08, daylight),
+      lerp(0.14, 0.31, daylight),
+      lerp(0.22, 0.44, daylight)
     );
     this.waterNormalMap.offset.set(
-      this.animTime * (0.032 + state.windStrength * 0.015) % 1,
-      this.animTime * 0.021 % 1
+      this.animTime * (0.028 + state.windStrength * 0.014) % 1,
+      this.animTime * 0.019 % 1
     );
     const wMat = this.waterMesh.material;
     wMat.color.setRGB(

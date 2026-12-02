@@ -31,6 +31,7 @@ import {
   Wrench,
   X,
 } from 'lucide-react';
+import { getContextualInteractionHint } from '../../engine/buildingInteriorSystem';
 import { TERRAIN_BIOME_DISPLAY, TerrainEngine } from '../../engine/terrainEngine';
 import { WORLD_EVOLUTION_ERA_META } from '../../model/blueprintModels';
 import {
@@ -248,15 +249,25 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
   onResetCamera,
 }) => {
   const activeQuest = state.quests.find((q) => !q.isCompleted) ?? null;
-  const currentBiomeLabel =
-    TERRAIN_BIOME_DISPLAY[TerrainEngine.getBiome(state.player.x, state.player.z)];
+  const activeInteriorBld = state.activeInteriorBuildingId
+    ? state.buildings.find((b) => b.id === state.activeInteriorBuildingId) ?? null
+    : null;
+  const mapCenterX = activeInteriorBld
+    ? (state.exteriorReturnPos?.x ?? activeInteriorBld.x)
+    : state.player.x;
+  const mapCenterZ = activeInteriorBld
+    ? (state.exteriorReturnPos?.z ?? activeInteriorBld.z)
+    : state.player.z;
+  const currentBiomeLabel = activeInteriorBld
+    ? `Interior • ${activeInteriorBld.name}`
+    : TERRAIN_BIOME_DISPLAY[TerrainEngine.getBiome(state.player.x, state.player.z)];
   const eraTitle = WORLD_EVOLUTION_ERA_META[state.evolutionEra].title;
   const cardinal = formatCardinal(compassYawDeg);
   const waypointDist = state.mapWaypoint
     ? Math.round(
         Math.hypot(
-          state.mapWaypoint[0] - state.player.x,
-          state.mapWaypoint[1] - state.player.z
+          state.mapWaypoint[0] - mapCenterX,
+          state.mapWaypoint[1] - mapCenterZ
         )
       )
     : null;
@@ -426,10 +437,10 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
               </div>
             )}
 
-            {state.showMinimap && (
+            {state.showMinimap && !activeInteriorBld && (
               <WorldMinimap
-                playerX={state.player.x}
-                playerZ={state.player.z}
+                playerX={mapCenterX}
+                playerZ={mapCenterZ}
                 regions={state.regions}
                 buildings={state.buildings}
                 npcs={state.npcs}
@@ -555,6 +566,7 @@ export const TopHudOverlay = React.memo(TopHudOverlayInner, (prev, next) => {
     a.evolutionEra !== b.evolutionEra ||
     a.architect.statusLabel !== b.architect.statusLabel ||
     a.statusToast !== b.statusToast ||
+    a.activeInteriorBuildingId !== b.activeInteriorBuildingId ||
     a.mapWaypoint !== b.mapWaypoint ||
     a.npcs !== b.npcs ||
     a.buildings !== b.buildings ||
@@ -714,7 +726,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
   onCancelPlacement,
 }) => {
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const hint = getActiveInteractionHint(state);
+  const hint = getContextualInteractionHint(state) ?? getActiveInteractionHint(state);
 
   const handleSelectSheet = (sheet: WorldSheet) => {
     setDrawerOpen(false);
@@ -1020,11 +1032,13 @@ export const BottomTouchControlsAndDock = React.memo(
     if (a === b) return true;
     return (
       a.activeSheet === b.activeSheet &&
+      a.activeInteriorBuildingId === b.activeInteriorBuildingId &&
       a.placementType === b.placementType &&
       Math.round(a.placementRotationDeg) === Math.round(b.placementRotationDeg) &&
       a.player.isCrouching === b.player.isCrouching &&
       a.player.isRunning === b.player.isRunning &&
-      getActiveInteractionHint(a) === getActiveInteractionHint(b)
+      (getContextualInteractionHint(a) ?? getActiveInteractionHint(a)) ===
+        (getContextualInteractionHint(b) ?? getActiveInteractionHint(b))
     );
   }
 );

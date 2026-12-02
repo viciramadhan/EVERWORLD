@@ -8,11 +8,21 @@ import {
   ResourceItem,
   WorldSheet,
 } from '../model/worldModels';
+import { ECO_GRID_COLS, ECO_GRID_ROWS } from '../model/lifeModels';
+import { EcosystemEngine } from '../engine/EcosystemEngine';
 import { LifeSimulationKernel } from '../engine/LifeSimulationKernel';
 import { LivingMythosOrchestrator } from '../engine/livingMythosOrchestrator';
 import { hashString } from '../engine/prng';
 import { TerrainEngine } from '../engine/terrainEngine';
+import { WorldSimulationFactory } from '../engine/worldSimulationFactory';
 import { computeCanonicalWorldHash } from '../engine/centralWorldState';
+import {
+  getInteriorArchetype,
+  getInteriorRoomSpec,
+  getSafeBuildingExitSpot,
+  isEnterableBuilding,
+  resolveInteriorPlayerMovement,
+} from '../engine/buildingInteriorSystem';
 
 const WORLD_SAVE_KEY = 'everworld_world_save';
 const WORLD_SAVE_BAK_KEY = 'everworld_world_save_bak';
@@ -24,7 +34,7 @@ const ROLLING_SNAPSHOT_KEYS = [
 const ROLLING_SNAPSHOT_META_KEY = 'everworld_world_snap_meta';
 const ARCHITECT_LOG_KEY = 'everworld_world_architect';
 const ARCHITECT_LOG_BAK_KEY = 'everworld_world_architect_bak';
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 const MAX_OFFLINE_GAME_HOURS = 24;
 const REAL_SECONDS_PER_OFFLINE_GAME_HOUR = 30;
@@ -157,7 +167,8 @@ export const SaveRepository = {
         lastSavedTimestamp: now,
         statusToast: null,
         selectedTarget: null,
-        activeInteriorBuildingId: null,
+        activeInteriorBuildingId: state.activeInteriorBuildingId ?? null,
+        exteriorReturnPos: state.activeInteriorBuildingId ? (state.exteriorReturnPos ?? null) : null,
         activeSheet: WorldSheet.NONE,
         placementType: null,
         isPaused: false,
@@ -351,16 +362,81 @@ export const SaveRepository = {
       };
     });
 
-    const buildings = raw.buildings || [];
-    const roads = raw.roads || [];
-    const rescuedNpcs = (raw.npcs || []).map((npc) => {
+    let regions = raw.regions || [];
+    let buildings = raw.buildings || [];
+    let roads = raw.roads || [];
+    let rawNpcs = raw.npcs || [];
+    let quests = raw.quests || [];
+
+    // Non-destructive frontier expansion merge for legacy saves (v1..v8 -> v9):
+    // Appends missing frontier regions, buildings, roads, NPCs, and quests without overwriting player progress.
+    const existingRegionIds = new Set(regions.map((r) => r.id));
+    const frontierRegionIds = ['reg_greenheart', 'reg_silverpeak', 'reg_solhaven'];
+    const missingFrontierIds = frontierRegionIds.filter((id) => !existingRegionIds.has(id));
+    if (missingFrontierIds.length > 0 && raw.worldConfig) {
+      const baseline = WorldSimulationFactory.createExpansionBaseline(raw.worldConfig, raw.time);
+      const missingSet = new Set(missingFrontierIds);
+
+      const newRegions = baseline.regions.filter((r) => missingSet.has(r.id));
+      regions = [...regions, ...newRegions];
+
+      const existingBldIds = new Set(buildings.map((b) => b.id));
+      const newBuildings = baseline.buildings.filter(
+        (b) =>
+          missingSet.has(b.regionId) &&
+          !existingBldIds.has(b.id) &&
+          !buildings.some((ex) => Math.hypot(ex.x - b.x, ex.z - b.z) < 4.5)
+      );
+      buildings = [...buildings, ...newBuildings];
+
+      const existingRoadIds = new Set(roads.map((r) => r.id));
+      const newRoads = baseline.roads.filter((r) => !existingRoadIds.has(r.id));
+      roads = [...roads, ...newRoads];
+
+      const mergedBldIds = new Set(buildings.map((b) => b.id));
+      const existingNpcIds = new Set(rawNpcs.map((n) => n.id));
+      const newNpcs = baseline.npcs.filter(
+        (n) =>
+          missingSet.has(n.homeRegionId) &&
+          !existingNpcIds.has(n.id) &&
+          mergedBldIds.has(n.homeBuildingId)
+      );
+      rawNpcs = [...rawNpcs, ...newNpcs];
+
+      const existingQuestIds = new Set(quests.map((q) => q.id));
+      const newQuests = baseline.quests.filter(
+        (q) =>
+          (q.id === 'q_visit_greenheart' ||
+            q.id === 'q_visit_silverpeak' ||
+            q.id === 'q_visit_solhaven') &&
+          !existingQuestIds.has(q.id)
+      );
+      quests = [...quests, ...newQuests];
+    }
+
+    const validBuildingIds = new Set(buildings.map((b) => b.id));
+    const rescuedNpcs = rawNpcs.map((npc) => {
+      const validInsideId =
+        npc.insideBuildingId && validBuildingIds.has(npc.insideBuildingId)
+          ? npc.insideBuildingId
+          : null;
+      if (validInsideId) {
+        return {
+          ...npc,
+          insideBuildingId: validInsideId,
+          movementState: 'INDOORS' as const,
+        };
+      }
       const trapped = buildings.find((b) =>
         TerrainEngine.isPointInsideBuilding(npc.x, npc.z, b, 0.2)
       );
-      if (!trapped) return npc;
+      if (!trapped) {
+        return npc.insideBuildingId ? { ...npc, insideBuildingId: null } : npc;
+      }
       const [ex, ez] = TerrainEngine.getSafeBuildingApproachSpot(trapped, buildings, roads, 0, 1.1);
       return {
         ...npc,
+        insideBuildingId: null,
         x: ex,
         z: ez,
         y: TerrainEngine.getSurfaceHeight(ex, ez, roads),
@@ -381,27 +457,102 @@ export const SaveRepository = {
     });
 
     const playerInv = raw.player.inventory || { [ResourceItem.WOOD]: 6 };
+    const savedInteriorBld = raw.activeInteriorBuildingId
+      ? buildings.find((b) => b.id === raw.activeInteriorBuildingId && isEnterableBuilding(b)) ?? null
+      : null;
+
     let px = Number.isFinite(raw.player.x) ? raw.player.x : 0;
     let pz = Number.isFinite(raw.player.z) ? raw.player.z : 0;
-    if (Math.abs(px) > 155 || Math.abs(pz) > 155) {
-      px = 0;
-      pz = 0;
+    let py = typeof raw.player.y === 'number' && Number.isFinite(raw.player.y) ? raw.player.y : 0;
+    let activeInteriorBuildingId: string | null = null;
+    let exteriorReturnPos: EverworldUiState['exteriorReturnPos'] = null;
+
+    if (savedInteriorBld) {
+      const archetype = getInteriorArchetype(savedInteriorBld, rescuedNpcs);
+      const spec = getInteriorRoomSpec(archetype);
+      const halfW = spec.width * 0.5;
+      const halfD = spec.depth * 0.5;
+      // If saved coordinates are outside room bounds, reset gently to interior entry spawn
+      if (Math.abs(px) > halfW || Math.abs(pz) > halfD) {
+        px = spec.entrySpawn.x;
+        pz = spec.entrySpawn.z;
+      } else {
+        const clamped = resolveInteriorPlayerMovement(px, pz, 0, 0, spec);
+        px = clamped.x;
+        pz = clamped.z;
+      }
+      py = 0;
+      activeInteriorBuildingId = savedInteriorBld.id;
+
+      const rawRet = raw.exteriorReturnPos;
+      const maxCoord = TerrainEngine.WORLD_MAX - 1;
+      if (
+        rawRet &&
+        Number.isFinite(rawRet.x) &&
+        Number.isFinite(rawRet.z) &&
+        Math.abs(rawRet.x) <= maxCoord &&
+        Math.abs(rawRet.z) <= maxCoord
+      ) {
+        exteriorReturnPos = {
+          x: rawRet.x,
+          y: Number.isFinite(rawRet.y) ? rawRet.y : TerrainEngine.getSurfaceHeight(rawRet.x, rawRet.z, roads),
+          z: rawRet.z,
+          facingAngle: Number.isFinite(rawRet.facingAngle) ? rawRet.facingAngle : 0,
+        };
+      } else {
+        const safeExit = getSafeBuildingExitSpot(savedInteriorBld, buildings, roads);
+        exteriorReturnPos = {
+          x: safeExit.x,
+          y: TerrainEngine.getSurfaceHeight(safeExit.x, safeExit.z, roads),
+          z: safeExit.z,
+          facingAngle: safeExit.facingAngle,
+        };
+      }
+    } else {
+      const maxCoord = TerrainEngine.WORLD_MAX - 1;
+      if (raw.exteriorReturnPos && Number.isFinite(raw.exteriorReturnPos.x) && Number.isFinite(raw.exteriorReturnPos.z)) {
+        // Recovering from a deleted/missing interior building: restore outdoor return spot
+        px = raw.exteriorReturnPos.x;
+        pz = raw.exteriorReturnPos.z;
+      }
+      if (Math.abs(px) > maxCoord || Math.abs(pz) > maxCoord) {
+        px = 0;
+        pz = 0;
+      }
+      const trappedPlayerBld = buildings.find((b) =>
+        TerrainEngine.isPointInsideBuilding(px, pz, b, 0.25)
+      );
+      if (trappedPlayerBld) {
+        [px, pz] = TerrainEngine.getSafeBuildingApproachSpot(trappedPlayerBld, buildings, roads, 0, 1.35);
+      }
+      const safePy = TerrainEngine.getSurfaceHeight(px, pz, roads);
+      py =
+        typeof raw.player.y === 'number' && Number.isFinite(raw.player.y) && raw.player.y >= safePy - 0.5
+          ? raw.player.y
+          : safePy;
     }
-    const trappedPlayerBld = buildings.find((b) =>
-      TerrainEngine.isPointInsideBuilding(px, pz, b, 0.25)
-    );
-    if (trappedPlayerBld) {
-      [px, pz] = TerrainEngine.getSafeBuildingApproachSpot(trappedPlayerBld, buildings, roads, 0, 1.35);
-    }
-    const safePy = TerrainEngine.getSurfaceHeight(px, pz, roads);
-    const py =
-      typeof raw.player.y === 'number' && Number.isFinite(raw.player.y) && raw.player.y >= safePy - 0.5
-        ? raw.player.y
-        : safePy;
     const validEquippedTool =
       raw.player.equippedTool && (playerInv[raw.player.equippedTool] ?? 0) > 0
         ? raw.player.equippedTool
         : null;
+
+    // Expand ecosystem grid non-destructively when migrating legacy 8x8 saves to 12x12
+    let migratedLifeSim = raw.lifeSim;
+    const expectedEcoCells = ECO_GRID_COLS * ECO_GRID_ROWS;
+    if (migratedLifeSim && Array.isArray(migratedLifeSim.cells) && migratedLifeSim.cells.length < expectedEcoCells) {
+      const existingByCenter = new Map(
+        migratedLifeSim.cells.map((c) => [`${Math.round(c.centerX)},${Math.round(c.centerZ)}`, c])
+      );
+      const freshCells = EcosystemEngine.createInitialCells(buildings);
+      const mergedCells = freshCells.map((fresh) => {
+        const prevCell = existingByCenter.get(`${Math.round(fresh.centerX)},${Math.round(fresh.centerZ)}`);
+        return prevCell ? { ...fresh, ...prevCell, key: fresh.key, gx: fresh.gx, gz: fresh.gz } : fresh;
+      });
+      migratedLifeSim = {
+        ...migratedLifeSim,
+        cells: mergedCells,
+      };
+    }
 
     const baseMigrated: EverworldUiState = {
       ...raw,
@@ -410,9 +561,15 @@ export const SaveRepository = {
       isPaused: false,
       placementType: null,
       activeSheet: WorldSheet.NONE,
-      activeInteriorBuildingId: null,
+      activeInteriorBuildingId,
+      exteriorReturnPos,
       selectedTarget: null,
+      regions,
+      buildings,
+      roads,
+      quests,
       npcs: rescuedNpcs,
+      lifeSim: migratedLifeSim,
       graphicsQuality: raw.graphicsQuality || GraphicsQualityPreset.HIGH,
       cameraSensitivity: raw.cameraSensitivity || 1.0,
       unlockedTechIds: raw.unlockedTechIds || [],

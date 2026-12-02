@@ -1,10 +1,10 @@
 {
-  "version": 2,
+  "version": 3,
   "biomes": {
     "FOREST": {
       "trees": ["birch_trees", "maple_trees", "trees", "pine_trees", "buttress_root_tree", "jungle_canopy_tree", "palm_sapling"],
       "bushes": ["bushes", "flower_bushes", "undergrowth_patch", "fallen_log", "moss_draped_branch"],
-      "groundCover": ["grass", "flowers", "fern_cluster"],
+      "groundCover": ["grass", "flowers", "fern_cluster", "wild_clover"],
       "rocks": ["rocks"],
       "wildlife": ["DEER", "STAG", "FOX", "WOLF"]
     },
@@ -32,15 +32,15 @@
     "VALLEY": {
       "trees": ["trees", "birch_trees", "maple_trees", "buttress_root_tree"],
       "bushes": ["flower_bushes", "bushes", "undergrowth_patch"],
-      "groundCover": ["flowers", "grass", "fern_cluster"],
+      "groundCover": ["flowers", "grass", "fern_cluster", "wild_clover"],
       "rocks": ["rocks"],
       "wildlife": ["COW", "BULL", "ALPACA", "HORSE", "WHITE_HORSE", "DONKEY", "HUSKY", "SHIBA_INU", "DEER"]
     },
     "TROPICAL_RUINS": {
       "trees": ["buttress_root_tree", "jungle_canopy_tree", "palm_sapling"],
       "bushes": ["undergrowth_patch", "fallen_log", "moss_draped_branch"],
-      "groundCover": ["fern_cluster", "jungle_floor_tile"],
-      "landmarks": ["vine_curtain_ruin", "strangler_fig_on_ruin", "jungle_floor_tile"],
+      "groundCover": ["fern_cluster", "jungle_floor_tile", "wild_clover"],
+      "landmarks": ["vine_curtain_ruin", "strangler_fig_on_ruin", "jungle_floor_tile", "ruins_archway", "ancient_shrine"],
       "rocks": ["rocks"],
       "wildlife": ["DEER", "STAG", "FOX", "SPIRIT_WISP"]
     }

@@ -223,14 +223,121 @@ export function createOrganicBioBushGeometry(): THREE.BufferGeometry {
   return safeMerge(parts);
 }
 
+/**
+ * Gnarled multi-branched dead snag geometry (replaces bare CylinderGeometry stick!).
+ * Grounded at y = 0, unit height ~1.0.
+ */
+export function createOrganicBioDeadSnagGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [
+    // Buttressed root flare
+    createBarkSegment(0.14, 0.22, 0.16, 0, 0.08, 0, 0, 0, 0, 6),
+    // Slightly crooked lower trunk
+    createBarkSegment(0.095, 0.145, 0.44, 0.015, 0.34, 0, 0.03, 0, -0.06, 6),
+    // Weathered upper trunk leaning subtly
+    createBarkSegment(0.045, 0.095, 0.42, -0.02, 0.72, 0.02, -0.05, 0, 0.09, 5),
+    // 3 jagged asymmetric dead limbs
+    createBarkSegment(0.018, 0.046, 0.34, 0.15, 0.62, 0.04, 0.12, 0, -0.82, 5),
+    createBarkSegment(0.016, 0.042, 0.3, -0.14, 0.7, -0.06, -0.22, 0, 0.76, 5),
+    createBarkSegment(0.014, 0.036, 0.25, 0.03, 0.82, 0.13, 0.74, 0, -0.18, 5),
+  ];
+  return safeMerge(parts);
+}
+
+/**
+ * Multi-stalk organic wheat sheaf geometry (replaces single CylinderGeometry stalk).
+ * Grounded at y = 0, unit height ~1.0.
+ */
+export function createOrganicBioWheatGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const stalks: ReadonlyArray<[number, number, number, number, number]> = [
+    [0.0, 0.0, 0.03, -0.02, 0.96],
+    [0.14, 0.08, 0.16, -0.22, 0.88],
+    [-0.14, 0.06, 0.14, 0.24, 0.9],
+    [0.08, -0.14, -0.2, -0.14, 0.84],
+    [-0.1, -0.12, -0.18, 0.2, 0.86],
+  ];
+  for (let i = 0; i < stalks.length; i++) {
+    const [ox, oz, rx, rz, h] = stalks[i];
+    // Slender stalk
+    parts.push(createBarkSegment(0.028, 0.044, h * 0.78, ox * 0.6, h * 0.39, oz * 0.6, rx, 0, rz, 4));
+    // Plump drooping wheat ear head
+    parts.push(
+      createOrganicLobeGeometry(
+        0.075,
+        0.16,
+        0.068,
+        ox * 1.15,
+        h * 0.84,
+        oz * 1.15,
+        510 + i * 17,
+        0,
+        0.16,
+        i * 0.9
+      )
+    );
+  }
+  return safeMerge(parts);
+}
+
+/**
+ * Leafy multi-frond botanical herb tuft (replaces single DodecahedronGeometry blob).
+ * Grounded at y = 0, unit height ~0.78.
+ */
+export function createOrganicBioHerbGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [
+    createBarkSegment(0.04, 0.065, 0.24, 0, 0.12, 0, 0, 0, 0, 5),
+  ];
+  const leaves = 5;
+  for (let i = 0; i < leaves; i++) {
+    const a = (i / leaves) * Math.PI * 2 + 0.35;
+    parts.push(
+      createOrganicLobeGeometry(
+        0.24,
+        0.095,
+        0.14,
+        Math.cos(a) * 0.18,
+        0.26 + (i % 2) * 0.11,
+        Math.sin(a) * 0.18,
+        620 + i * 23,
+        0,
+        0.18,
+        -a
+      )
+    );
+  }
+  parts.push(createOrganicLobeGeometry(0.14, 0.15, 0.14, 0, 0.44, 0, 699, 0, 0.16, 0.4));
+  return safeMerge(parts);
+}
+
+/**
+ * Multi-blade organic grass tuft (replaces single ConeGeometry fallback grass!).
+ * Grounded at y = 0, unit height ~0.68.
+ */
+export function createOrganicFallbackGrassGeometry(): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const blades: ReadonlyArray<[number, number, number, number, number]> = [
+    [0.0, 0.0, 0.06, -0.04, 0.66],
+    [0.09, 0.05, 0.24, -0.32, 0.56],
+    [-0.09, 0.06, 0.28, 0.28, 0.58],
+    [0.05, -0.09, -0.3, -0.18, 0.52],
+    [-0.07, -0.08, -0.26, 0.26, 0.54],
+  ];
+  for (const [ox, oz, rx, rz, h] of blades) {
+    // Tapered grass blade built from 4-sided cylinder (top radius narrow, ZERO ConeGeometry)
+    parts.push(createBarkSegment(0.012, 0.052, h, ox, h * 0.48, oz, rx, 0, rz, 4));
+  }
+  return safeMerge(parts);
+}
+
 // ============================================================================
 // PROCEDURAL FALLBACK TREE BUILDER (Used when GLB not yet loaded & on landmarks)
 // 100% ZERO ConeGeometry! Every tree has visible tapered bark trunk, branches,
 // and asymmetric multi-volume organic foliage suited to its biome & species.
 // ============================================================================
 
-const SHARED_LOBE_GEO = new THREE.DodecahedronGeometry(0.5, 1);
-const SHARED_CRISP_LOBE_GEO = new THREE.DodecahedronGeometry(0.5, 0);
+// Pre-sculpted irregular organic foliage lobes (eliminates uniform polyhedron/ball look)
+const SHARED_LOBE_GEO = createOrganicLobeGeometry(0.52, 0.48, 0.5, 0, 0, 0, 7711, 1, 0.22, 0.3);
+const SHARED_CRISP_LOBE_GEO = createOrganicLobeGeometry(0.54, 0.46, 0.51, 0, 0, 0, 8821, 0, 0.26, 0.7);
 const SHARED_TRUNK_GEO = new THREE.CylinderGeometry(0.34, 0.5, 1, 7);
 const SHARED_BRANCH_GEO = new THREE.CylinderGeometry(0.24, 0.45, 1, 6);
 const SHARED_ACCENT_GEO = new THREE.SphereGeometry(0.5, 6, 5);

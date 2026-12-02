@@ -102,6 +102,30 @@ function createRegions(config: WorldConfig): SettlementRegion[] {
       centerZ: -92,
       specialty: 'Pos Pengawas Gunung & Tambang Dalam',
       prosperity: 46,
+    },
+    {
+      id: 'reg_greenheart',
+      name: 'Hutan Purba Greenheart',
+      centerX: -178,
+      centerZ: 8,
+      specialty: 'Perkayuan Purba, Herbal & Perburuan Rimba',
+      prosperity: 48,
+    },
+    {
+      id: 'reg_silverpeak',
+      name: 'Dataran Tinggi Silverpeak',
+      centerX: 176,
+      centerZ: -12,
+      specialty: 'Tambang Emas, Benteng & Tempa Pegunungan',
+      prosperity: 50,
+    },
+    {
+      id: 'reg_solhaven',
+      name: 'Kota Dagang Solhaven',
+      centerX: 10,
+      centerZ: 174,
+      specialty: 'Pusat Niaga Persimpangan & Karavan Benua',
+      prosperity: 54,
     }
   );
   return base;
@@ -212,6 +236,40 @@ function createInitialBuildings(config: WorldConfig): Building[] {
     bld('bld_frost_house', BuildingType.STARTER_HOUSE, 'Barak Pengawal Frostpeak', 111, -100, 'reg_frostpeak', false, ['Tempat Tidur', 'Perapian']),
     bld('bld_frost_shed', BuildingType.STORAGE_SHED, 'Gudang Logistik Frostpeak', 122, -99, 'reg_frostpeak', false, ['Peti Perbekalan', 'Kayu Bakar']),
     bld('bld_frost_lantern', BuildingType.LANTERN_POST, 'Lentera Puncak Frostpeak', 116, -88, 'reg_frostpeak', false, ['Lentera Suar']),
+
+    // === 9. HUTAN PURBA GREENHEART (Western Deep Forest Timber & Herbal Settlement) ===
+    bld('bld_green_fire', BuildingType.CAMPFIRE, 'Api Unggun Perkemahan Greenheart', -178, 8, 'reg_greenheart', false, ['Kayu Rimba Purba']),
+    bld('bld_green_workshop', BuildingType.WORKSHOP, 'Bengkel Kayu Purba Greenheart', -169, 6, 'reg_greenheart', false, ['Gergaji Rimba', 'Meja Ukir']),
+    bld('bld_green_house_1', BuildingType.STARTER_HOUSE, 'Pondok Penebang Greenheart', -188, 14, 'reg_greenheart', false, ['Tempat Tidur', 'Rak Busur']),
+    bld('bld_green_house_2', BuildingType.STARTER_HOUSE, 'Wisma Rimba Greenheart', -176, 20, 'reg_greenheart', false, ['Tempat Tidur', 'Tungku Kayu']),
+    bld('bld_green_shed', BuildingType.STORAGE_SHED, 'Gudang Kayu & Kulit Greenheart', -165, 18, 'reg_greenheart', false, ['Tumpukan Balok', 'Peti Damar']),
+    bld('bld_green_clinic', BuildingType.CLINIC, 'Balai Herbal Rimba Greenheart', -190, -5, 'reg_greenheart', false, ['Kuali Herbal', 'Rak Daun Obat']),
+    bld('bld_green_guard', BuildingType.GUARDHOUSE, 'Pos Pengintai Gerbang Greenheart', -158, 9, 'reg_greenheart', false, ['Menara Kayu', 'Rak Tombak']),
+    bld('bld_green_lantern', BuildingType.LANTERN_POST, 'Lentera Hutan Greenheart', -175, 12, 'reg_greenheart', false, ['Lentera Rimba']),
+
+    // === 10. DATARAN TINGGI SILVERPEAK (Eastern Alpine Fortress & Gold Mining Town) ===
+    bld('bld_silver_fire', BuildingType.CAMPFIRE, 'Api Unggun Alun-Alun Silverpeak', 176, -12, 'reg_silverpeak', false, ['Tungku Batu']),
+    bld('bld_silver_forge', BuildingType.FORGE, 'Pande Emas & Baja Silverpeak', 166, -18, 'reg_silverpeak', false, ['Tungku Pelebur', 'Paron Perak']),
+    bld('bld_silver_quarry', BuildingType.QUARRY, 'Tambang Urat Emas Silverpeak', 186, -2, 'reg_silverpeak', false, ['Katrol Emas', 'Gerobak Bijih']),
+    bld('bld_silver_guard', BuildingType.GUARDHOUSE, 'Barak Ksatria Silverpeak', 164, -4, 'reg_silverpeak', false, ['Menara Benteng', 'Rak Tombak']),
+    bld('bld_silver_house_1', BuildingType.STARTER_HOUSE, 'Rumah Pandai Besi Silverpeak', 174, -24, 'reg_silverpeak', false, ['Tempat Tidur', 'Perapian Batu']),
+    bld('bld_silver_house_2', BuildingType.STARTER_HOUSE, 'Wisma Penambang Silverpeak', 184, -26, 'reg_silverpeak', false, ['Tempat Tidur', 'Lentera Tambang']),
+    bld('bld_silver_shed', BuildingType.STORAGE_SHED, 'Gudang Logam Mulia Silverpeak', 175, -1, 'reg_silverpeak', false, ['Peti Emas', 'Batangan Besi']),
+    bld('bld_silver_lantern', BuildingType.LANTERN_POST, 'Lentera Benteng Silverpeak', 172, -10, 'reg_silverpeak', false, ['Lentera Suar']),
+
+    // === 11. KOTA DAGANG SOLHAVEN (Southern Crossroads Trading Hub) ===
+    bld('bld_sol_well', BuildingType.WELL, 'Sumur Selatan Solhaven', 10, 182, 'reg_solhaven', false, ['Ember Kayu', 'Katrol Batu']),
+    bld('bld_sol_market', BuildingType.MARKET, 'Pasar Agung Solhaven', 18, 169, 'reg_solhaven', false, ['Kios Rempah', 'Kios Karavan']),
+    bld('bld_sol_inn', BuildingType.INN, 'Penginapan Bintang Selatan', -3, 176, 'reg_solhaven', false, ['Meja Jamuan', 'Kamar Karavan']),
+    bld('bld_sol_granary', BuildingType.GRANARY, 'Lumbung Persimpangan Solhaven', 24, 160, 'reg_solhaven', false, ['Silo Gandum', 'Karung Pangan']),
+    bld('bld_sol_workshop', BuildingType.WORKSHOP, 'Bengkel Kereta Karavan Solhaven', 0, 190, 'reg_solhaven', false, ['Roda Gerobak', 'Meja Kayu']),
+    bld('bld_sol_house_1', BuildingType.STARTER_HOUSE, 'Rumah Saudagar Solhaven Timur', 22, 188, 'reg_solhaven', false, ['Tempat Tidur', 'Meja Niaga']),
+    bld('bld_sol_house_2', BuildingType.STARTER_HOUSE, 'Rumah Perajin Solhaven Barat', -14, 179, 'reg_solhaven', false, ['Tempat Tidur', 'Rak Kain']),
+    bld('bld_sol_house_3', BuildingType.STARTER_HOUSE, 'Rumah Petani Solhaven Selatan', 11, 195, 'reg_solhaven', false, ['Tempat Tidur', 'Meja Makan']),
+    bld('bld_sol_guard', BuildingType.GUARDHOUSE, 'Pos Gerbang Utara Solhaven', 2, 157, 'reg_solhaven', false, ['Menara Gerbang', 'Rak Tombak']),
+    bld('bld_sol_shed', BuildingType.STORAGE_SHED, 'Gudang Karavan Solhaven', -12, 191, 'reg_solhaven', false, ['Peti Niaga', 'Tong Minyak']),
+    bld('bld_sol_lantern_1', BuildingType.LANTERN_POST, 'Lentera Gerbang Solhaven', 6, 169, 'reg_solhaven', false, ['Lentera Minyak']),
+    bld('bld_sol_lantern_2', BuildingType.LANTERN_POST, 'Lentera Alun-Alun Solhaven', 15, 180, 'reg_solhaven', false, ['Lentera Minyak']),
   ];
 
   if (config.civilizationTier === CivilizationTier.ANCIENT_REALMS) {
@@ -315,6 +373,39 @@ function createInitialRoads(buildings: Building[], config: WorldConfig): RoadSeg
   roads.push({ id: 'road_frost_guard_lane', x1: 116, z1: -92, x2: 116, z2: -83, width: 1.6, isBridge: false });
   roads.push({ id: 'road_frost_forge_lane', x1: 116, z1: -92, x2: 107, z2: -90, width: 1.5, isBridge: false });
 
+  // Oakhaven -> Greenheart Western Deep Forest Highway + Woodland Creek Bridge
+  roads.push({ id: 'road_to_greenheart_1', x1: -44, z1: 16, x2: -84, z2: 14, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_to_greenheart_2', x1: -84, z1: 14, x2: -124, z2: 12, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_greenheart_bridge', x1: -124, z1: 12, x2: -146, z2: 12, width: 2.6, isBridge: true });
+  roads.push({ id: 'road_to_greenheart_3', x1: -146, z1: 12, x2: -178, z2: 8, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_green_workshop_lane', x1: -178, z1: 8, x2: -169, z2: 6, width: 1.5, isBridge: false });
+  roads.push({ id: 'road_green_house_lane', x1: -178, z1: 8, x2: -188, z2: 14, width: 1.5, isBridge: false });
+
+  // Ironcrest -> Silverpeak Eastern Highland Highway + Silverpeak <-> Frostpeak Ridge Pass
+  roads.push({ id: 'road_to_silverpeak_1', x1: 58, z1: -14, x2: 102, z2: -14, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_to_silverpeak_2', x1: 102, z1: -14, x2: 142, z2: -12, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_to_silverpeak_3', x1: 142, z1: -12, x2: 176, z2: -12, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_silver_frost_1', x1: 176, z1: -12, x2: 150, z2: -52, width: 1.85, isBridge: false });
+  roads.push({ id: 'road_silver_frost_2', x1: 150, z1: -52, x2: 116, z2: -92, width: 1.85, isBridge: false });
+  roads.push({ id: 'road_silver_forge_lane', x1: 176, z1: -12, x2: 166, z2: -18, width: 1.6, isBridge: false });
+  roads.push({ id: 'road_silver_quarry_lane', x1: 176, z1: -12, x2: 186, z2: -2, width: 1.6, isBridge: false });
+
+  // Everdale -> Solhaven Southern Trade Highway + Solhaven <-> Sunmeadow & Coralbay Bridges
+  roads.push({ id: 'road_to_solhaven_1', x1: 18, z1: 18, x2: 28, z2: 52, width: 2.0, isBridge: false });
+  roads.push({ id: 'road_to_solhaven_2', x1: 28, z1: 52, x2: 22, z2: 98, width: 2.0, isBridge: false });
+  roads.push({ id: 'road_to_solhaven_3', x1: 22, z1: 98, x2: 14, z2: 140, width: 2.0, isBridge: false });
+  roads.push({ id: 'road_to_solhaven_4', x1: 14, z1: 140, x2: 10, z2: 174, width: 2.0, isBridge: false });
+  roads.push({ id: 'road_solhaven_east_1', x1: 10, z1: 174, x2: 38, z2: 130, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_solhaven_east_bridge', x1: 38, z1: 130, x2: 62, z2: 130, width: 2.5, isBridge: true });
+  roads.push({ id: 'road_solhaven_east_2', x1: 62, z1: 130, x2: 78, z2: 72, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_solhaven_west_1', x1: 10, z1: 174, x2: -2, z2: 146, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_solhaven_west_bridge', x1: -2, z1: 146, x2: -30, z2: 146, width: 2.6, isBridge: true });
+  roads.push({ id: 'road_solhaven_west_2', x1: -30, z1: 146, x2: -64, z2: 120, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_solhaven_west_3', x1: -64, z1: 120, x2: -95, z2: 88, width: 1.9, isBridge: false });
+  roads.push({ id: 'road_sol_market_lane', x1: 10, z1: 174, x2: 18, z2: 169, width: 1.6, isBridge: false });
+  roads.push({ id: 'road_sol_inn_lane', x1: 10, z1: 174, x2: -3, z2: 176, width: 1.6, isBridge: false });
+  roads.push({ id: 'road_sol_well_lane', x1: 10, z1: 174, x2: 10, z2: 182, width: 1.6, isBridge: false });
+
   if (
     config.worldType === WorldType.FANTASY ||
     config.worldType === WorldType.HYBRID ||
@@ -390,6 +481,23 @@ function createInitialCitizens(buildings: Building[], config: WorldConfig): NpcE
     { id: 'npc_29', name: 'Bima', age: 39, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.BLACKSMITH, homeId: 'bld_frost_house', hhId: 'hh_frostpeak', regionId: 'reg_frostpeak', skin: 0xd29c71, hair: 0x292524 },
     { id: 'npc_30', name: 'Laras', age: 30, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.MINER, homeId: 'bld_frost_house', hhId: 'hh_frostpeak', regionId: 'reg_frostpeak', skin: 0xe6bc96, hair: 0x3d2a1f },
     { id: 'npc_31', name: 'Surya', age: 42, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: 'bld_frost_house', hhId: 'hh_frostpeak', regionId: 'reg_frostpeak', skin: 0xc5895b, hair: 0x2b2928 },
+
+    // Hutan Purba Greenheart timberwrights, herbal caravans & forest rangers
+    { id: 'npc_32', name: 'Rimba', age: 36, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.WOODCUTTER, homeId: 'bld_green_house_1', hhId: 'hh_greenheart_1', regionId: 'reg_greenheart', skin: 0xc88d5c, hair: 0x221b15 },
+    { id: 'npc_33', name: 'Sekar', age: 31, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.BIJAKSANA, occ: Occupation.MERCHANT, homeId: 'bld_green_house_2', hhId: 'hh_greenheart_2', regionId: 'reg_greenheart', isCaravan: true, skin: 0xe5b991, hair: 0x3c261b },
+    { id: 'npc_34', name: 'Wira', age: 34, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: 'bld_green_house_1', hhId: 'hh_greenheart_1', regionId: 'reg_greenheart', skin: 0xd09668, hair: 0x1d1a17 },
+
+    // Dataran Tinggi Silverpeak goldsmiths, miners, guards & mountain caravans
+    { id: 'npc_35', name: 'Pramono', age: 44, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.KREATIF, occ: Occupation.BLACKSMITH, homeId: 'bld_silver_house_1', hhId: 'hh_silverpeak_1', regionId: 'reg_silverpeak', skin: 0xc98d5f, hair: 0x35312f },
+    { id: 'npc_36', name: 'Ningsih', age: 29, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.MINER, homeId: 'bld_silver_house_2', hhId: 'hh_silverpeak_2', regionId: 'reg_silverpeak', skin: 0xe7bd97, hair: 0x2e211b },
+    { id: 'npc_37', name: 'Gagah', age: 38, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: 'bld_silver_house_1', hhId: 'hh_silverpeak_1', regionId: 'reg_silverpeak', skin: 0xc48556, hair: 0x1f1d1b },
+    { id: 'npc_38', name: 'Danu', age: 33, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.RAMAH, occ: Occupation.MERCHANT, homeId: 'bld_silver_house_2', hhId: 'hh_silverpeak_2', regionId: 'reg_silverpeak', isCaravan: true, skin: 0xd59f74, hair: 0x2a2018 },
+
+    // Kota Dagang Solhaven crossroads merchants, farmers, wainwrights & gatekeepers
+    { id: 'npc_39', name: 'Candra', age: 37, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.RAMAH, occ: Occupation.MERCHANT, homeId: 'bld_sol_house_1', hhId: 'hh_solhaven_1', regionId: 'reg_solhaven', isCaravan: true, skin: 0xd8a378, hair: 0x2b2019 },
+    { id: 'npc_40', name: 'Tania', age: 30, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.FARMER, homeId: 'bld_sol_house_3', hhId: 'hh_solhaven_3', regionId: 'reg_solhaven', skin: 0xeac19b, hair: 0x452c1e },
+    { id: 'npc_41', name: 'Fajar', age: 35, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.KREATIF, occ: Occupation.BUILDER, homeId: 'bld_sol_house_2', hhId: 'hh_solhaven_2', regionId: 'reg_solhaven', skin: 0xcf9568, hair: 0x201b17 },
+    { id: 'npc_42', name: 'Seno', age: 40, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: 'bld_sol_house_2', hhId: 'hh_solhaven_2', regionId: 'reg_solhaven', skin: 0xc4885a, hair: 0x262422 },
   ];
 
   const availableBuildings = new Set(buildings.map((b) => b.id));
@@ -483,6 +591,9 @@ function createWorldResources(
     if (Math.hypot(x + 95, z - 88) < 15) return false;
     if (Math.hypot(x + 102, z + 88) < 14) return false;
     if (Math.hypot(x - 116, z + 92) < 15) return false;
+    if (Math.hypot(x + 178, z - 8) < 16) return false;
+    if (Math.hypot(x - 176, z + 12) < 16) return false;
+    if (Math.hypot(x - 10, z - 174) < 18) return false;
     if (Math.hypot(x, z) < 5.5) return false;
     if (TerrainEngine.isOnRoad(x, z, roads, 1.45)) return false;
     if (buildings.some((b) => Math.hypot(x - b.x, z - b.z) < 5.8)) return false;
@@ -501,10 +612,10 @@ function createWorldResources(
 
   let placedTrees = 0;
   let attempts = 0;
-  while (placedTrees < 240 && attempts < 2200) {
+  while (placedTrees < 360 && attempts < 3400) {
     attempts++;
-    const x = rng.nextFloat() * 290 - 145;
-    const z = rng.nextFloat() * 290 - 145;
+    const x = rng.nextFloat() * 452 - 226;
+    const z = rng.nextFloat() * 452 - 226;
     if (tryPlace(ResourceNodeType.TREE, x, z, placedTrees, 0.85 + rng.nextFloat() * 0.48)) {
       placedTrees++;
     }
@@ -512,10 +623,10 @@ function createWorldResources(
 
   let placedShrubs = 0;
   attempts = 0;
-  while (placedShrubs < 310 && attempts < 2200) {
+  while (placedShrubs < 420 && attempts < 3200) {
     attempts++;
-    const x = rng.nextFloat() * 286 - 143;
-    const z = rng.nextFloat() * 286 - 143;
+    const x = rng.nextFloat() * 448 - 224;
+    const z = rng.nextFloat() * 448 - 224;
     const type = placedShrubs % 5 === 0 ? ResourceNodeType.HERB_PATCH : ResourceNodeType.SHRUB;
     if (tryPlace(type, x, z, placedShrubs, 0.8 + rng.nextFloat() * 0.4)) {
       placedShrubs++;
@@ -524,18 +635,18 @@ function createWorldResources(
 
   let placedRocks = 0;
   attempts = 0;
-  while (placedRocks < 210 && attempts < 2000) {
+  while (placedRocks < 290 && attempts < 2800) {
     attempts++;
     const x =
-      placedRocks < 60
-        ? 30 + rng.nextFloat() * 112
-        : rng.nextFloat() * 286 - 143;
+      placedRocks < 95
+        ? 30 + rng.nextFloat() * 195
+        : rng.nextFloat() * 448 - 224;
     const z =
-      placedRocks < 60
-        ? -132 + rng.nextFloat() * 124
-        : rng.nextFloat() * 286 - 143;
+      placedRocks < 95
+        ? -145 + rng.nextFloat() * 175
+        : rng.nextFloat() * 448 - 224;
     const type =
-      placedRocks < 5
+      placedRocks < 7
         ? ResourceNodeType.CAVE_ENTRANCE
         : placedRocks % 4 === 0
           ? ResourceNodeType.ORE_VEIN
@@ -546,13 +657,13 @@ function createWorldResources(
   }
 
   if (config.worldType !== WorldType.REALISTIC && config.magicRule !== MagicIntensity.LOW) {
-    const manaTarget = Math.max(12, Math.floor(26 * MAGIC_INTENSITY_META[config.magicRule].multiplier));
+    const manaTarget = Math.max(16, Math.floor(34 * MAGIC_INTENSITY_META[config.magicRule].multiplier));
     let placedMana = 0;
     attempts = 0;
-    while (placedMana < manaTarget && attempts < 700) {
+    while (placedMana < manaTarget && attempts < 900) {
       attempts++;
-      const x = rng.nextFloat() * 276 - 138;
-      const z = rng.nextFloat() * 276 - 138;
+      const x = rng.nextFloat() * 440 - 220;
+      const z = rng.nextFloat() * 440 - 220;
       if (tryPlace(ResourceNodeType.MANA_SHARD, x, z, placedMana, 0.9 + rng.nextFloat() * 0.4)) {
         placedMana++;
       }
@@ -568,6 +679,11 @@ function createWorldResources(
     { id: 'res_ironcrest_cave', type: ResourceNodeType.CAVE_ENTRANCE, x: 68, z: -10, y: TerrainEngine.getHeight(68, -10), remaining: 6, respawnTimer: 0, scale: 1.4 },
     { id: 'res_frostpeak_cave', type: ResourceNodeType.CAVE_ENTRANCE, x: 132, z: -84, y: TerrainEngine.getHeight(132, -84), remaining: 6, respawnTimer: 0, scale: 1.4 },
     { id: 'res_frostpeak_ore_1', type: ResourceNodeType.ORE_VEIN, x: 129, z: -96, y: TerrainEngine.getHeight(129, -96), remaining: 5, respawnTimer: 0, scale: 1.25 },
+    { id: 'res_silverpeak_cave', type: ResourceNodeType.CAVE_ENTRANCE, x: 198, z: -12, y: TerrainEngine.getHeight(198, -12), remaining: 7, respawnTimer: 0, scale: 1.45 },
+    { id: 'res_silverpeak_ore_1', type: ResourceNodeType.ORE_VEIN, x: 192, z: -6, y: TerrainEngine.getHeight(192, -6), remaining: 6, respawnTimer: 0, scale: 1.3 },
+    { id: 'res_silverpeak_ore_2', type: ResourceNodeType.ORE_VEIN, x: 196, z: -22, y: TerrainEngine.getHeight(196, -22), remaining: 6, respawnTimer: 0, scale: 1.3 },
+    { id: 'res_greenheart_herb_1', type: ResourceNodeType.HERB_PATCH, x: -194, z: -10, y: TerrainEngine.getHeight(-194, -10), remaining: 5, respawnTimer: 0, scale: 1.2 },
+    { id: 'res_greenheart_tree_1', type: ResourceNodeType.TREE, x: -196, z: 4, y: TerrainEngine.getHeight(-196, 4), remaining: 5, respawnTimer: 0, scale: 1.25 },
   ];
 
   if (config.worldType !== WorldType.REALISTIC) {
@@ -589,6 +705,26 @@ function createWorldResources(
         z: -86,
         y: TerrainEngine.getHeight(-112, -86),
         remaining: 4,
+        respawnTimer: 0,
+        scale: 1.25,
+      },
+      {
+        id: 'res_greenheart_mana_1',
+        type: ResourceNodeType.MANA_SHARD,
+        x: -202,
+        z: -24,
+        y: TerrainEngine.getHeight(-202, -24),
+        remaining: 5,
+        respawnTimer: 0,
+        scale: 1.25,
+      },
+      {
+        id: 'res_solhaven_mana_1',
+        type: ResourceNodeType.MANA_SHARD,
+        x: 56,
+        z: 196,
+        y: TerrainEngine.getHeight(56, 196),
+        remaining: 5,
         respawnTimer: 0,
         scale: 1.25,
       }
@@ -670,10 +806,61 @@ function createInitialQuests(): Quest[] {
       rewardXp: 70,
       isCompleted: false,
     },
+    {
+      id: 'q_visit_greenheart',
+      title: 'Jelajahi Hutan Purba Greenheart',
+      description: 'Seberangi jembatan barat Oakhaven menuju Hutan Purba Greenheart (-178, 8).',
+      targetCount: 1,
+      currentCount: 0,
+      rewardCoins: 85,
+      rewardXp: 95,
+      isCompleted: false,
+    },
+    {
+      id: 'q_visit_silverpeak',
+      title: 'Ekspedisi Kastil & Tambang Silverpeak',
+      description: 'Daki jalan timur dari Ironcrest menuju Dataran Tinggi Silverpeak (176, -12).',
+      targetCount: 1,
+      currentCount: 0,
+      rewardCoins: 110,
+      rewardXp: 120,
+      isCompleted: false,
+    },
+    {
+      id: 'q_visit_solhaven',
+      title: 'Kunjungi Kota Dagang Solhaven',
+      description: 'Susuri jalur niaga selatan menuju persimpangan Kota Dagang Solhaven (10, 174).',
+      targetCount: 1,
+      currentCount: 0,
+      rewardCoins: 95,
+      rewardXp: 110,
+      isCompleted: false,
+    },
   ];
 }
 
 export const WorldSimulationFactory = {
+  createExpansionBaseline(
+    worldConfig: WorldConfig,
+    time = { minuteOfDay: 480, day: 1, year: 1, season: Season.SEMI }
+  ): {
+    regions: SettlementRegion[];
+    buildings: Building[];
+    roads: RoadSegment[];
+    npcs: NpcEntity[];
+    quests: Quest[];
+  } {
+    TerrainEngine.configure(worldConfig);
+    const regions = createRegions(worldConfig);
+    const buildings = BurialAndLegacyEngine.ensureCemeteryBuilding(createInitialBuildings(worldConfig));
+    const roads = createInitialRoads(buildings, worldConfig);
+    const npcs = createInitialCitizens(buildings, worldConfig).map((npc) =>
+      initializeHumanDefaults(npc, buildings, time)
+    );
+    const quests = createInitialQuests();
+    return { regions, buildings, roads, npcs, quests };
+  },
+
   createNewWorld(
     worldConfig: WorldConfig = createDefaultWorldConfig(),
     heroProfile: HeroProfile = createDefaultHeroProfile()
@@ -705,7 +892,13 @@ export const WorldSimulationFactory = {
           ? [52, -13]
           : heroProfile.originRegionId === 'reg_aetherion'
             ? [-2, -41]
-            : [0, 0];
+            : heroProfile.originRegionId === 'reg_greenheart'
+              ? [-174, 10]
+              : heroProfile.originRegionId === 'reg_silverpeak'
+                ? [172, -10]
+                : heroProfile.originRegionId === 'reg_solhaven'
+                  ? [10, 168]
+                  : [0, 0];
     const spawnH = TerrainEngine.getSurfaceHeight(spawnX, spawnZ, roads);
 
     const profMeta = HERO_PROFESSION_META[heroProfile.profession];

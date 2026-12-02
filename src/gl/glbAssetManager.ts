@@ -750,7 +750,7 @@ class GlbAssetManager {
   }
 
   public instantiateWeaponGlbSync(
-    id: 'axe_battle' | 'hammer_war',
+    id: 'axe_battle' | 'hammer_war' | 'war_lance',
     targetHeight?: number
   ): THREE.Group | null {
     const bundle = this.propBundles.get(id);
@@ -825,6 +825,18 @@ class GlbAssetManager {
       try {
         const gltf = await this.loadGltf(entry.file);
         this.setStage(entry.id, 'PARSED');
+
+        // Strip embedded *_collider proxy meshes so they never occlude art geometry or skew bounds
+        const colliderMeshes: THREE.Object3D[] = [];
+        gltf.scene.traverse((obj) => {
+          if (obj.name && /collider/i.test(obj.name)) {
+            colliderMeshes.push(obj);
+          }
+        });
+        for (const colObj of colliderMeshes) {
+          colObj.visible = false;
+          colObj.parent?.remove(colObj);
+        }
 
         // Crucial for prebuilt GLBs with node-level Blender Z-up -> Y-up & cm -> m transforms
         gltf.scene.updateMatrixWorld(true);
@@ -1003,7 +1015,31 @@ class GlbAssetManager {
         this.ensureNaturePackLoaded('vine_curtain_ruin'),
         this.ensureNaturePackLoaded('strangler_fig_on_ruin'),
         this.ensureNaturePackLoaded('jungle_floor_tile'),
+        this.ensureNaturePackLoaded('wild_clover'),
+        this.ensurePropBundleLoaded('war_lance'),
         ...ANIMAL_ASSET_CATALOG.map((animal) => this.ensureAnimalBundleLoaded(animal.kind)),
+      ]);
+
+      // Phase 4: Frontier Expansion Landmarks, Fortresses, Ruins & Regional Structures (background non-blocking)
+      await Promise.allSettled([
+        this.ensureStructureBundleLoaded('castle_keep'),
+        this.ensureStructureBundleLoaded('castle_gate'),
+        this.ensureStructureBundleLoaded('watch_tower'),
+        this.ensureStructureBundleLoaded('windmill_tall'),
+        this.ensureStructureBundleLoaded('shipping_port'),
+        this.ensureStructureBundleLoaded('wooden_fortress'),
+        this.ensureStructureBundleLoaded('wooden_monument'),
+        this.ensureStructureBundleLoaded('town_hall'),
+        this.ensureStructureBundleLoaded('village_market_plaza'),
+        this.ensureStructureBundleLoaded('ancient_temple'),
+        this.ensureStructureBundleLoaded('ancient_amphitheater'),
+        this.ensureStructureBundleLoaded('ancient_fountain'),
+        this.ensureStructureBundleLoaded('ruins_archway'),
+        this.ensureStructureBundleLoaded('ruins_statue'),
+        this.ensureStructureBundleLoaded('ancient_shrine'),
+        this.ensureStructureBundleLoaded('crypt_sanctuary'),
+        this.ensureStructureBundleLoaded('graveyard_altar'),
+        this.ensureStructureBundleLoaded('gold_ore_vein'),
       ]);
     })();
 

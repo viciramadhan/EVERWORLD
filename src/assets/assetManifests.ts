@@ -23,7 +23,8 @@ export type NatureAssetId =
   | 'strangler_fig_on_ruin'
   | 'buttress_root_tree'
   | 'jungle_canopy_tree'
-  | 'jungle_floor_tile';
+  | 'jungle_floor_tile'
+  | 'wild_clover';
 
 export type NatureCategory = 'TREE' | 'BUSH' | 'FLOWER' | 'GRASS' | 'ROCK' | 'RUIN';
 
@@ -81,7 +82,7 @@ export interface AnimalAssetEntry {
   defaultClips: Record<AnimalAnimState, string[]>;
 }
 
-export type PropAssetId = 'axe_battle' | 'hammer_war' | 'training_mannequin';
+export type PropAssetId = 'axe_battle' | 'hammer_war' | 'training_mannequin' | 'war_lance';
 
 export type PropCategory = 'WEAPON' | 'TRAINING_PROP';
 
@@ -126,6 +127,16 @@ export const PROP_ASSET_CATALOG: PropAssetEntry[] = [
     targetHeightMeters: 1.72,
     clipCount: 50,
     notes: 'Boneka latihan berengsel kayu dengan 50 animasi gerak aktif di pos penjaga & pelataran permukiman.',
+  },
+  {
+    id: 'war_lance',
+    name: 'Tombak Ksatria Perbatasan',
+    file: '/assets/models/expansion/war_lance.glb',
+    sourceFile: 'expansion/war_lance.glb',
+    category: 'WEAPON',
+    targetHeightMeters: 1.95,
+    clipCount: 0,
+    notes: 'Tombak panjang penjaga benteng Silverpeak & gerbang kota dagang Solhaven.',
   },
 ];
 
@@ -172,7 +183,25 @@ export type StructureAssetId =
   | 'bridge_wood'
   | 'ore_vein'
   | 'mine_entrance'
-  | 'mana_crystal';
+  | 'mana_crystal'
+  | 'castle_keep'
+  | 'castle_gate'
+  | 'watch_tower'
+  | 'windmill_tall'
+  | 'shipping_port'
+  | 'wooden_fortress'
+  | 'wooden_monument'
+  | 'town_hall'
+  | 'village_market_plaza'
+  | 'ancient_temple'
+  | 'ancient_amphitheater'
+  | 'ancient_fountain'
+  | 'ruins_archway'
+  | 'ruins_statue'
+  | 'ancient_shrine'
+  | 'crypt_sanctuary'
+  | 'graveyard_altar'
+  | 'gold_ore_vein';
 
 export type StructureCategory = 'BUILDING' | 'FARM' | 'PROP' | 'LANDMARK' | 'WATERFRONT';
 
@@ -578,6 +607,186 @@ export const STRUCTURE_ASSET_CATALOG: StructureAssetEntry[] = [
     targetMeters: 2.1,
     notes: 'Bongkah batu kristal sihir Aetherion untuk sumber Mana.',
   },
+  {
+    id: 'castle_keep',
+    name: 'Kastil Benteng Silverpeak',
+    file: '/assets/models/expansion/castle_keep.glb',
+    sourceFile: 'expansion/castle_keep.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 10.5,
+    notes: 'Kastil batu pertahanan pegunungan di Dataran Tinggi Silverpeak.',
+  },
+  {
+    id: 'castle_gate',
+    name: 'Gerbang Benteng Batu',
+    file: '/assets/models/expansion/castle_gate.glb',
+    sourceFile: 'expansion/castle_gate.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 7.2,
+    notes: 'Gerbang kota & benteng pengawas jalur karavan Silverpeak dan Solhaven.',
+  },
+  {
+    id: 'watch_tower',
+    name: 'Menara Pengawas Perbatasan',
+    file: '/assets/models/expansion/watch_tower.glb',
+    sourceFile: 'expansion/watch_tower.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 8.4,
+    notes: 'Menara pandang pengawas pegunungan Frostpeak & Silverpeak.',
+  },
+  {
+    id: 'windmill_tall',
+    name: 'Kincir Angin Lembah Agung',
+    file: '/assets/models/expansion/windmill_tall.glb',
+    sourceFile: 'expansion/windmill_tall.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 8.8,
+    notes: 'Kincir penggilingan gandum utama di lembah pertanian Sunmeadow.',
+  },
+  {
+    id: 'shipping_port',
+    name: 'Pelabuhan Niaga Pesisir',
+    file: '/assets/models/expansion/shipping_port.glb',
+    sourceFile: 'expansion/shipping_port.glb',
+    category: 'WATERFRONT',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 7.4,
+    notes: 'Dermaga kayu niaga besar di pesisir teluk Coralbay.',
+  },
+  {
+    id: 'wooden_fortress',
+    name: 'Benteng Kayu Rimba',
+    file: '/assets/models/expansion/wooden_fortress.glb',
+    sourceFile: 'expansion/wooden_fortress.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 8.6,
+    notes: 'Pos pertahanan kayu berlapis di Hutan Purba Greenheart.',
+  },
+  {
+    id: 'wooden_monument',
+    name: 'Monumen Kayu Leluhur',
+    file: '/assets/models/expansion/wooden_monument.glb',
+    sourceFile: 'expansion/wooden_monument.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 6.2,
+    notes: 'Monumen suci penjaga rimba di jantung Hutan Purba Greenheart.',
+  },
+  {
+    id: 'town_hall',
+    name: 'Balai Kota Solhaven',
+    file: '/assets/models/expansion/town_hall.glb',
+    sourceFile: 'expansion/town_hall.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 8.4,
+    notes: 'Balai pertemuan dewan dagang di Kota Persimpangan Solhaven.',
+  },
+  {
+    id: 'village_market_plaza',
+    name: 'Bazar Agung Persimpangan',
+    file: '/assets/models/expansion/village_market_plaza.glb',
+    sourceFile: 'expansion/village_market_plaza.glb',
+    category: 'BUILDING',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 7.6,
+    notes: 'Pusat bazar karavan antar-wilayah di Kota Dagang Solhaven.',
+  },
+  {
+    id: 'ancient_temple',
+    name: 'Kuil Kuno Aetherion',
+    file: '/assets/models/expansion/ancient_temple.glb',
+    sourceFile: 'expansion/ancient_temple.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 7.2,
+    notes: 'Kuil batu tua peninggalan cendekiawan Aetherion di dataran tinggi utara.',
+  },
+  {
+    id: 'ancient_amphitheater',
+    name: 'Amfiteater Reruntuhan Selatan',
+    file: '/assets/models/expansion/ancient_amphitheater.glb',
+    sourceFile: 'expansion/ancient_amphitheater.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 10.2,
+    notes: 'Situs amfiteater batu kuno tersembunyi di lembah selatan Solhaven.',
+  },
+  {
+    id: 'ancient_fountain',
+    name: 'Air Mancur Batu Alun-Alun',
+    file: '/assets/models/expansion/ancient_fountain.glb',
+    sourceFile: 'expansion/ancient_fountain.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 4.6,
+    notes: 'Air mancur batu berukir di pusat alun-alun Kota Dagang Solhaven.',
+  },
+  {
+    id: 'ruins_archway',
+    name: 'Gerbang Reruntuhan Rimba',
+    file: '/assets/models/expansion/ruins_archway.glb',
+    sourceFile: 'expansion/ruins_archway.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 6.4,
+    notes: 'Gapura batu kuno tertutup lumut di Suaka Hutan Greenheart.',
+  },
+  {
+    id: 'ruins_statue',
+    name: 'Patung Penjaga Kuno',
+    file: '/assets/models/expansion/ruins_statue.glb',
+    sourceFile: 'expansion/ruins_statue.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'HEIGHT',
+    targetMeters: 3.8,
+    notes: 'Patung pahlawan zaman kuno di tepi amfiteater selatan.',
+  },
+  {
+    id: 'ancient_shrine',
+    name: 'Kuil Suci Veridia',
+    file: '/assets/models/expansion/ancient_shrine.glb',
+    sourceFile: 'expansion/ancient_shrine.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.4,
+    notes: 'Kuil pemujaan alam tua di kedalaman Rimba Veridia.',
+  },
+  {
+    id: 'crypt_sanctuary',
+    name: 'Makam Kuno Pegunungan',
+    file: '/assets/models/expansion/crypt_sanctuary.glb',
+    sourceFile: 'expansion/crypt_sanctuary.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 5.8,
+    notes: 'Ruang batu kuno peninggalan penambang pertama di lereng Silverpeak.',
+  },
+  {
+    id: 'graveyard_altar',
+    name: 'Altar Kayu Rimba Purba',
+    file: '/assets/models/expansion/graveyard_altar.glb',
+    sourceFile: 'expansion/graveyard_altar.glb',
+    category: 'PROP',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 2.3,
+    notes: 'Altar persembahan rimba di suaka barat Greenheart.',
+  },
+  {
+    id: 'gold_ore_vein',
+    name: 'Urat Bijih Emas Pegunungan',
+    file: '/assets/models/expansion/gold_ore_vein.glb',
+    sourceFile: 'expansion/gold_ore_vein.glb',
+    category: 'LANDMARK',
+    defaultScaleMode: 'FOOTPRINT',
+    targetMeters: 2.2,
+    notes: 'Deposit batu emas berkilau di lereng tambang Dataran Tinggi Silverpeak.',
+  },
 ];
 
 export function getStructureAssetEntry(id: StructureAssetId): StructureAssetEntry {
@@ -669,11 +878,55 @@ export const VILLAGE_ENVIRONMENT_PROPS: ReadonlyArray<VillageEnvironmentPropPlac
   { id: 'env_crate_veridia', assetId: 'crate', x: -104.2, z: -89.6, yawRad: 0.4, targetMeters: 0.86, scaleMode: 'HEIGHT' },
   { id: 'env_barrel_veridia', assetId: 'barrel', x: -104.8, z: -88.8, yawRad: 0.1, targetMeters: 0.9, scaleMode: 'HEIGHT' },
 
-  // Frostpeak mountain watchpost logistics
+  // Frostpeak mountain watchpost logistics & frontier watchtower
   { id: 'env_sign_frostpeak', assetId: 'sign', x: 106.2, z: -82.5, yawRad: -0.5, targetMeters: 1.8, scaleMode: 'HEIGHT' },
   { id: 'env_cart_frostpeak', assetId: 'cart', x: 112.2, z: -93.8, yawRad: 0.45, targetMeters: 2.25, scaleMode: 'FOOTPRINT' },
   { id: 'env_logs_frostpeak', assetId: 'log_stack', x: 120.2, z: -92.4, yawRad: 0.8, targetMeters: 2.0, scaleMode: 'FOOTPRINT' },
   { id: 'env_bench_frostpeak', assetId: 'bench', x: 118.5, z: -89.6, yawRad: 2.3, targetMeters: 1.8, scaleMode: 'FOOTPRINT' },
+  { id: 'env_watchtower_frostpeak', assetId: 'watch_tower', x: 127.5, z: -83.5, yawRad: -0.6, targetMeters: 8.2, scaleMode: 'HEIGHT' },
+
+  // Regional expansion hero landmarks enriching existing outer regions
+  { id: 'env_windmill_sunmeadow', assetId: 'windmill_tall', x: 91.5, z: 62.5, yawRad: 0.4, targetMeters: 8.6, scaleMode: 'HEIGHT' },
+  { id: 'env_port_coralbay', assetId: 'shipping_port', x: -112.0, z: 95.5, yawRad: 0.72, targetMeters: 7.4, scaleMode: 'FOOTPRINT' },
+  { id: 'env_temple_aetherion', assetId: 'ancient_temple', x: -14.5, z: -55.0, yawRad: 0.35, targetMeters: 7.0, scaleMode: 'FOOTPRINT' },
+  { id: 'env_shrine_veridia', assetId: 'ancient_shrine', x: -108.5, z: -77.5, yawRad: -0.4, targetMeters: 5.4, scaleMode: 'FOOTPRINT' },
+
+  // Frontier Region 9: Hutan Purba Greenheart (-178, 8) & Ancient Sanctuary (-206, -26)
+  { id: 'env_sign_greenheart', assetId: 'sign', x: -151.0, z: 10.5, yawRad: -0.35, targetMeters: 1.85, scaleMode: 'HEIGHT' },
+  { id: 'env_fortress_greenheart', assetId: 'wooden_fortress', x: -164.5, z: -7.5, yawRad: 0.25, targetMeters: 8.6, scaleMode: 'FOOTPRINT' },
+  { id: 'env_monument_greenheart', assetId: 'wooden_monument', x: -184.0, z: 4.0, yawRad: 0.15, targetMeters: 6.2, scaleMode: 'HEIGHT' },
+  { id: 'env_logs_greenheart', assetId: 'log_stack', x: -172.0, z: 14.5, yawRad: 0.7, targetMeters: 2.2, scaleMode: 'FOOTPRINT' },
+  { id: 'env_stump_greenheart', assetId: 'stump_round', x: -170.2, z: 16.0, yawRad: 1.1, targetMeters: 1.15, scaleMode: 'FOOTPRINT' },
+  { id: 'env_cart_greenheart', assetId: 'cart', x: -180.5, z: 15.2, yawRad: -0.5, targetMeters: 2.35, scaleMode: 'FOOTPRINT' },
+  { id: 'env_bench_greenheart', assetId: 'bench', x: -181.2, z: 6.8, yawRad: 1.8, targetMeters: 1.85, scaleMode: 'FOOTPRINT' },
+  { id: 'env_ruins_arch_greenheart', assetId: 'ruins_archway', x: -206.0, z: -26.0, yawRad: 0.55, targetMeters: 6.4, scaleMode: 'FOOTPRINT' },
+  { id: 'env_altar_greenheart', assetId: 'graveyard_altar', x: -202.5, z: -22.5, yawRad: -0.45, targetMeters: 2.3, scaleMode: 'FOOTPRINT' },
+
+  // Frontier Region 10: Dataran Tinggi Silverpeak (176, -12) & Gold Mines
+  { id: 'env_sign_silverpeak', assetId: 'sign', x: 151.5, z: -14.2, yawRad: 0.4, targetMeters: 1.85, scaleMode: 'HEIGHT' },
+  { id: 'env_gate_silverpeak', assetId: 'castle_gate', x: 158.0, z: -12.0, yawRad: 1.57, targetMeters: 7.2, scaleMode: 'FOOTPRINT' },
+  { id: 'env_keep_silverpeak', assetId: 'castle_keep', x: 186.5, z: -16.5, yawRad: -0.25, targetMeters: 10.4, scaleMode: 'FOOTPRINT' },
+  { id: 'env_watchtower_silverpeak', assetId: 'watch_tower', x: 170.0, z: -27.5, yawRad: 0.5, targetMeters: 8.4, scaleMode: 'HEIGHT' },
+  { id: 'env_crypt_silverpeak', assetId: 'crypt_sanctuary', x: 201.5, z: 4.5, yawRad: -0.85, targetMeters: 5.8, scaleMode: 'FOOTPRINT' },
+  { id: 'env_gold_vein_silver_1', assetId: 'gold_ore_vein', x: 192.0, z: -4.0, yawRad: 0.3, targetMeters: 2.25, scaleMode: 'FOOTPRINT' },
+  { id: 'env_gold_vein_silver_2', assetId: 'gold_ore_vein', x: 196.5, z: -24.5, yawRad: 1.4, targetMeters: 2.4, scaleMode: 'FOOTPRINT' },
+  { id: 'env_gold_vein_silver_3', assetId: 'gold_ore_vein', x: 165.5, z: 3.5, yawRad: -0.8, targetMeters: 2.1, scaleMode: 'FOOTPRINT' },
+  { id: 'env_mine_silverpeak', assetId: 'mine_entrance', x: 195.0, z: -10.0, yawRad: -1.35, targetMeters: 4.9, scaleMode: 'FOOTPRINT' },
+  { id: 'env_cart_silverpeak', assetId: 'cart', x: 174.5, z: -6.5, yawRad: 0.65, targetMeters: 2.3, scaleMode: 'FOOTPRINT' },
+
+  // Frontier Region 11: Kota Dagang Solhaven (10, 174) & Southern Ancient Amphitheater (52, 202)
+  { id: 'env_sign_solhaven', assetId: 'sign', x: 13.5, z: 147.0, yawRad: 0.25, targetMeters: 1.85, scaleMode: 'HEIGHT' },
+  { id: 'env_gate_solhaven', assetId: 'castle_gate', x: 10.0, z: 152.5, yawRad: 0.0, targetMeters: 7.4, scaleMode: 'FOOTPRINT' },
+  { id: 'env_townhall_solhaven', assetId: 'town_hall', x: -3.5, z: 163.5, yawRad: 0.35, targetMeters: 8.2, scaleMode: 'FOOTPRINT' },
+  { id: 'env_bazaar_solhaven', assetId: 'village_market_plaza', x: 24.5, z: 177.5, yawRad: -0.45, targetMeters: 7.6, scaleMode: 'FOOTPRINT' },
+  { id: 'env_fountain_solhaven', assetId: 'ancient_fountain', x: 10.0, z: 174.0, yawRad: 0.0, targetMeters: 4.6, scaleMode: 'FOOTPRINT' },
+  { id: 'env_bench_solhaven_w', assetId: 'bench', x: 5.8, z: 173.8, yawRad: 1.55, targetMeters: 1.85, scaleMode: 'FOOTPRINT' },
+  { id: 'env_bench_solhaven_e', assetId: 'bench', x: 14.2, z: 173.8, yawRad: -1.55, targetMeters: 1.85, scaleMode: 'FOOTPRINT' },
+  { id: 'env_cart_solhaven', assetId: 'cart', x: 14.5, z: 164.0, yawRad: 0.8, targetMeters: 2.35, scaleMode: 'FOOTPRINT' },
+  { id: 'env_barrel_solhaven', assetId: 'barrel', x: 18.2, z: 178.4, yawRad: 0.2, targetMeters: 0.92, scaleMode: 'HEIGHT' },
+  { id: 'env_crate_solhaven', assetId: 'crate', x: 19.1, z: 178.9, yawRad: -0.35, targetMeters: 0.86, scaleMode: 'HEIGHT' },
+  { id: 'env_amphitheater_solhaven', assetId: 'ancient_amphitheater', x: 52.0, z: 202.0, yawRad: -0.6, targetMeters: 10.2, scaleMode: 'FOOTPRINT' },
+  { id: 'env_statue_solhaven', assetId: 'ruins_statue', x: 44.5, z: 196.5, yawRad: 0.65, targetMeters: 3.8, scaleMode: 'HEIGHT' },
 ];
 
 export const NATURE_ASSET_CATALOG: NatureAssetEntry[] = [
@@ -962,6 +1215,20 @@ export const NATURE_ASSET_CATALOG: NatureAssetEntry[] = [
     scaleMode: 'FOOTPRINT',
     targetFootprintMeters: 3.1,
     placementNotes: 'Modul lantai batu 3 meter berlumut dengan akar untuk pelataran situs reruntuhan.',
+  },
+  {
+    id: 'wild_clover',
+    name: 'Hamparan Semanggi Rimba',
+    file: '/assets/models/expansion/wild_clover.glb',
+    sourceFile: 'expansion/wild_clover.glb',
+    category: 'GRASS',
+    variants: ['Clover_1'],
+    biomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY],
+    resourceRole: 'Penutup Tanah Instanced',
+    targetHeightMeters: 0.36,
+    scaleMode: 'FOOTPRINT',
+    targetFootprintMeters: 1.25,
+    placementNotes: 'Hamparan semanggi hijau subur di Hutan Purba Greenheart & lembah Solhaven.',
   },
 ];
 
@@ -1358,6 +1625,26 @@ export const TROPICAL_RUIN_LANDMARKS: ReadonlyArray<TropicalRuinLandmarkPlacemen
     z: -88.0,
     yawRad: 0.2,
     scale: 1.15,
+    yOffset: -0.04,
+  },
+  // Greenheart Ancient Forest Sanctuary (-206, -26)
+  {
+    id: 'ruin_greenheart_strangler_fig',
+    assetId: 'strangler_fig_on_ruin',
+    x: -209.5,
+    z: -21.0,
+    yawRad: 0.85,
+    scale: 1.05,
+    yOffset: -0.06,
+    colliders: [{ lx: 0, lz: 0, radius: 1.45 }],
+  },
+  {
+    id: 'ruin_greenheart_floor_1',
+    assetId: 'jungle_floor_tile',
+    x: -205.0,
+    z: -24.8,
+    yawRad: 0.55,
+    scale: 1.05,
     yOffset: -0.04,
   },
 ];

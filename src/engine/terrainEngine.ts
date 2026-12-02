@@ -145,9 +145,9 @@ function buildRoadSplineSamples(road: RoadSegment, stepMeters = 0.65): RoadSplin
 
 export const TerrainEngine = {
   CHUNK_SIZE: 128,
-  WORLD_MIN: -156,
-  WORLD_MAX: 156,
-  WORLD_HALF_EXTENT: 156,
+  WORLD_MIN: -240,
+  WORLD_MAX: 240,
+  WORLD_HALF_EXTENT: 240,
   WATER_LEVEL: -2.25,
   VILLAGE_CENTER_X: 18,
   VILLAGE_CENTER_Z: 0,
@@ -161,6 +161,12 @@ export const TerrainEngine = {
   FROSTPEAK_ARCH_Z: -76,
   CORALBAY_LIGHTHOUSE_X: -114,
   CORALBAY_LIGHTHOUSE_Z: 104,
+  GREENHEART_MONUMENT_X: -184,
+  GREENHEART_MONUMENT_Z: 4,
+  SILVERPEAK_KEEP_X: 186,
+  SILVERPEAK_KEEP_Z: -16,
+  SOLHAVEN_FOUNTAIN_X: 10,
+  SOLHAVEN_FOUNTAIN_Z: 174,
   activePreset: EnvironmentPreset.TEMPERATE_VALLEY as EnvironmentPreset,
 
   configure(config: WorldConfig): void {
@@ -293,6 +299,74 @@ export const TerrainEngine = {
       if (distAlpineRidge < 34) {
         const b = Math.max(0, Math.min(1, 1 - distAlpineRidge / 34));
         h += b * b * (3 - 2 * b) * 9.2 * mountainAmp * outerBlend;
+      }
+
+      // 5. Frontier Expansion Regions (sculpted strictly in isolated outer corridors so all 8 core/outer regions stay invariant)
+      // 5a. Greenheart Western Woodland Creek (x ≈ -135, z ∈ [-44..62]) & Ancient Forest Plateau (-178, 8)
+      if (z > -44 && z < 62 && x > -154 && x < -116) {
+        const ghCreekX = -135 + Math.sin(z * 0.052) * 3.8;
+        const ghCreekDist = Math.abs(x - ghCreekX);
+        const ghFade =
+          Math.max(0, Math.min(1, (z + 44) / 12)) * Math.max(0, Math.min(1, (62 - z) / 12));
+        h -= Math.exp(-(ghCreekDist * ghCreekDist) / 24) * 4.4 * ghFade * outerBlend;
+      }
+      const distGreenheart = Math.hypot(x + 178, z - 8);
+      if (distGreenheart < 38) {
+        const b = Math.max(0, Math.min(1, 1 - distGreenheart / 38));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 1.45 * sb;
+      }
+      const distGreenheartSanctuary = Math.hypot(x + 206, z + 26);
+      if (distGreenheartSanctuary < 22) {
+        const b = Math.max(0, Math.min(1, 1 - distGreenheartSanctuary / 22));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 2.35 * sb;
+      }
+
+      // 5b. Silverpeak Eastern Highlands (176, -12), smooth mountain passes & eastern snow massif
+      const distSilverPass = Math.hypot(x - 122, z + 13);
+      if (distSilverPass < 30) {
+        const b = Math.max(0, Math.min(1, 1 - distSilverPass / 30));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 3.65 * sb;
+      }
+      const distSilverFrostPass = Math.hypot(x - 148, z + 52);
+      if (distSilverFrostPass < 26) {
+        const b = Math.max(0, Math.min(1, 1 - distSilverFrostPass / 26));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 4.85 * sb;
+      }
+      const distSilverpeak = Math.hypot(x - 176, z + 12);
+      if (distSilverpeak < 36) {
+        const b = Math.max(0, Math.min(1, 1 - distSilverpeak / 36));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 4.55 * sb;
+      }
+      const distSilverAlpineCrest = Math.hypot(x - 220, z + 34);
+      if (distSilverAlpineCrest < 36) {
+        const b = Math.max(0, Math.min(1, 1 - distSilverAlpineCrest / 36));
+        h += b * b * (3 - 2 * b) * 8.4 * mountainAmp * outerBlend;
+      }
+
+      // 5c. Solhaven Southern Crossroads Valley (10, 174) & Southeastern Creek extension (z ∈ [116..158])
+      if (z > 116 && z < 158 && x > 32 && x < 70) {
+        const southCreekX = 50 + Math.sin(z * 0.065) * 4.5;
+        const southCreekDist = Math.abs(x - southCreekX);
+        const southFade =
+          Math.max(0, Math.min(1, (z - 116) / 10)) * Math.max(0, Math.min(1, (158 - z) / 12));
+        h -= Math.exp(-(southCreekDist * southCreekDist) / 22) * 3.8 * southFade * outerBlend;
+      }
+      const distSolhaven = Math.hypot(x - 10, z - 174);
+      if (distSolhaven < 38) {
+        const b = Math.max(0, Math.min(1, 1 - distSolhaven / 38));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 1.05 * sb;
+      }
+      const distSolhavenRuins = Math.hypot(x - 52, z - 202);
+      if (distSolhavenRuins < 24) {
+        const b = Math.max(0, Math.min(1, 1 - distSolhavenRuins / 24));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 1.85 * sb;
       }
     }
 
@@ -468,8 +542,17 @@ export const TerrainEngine = {
     if (Math.hypot(x + 102, z + 88) < 42 && h < 4.2) {
       return TerrainBiome.FOREST;
     }
+    if (Math.hypot(x + 178, z - 8) < 52 && h < 4.4) {
+      return TerrainBiome.FOREST;
+    }
     if (Math.hypot(x - 78, z - 72) < 34 && h < 3.4) {
       return TerrainBiome.VALLEY;
+    }
+    if (Math.hypot(x - 10, z - 174) < 42 && h < 3.4) {
+      return TerrainBiome.VALLEY;
+    }
+    if (Math.hypot(x - 176, z + 12) < 40 && h >= 2.1) {
+      return h > 4.2 ? TerrainBiome.MOUNTAIN : TerrainBiome.HIGHLAND;
     }
     if (h > 2.3) return TerrainBiome.HIGHLAND;
     if (Math.hypot(x - this.VILLAGE_CENTER_X, z - this.VILLAGE_CENTER_Z) < 25) return TerrainBiome.VALLEY;
@@ -512,8 +595,8 @@ export const TerrainEngine = {
     if (
       !Number.isFinite(x) ||
       !Number.isFinite(z) ||
-      Math.abs(x) + halfW > 154 ||
-      Math.abs(z) + halfD > 154
+      Math.abs(x) + halfW > this.WORLD_MAX - 2 ||
+      Math.abs(z) + halfD > this.WORLD_MAX - 2
     ) {
       return false;
     }

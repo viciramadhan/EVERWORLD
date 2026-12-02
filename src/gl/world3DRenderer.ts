@@ -52,10 +52,21 @@ import {
 import {
   createOrganicBioBushGeometry,
   createOrganicBioConiferCanopyGeometry,
+  createOrganicBioDeadSnagGeometry,
   createOrganicBioDeciduousCanopyGeometry,
+  createOrganicBioHerbGeometry,
   createOrganicBioSproutGeometry,
   createOrganicBioTrunkGeometry,
+  createOrganicBioWheatGeometry,
+  createOrganicFallbackGrassGeometry,
 } from './organicTreeBuilder';
+import {
+  WaterShaderUniforms,
+  buildWaterSurfaceGeometry,
+  createRealisticWaterMaterial,
+  getBiomeRockInstanceTint,
+  getStoneDetailTextures,
+} from './environmentDetailBuilder';
 import {
   GlbCharacterInstance,
   characterAssetManager,
@@ -78,7 +89,16 @@ import {
   updateConstructionGroup,
 } from './worldBuilders';
 
-export type MarkerKind = 'VILLAGE' | 'NPC' | 'BUILDING_ALERT' | 'CONSTRUCTION';
+import {
+  clampInteriorCameraPosition,
+  getBuildingDoorWorldSpot,
+  getIndoorNpcTransform,
+  getInteriorArchetype,
+  isEnterableBuilding,
+} from '../engine/buildingInteriorSystem';
+import { InteriorSceneBundle, buildInteriorSceneBundle } from './interiorSceneBuilder';
+
+export type MarkerKind = 'VILLAGE' | 'NPC' | 'BUILDING_ALERT' | 'CONSTRUCTION' | 'DOOR';
 
 export interface ProjectedMarker {
   id: string;
@@ -86,6 +106,67 @@ export interface ProjectedMarker {
   sx: number;
   sy: number;
   kind: MarkerKind;
+  priority?: number;
+}
+
+export interface NpcMarkerCandidate {
+  id: string;
+  label: string;
+  sx: number;
+  sy: number;
+  dist: number;
+  isSelected: boolean;
+}
+
+/**
+ * Prioritizes, caps, and suppresses overlapping 2D screen-space NPC nameplates so crowded
+ * village plazas remain crisp and readable on both PC and mobile viewports.
+ */
+export function filterAndDeclutterNpcMarkers(
+  candidates: NpcMarkerCandidate[],
+  viewportW: number,
+  viewportH: number,
+  maxVisible = 5,
+  maxDist = 18
+): ProjectedMarker[] {
+  const cx = viewportW * 0.5;
+  const cy = viewportH * 0.5;
+  const maxCenterDist = Math.max(1, Math.hypot(cx, cy));
+
+  const scored = candidates
+    .filter((c) => c.isSelected || c.dist <= maxDist)
+    .map((c) => {
+      const centerDist = Math.hypot(c.sx - cx, c.sy - cy);
+      const centerFocus = Math.max(0, 1 - centerDist / maxCenterDist);
+      const score =
+        (c.isSelected ? 1000 : 0) +
+        (c.dist <= 4.5 ? 420 : 0) +
+        centerFocus * 180 +
+        Math.max(0, maxDist - c.dist) * 14;
+      return { ...c, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const accepted: ProjectedMarker[] = [];
+  const minDx = viewportW < 640 ? 112 : 132;
+  const minDy = 26;
+
+  for (const item of scored) {
+    if (accepted.length >= maxVisible && !item.isSelected) break;
+    const overlaps = accepted.some(
+      (other) => Math.abs(other.sx - item.sx) < minDx && Math.abs(other.sy - item.sy) < minDy
+    );
+    if (overlaps && !item.isSelected) continue;
+    accepted.push({
+      id: item.id,
+      label: item.label,
+      sx: item.sx,
+      sy: item.sy,
+      kind: 'NPC',
+      priority: Math.round(item.score),
+    });
+  }
+  return accepted;
 }
 
 export interface WorldFrameCallbacks {
@@ -114,6 +195,7 @@ export interface ChunkPlacementItem {
   yaw: number;
   scale: number;
   scaleYMult?: number;
+  scaleZMult?: number;
   tiltX?: number;
   tiltZ?: number;
   tintHex?: number;
@@ -447,9 +529,7 @@ function computeBiomeFoliageTint(
   z: number = 0
 ): number {
   if (kind === 'ROCK') {
-    const shade = 0.88 + roll * 0.2;
-    const c = Math.round(Math.min(255, shade * 255));
-    return (c << 16) | (c << 8) | c;
+    return getBiomeRockInstanceTint(biome, roll, x, z);
   }
   const v = 0.87 + roll * 0.22;
   let rMult = 1.0;
@@ -548,7 +628,9 @@ export function generateChunkVegetationPlacements(
     const tiltRoll = rng.nextFloat();
 
     const gy = TerrainEngine.getHeight(gx, gz);
-    if (gy < TerrainEngine.WATER_LEVEL + 0.45) continue;
+    const isNearShoreBand =
+      gy >= TerrainEngine.WATER_LEVEL + 0.14 && gy < TerrainEngine.WATER_LEVEL + 0.45;
+    if (gy < TerrainEngine.WATER_LEVEL + 0.14) continue;
     if (
       TerrainEngine.isOnRoad(gx, gz, roads, 0.9) ||
       TerrainEngine.getRoadProximity(gx, gz, roads) < 1.35
@@ -574,7 +656,7 @@ export function generateChunkVegetationPlacements(
     const biome = TerrainEngine.getBiome(gx, gz);
     const slope = TerrainEngine.getSlope(gx, gz);
     if (slope > 0.95) continue;
-    const slopeSink = Math.min(0.14, slope * 0.17);
+    const slopeSink = Math.min(0.16, slope * 0.19);
     const groveDensity = sampleVegetationGroveDensity(gx, gz);
     const inVeridiaJungle = Math.hypot(gx + 102, gz + 88) < 44;
     const nearRuin = TROPICAL_RUIN_LANDMARKS.some(
@@ -582,6 +664,46 @@ export function generateChunkVegetationPlacements(
     );
     const tiltX = (tiltRoll - 0.5) * 0.09;
     const tiltZ = (vRoll - 0.5) * 0.09;
+
+    // Natural waterside pebbles/rocks & river-edge ferns right along damp shorelines (zero trees or dry meadow grass)
+    if (isNearShoreBand) {
+      if (i % 4 === 0 && rRoll < 0.65) {
+        const rockVar = Math.floor(vRoll * 5) % 5;
+        items.push({
+          kind: 'ROCK',
+          x: gx,
+          y: gy - 0.08 - slopeSink,
+          z: gz,
+          yaw,
+          scale: 0.44 + sRoll * 0.46,
+          scaleYMult: 0.68 + rRoll * 0.28,
+          scaleZMult: 0.8 + tiltRoll * 0.38,
+          tiltX: tiltX * 1.4,
+          tiltZ: tiltZ * 1.4,
+          tintHex: computeBiomeFoliageTint(biome, 'ROCK', sRoll, gy, gx, gz),
+          castShadow: false,
+          assetId: 'rocks',
+          variantIndex: rockVar,
+        });
+      } else if (i % 5 === 0 && rRoll >= 0.55) {
+        items.push({
+          kind: 'GRASS',
+          x: gx,
+          y: gy - 0.03 - slopeSink * 0.5,
+          z: gz,
+          yaw,
+          scale: 0.68 + sRoll * 0.36,
+          scaleYMult: 0.84 + tiltRoll * 0.24,
+          tiltX,
+          tiltZ,
+          tintHex: computeBiomeFoliageTint(biome, 'GRASS', vRoll, gy, gx, gz),
+          castShadow: false,
+          assetId: 'fern_cluster',
+          variantIndex: 0,
+        });
+      }
+      continue;
+    }
 
     // Sparse alpine zone above snowline: scatter mostly rocks
     if (biome === TerrainBiome.MOUNTAIN && gy > 10.2 && i % 6 !== 0) {
@@ -592,20 +714,22 @@ export function generateChunkVegetationPlacements(
       (i % 8 === 0 && (biome === TerrainBiome.MOUNTAIN || biome === TerrainBiome.HIGHLAND)) ||
       (i % 13 === 0 &&
         (biome === TerrainBiome.BEACH || biome === TerrainBiome.FOREST) &&
-        gy < TerrainEngine.WATER_LEVEL + 1.35)
+        gy < TerrainEngine.WATER_LEVEL + 1.45) ||
+      (i % 19 === 0 && biome === TerrainBiome.FOREST && slope > 0.24)
     ) {
       const rockVar = Math.floor(vRoll * 5) % 5;
       items.push({
         kind: 'ROCK',
         x: gx,
-        y: gy - 0.06 - slopeSink,
+        y: gy - 0.07 - slopeSink,
         z: gz,
         yaw,
-        scale: 0.68 + sRoll * 0.62,
-        scaleYMult: 0.88 + rRoll * 0.24,
-        tiltX: tiltX * 1.4,
-        tiltZ: tiltZ * 1.4,
-        tintHex: computeBiomeFoliageTint(biome, 'ROCK', sRoll),
+        scale: 0.62 + sRoll * 0.66,
+        scaleYMult: 0.78 + rRoll * 0.36,
+        scaleZMult: 0.78 + tiltRoll * 0.42,
+        tiltX: tiltX * 1.5,
+        tiltZ: tiltZ * 1.5,
+        tintHex: computeBiomeFoliageTint(biome, 'ROCK', sRoll, gy, gx, gz),
         castShadow: true,
         assetId: 'rocks',
         variantIndex: rockVar,
@@ -690,11 +814,19 @@ export function generateChunkVegetationPlacements(
           grassAssetId = 'fern_cluster';
           grassVariant = 0;
           grassScale = 0.8 + sRoll * 0.46;
-        } else if (rRoll < fernCutoff + 0.2) {
+        } else if (rRoll < fernCutoff + 0.18) {
+          grassAssetId = 'wild_clover';
+          grassVariant = 0;
+          grassScale = 0.82 + sRoll * 0.44;
+        } else if (rRoll < fernCutoff + 0.34) {
           grassAssetId = 'undergrowth_patch';
           grassVariant = 0;
           grassScale = 0.74 + sRoll * 0.38;
         }
+      } else if (biome === TerrainBiome.VALLEY && rRoll < 0.24) {
+        grassAssetId = 'wild_clover';
+        grassVariant = 0;
+        grassScale = 0.78 + sRoll * 0.4;
       } else if (biome === TerrainBiome.BEACH && rRoll < 0.55) {
         grassAssetId = 'fern_cluster';
         grassVariant = 0;
@@ -1023,6 +1155,7 @@ export class World3DController {
 
   private waterMesh: THREE.Mesh;
   private waterNormalMap: THREE.DataTexture;
+  private waterUniforms: WaterShaderUniforms;
   private sunMoonOrb: THREE.Mesh;
   private cloudsGroup = new THREE.Group();
   private cloudCountBuilt = -1;
@@ -1179,14 +1312,14 @@ export class World3DController {
   private readonly nodeRemainingMap = new Map<string, number>();
   private readonly bioGeoSeed = new THREE.SphereGeometry(0.5, 6, 5).translate(0, 0.25, 0);
   private readonly bioGeoSprout = createOrganicBioSproutGeometry();
-  private readonly bioGeoWheat = new THREE.CylinderGeometry(0.24, 0.42, 1.0, 5).translate(0, 0.5, 0);
-  private readonly bioGeoHerb = new THREE.DodecahedronGeometry(0.5, 0).translate(0, 0.4, 0);
+  private readonly bioGeoWheat = createOrganicBioWheatGeometry();
+  private readonly bioGeoHerb = createOrganicBioHerbGeometry();
   private readonly bioGeoBush = createOrganicBioBushGeometry();
   private readonly bioGeoConifer = createOrganicBioConiferCanopyGeometry();
   private readonly bioGeoConiferTrunk = createOrganicBioTrunkGeometry('CONIFER');
   private readonly bioGeoDeciduous = createOrganicBioDeciduousCanopyGeometry();
   private readonly bioGeoDeciduousTrunk = createOrganicBioTrunkGeometry('DECIDUOUS');
-  private readonly bioGeoDeadSnag = new THREE.CylinderGeometry(0.16, 0.36, 1.0, 6).translate(0, 0.5, 0);
+  private readonly bioGeoDeadSnag = createOrganicBioDeadSnagGeometry();
   private readonly bioGeoHumus = new THREE.DodecahedronGeometry(0.55, 0).translate(0, 0.2, 0);
   private readonly bioGeoAccent = new THREE.SphereGeometry(0.45, 6, 5);
   private readonly bioMatSolid = new THREE.MeshStandardMaterial({
@@ -1242,6 +1375,12 @@ export class World3DController {
   private smokePuffs: Array<{ mesh: THREE.Mesh; age: number }> = [];
   private smokeTimer = 0;
 
+  // Cached 3D Building Interiors (lazy-created, reused on re-entry, disposed cleanly)
+  private interiorContainer = new THREE.Group();
+  private interiorCache = new Map<string, InteriorSceneBundle>();
+  private renderedInteriorBuildingId: string | null = null;
+  private exteriorWorldVisible = true;
+
   // Camera state
   public cameraYawRad = DEFAULT_CAMERA_YAW;
   public cameraPitchRad = DEFAULT_CAMERA_PITCH;
@@ -1289,7 +1428,7 @@ export class World3DController {
 
     this.scene = new THREE.Scene();
     this.scene.environment = bundle.envTexture;
-    this.scene.environmentIntensity = 0.6;
+    this.scene.environmentIntensity = 0.68;
     this.scene.background = this.skyColor;
     this.fog = new THREE.FogExp2(0x57a6e0, 0.0072);
     this.scene.fog = this.fog;
@@ -1347,25 +1486,22 @@ export class World3DController {
       metalness: 0.02,
     });
 
-    // Translucent river/lake/bay plane with procedural normal ripples sized for expanded world horizons
-    const waterGeo = new THREE.PlaneGeometry(260, 260, 1, 1);
-    waterGeo.rotateX(-Math.PI / 2);
+    // World-locked subdivided water plane with exact per-vertex shoreline depth, animated foam & Fresnel reflection
+    const initWaterSegs = bundle.isAndroidOrMobile ? 34 : 44;
+    const waterGeo = buildWaterSurfaceGeometry(
+      initialState.player.x,
+      initialState.player.z,
+      112,
+      initWaterSegs
+    );
     this.waterNormalMap = getWaterNormalTexture();
-    this.waterNormalMap.repeat.set(32, 32);
-    const waterMat = new THREE.MeshStandardMaterial({
-      color: 0x227694,
-      emissive: 0x061a24,
-      emissiveIntensity: 0.32,
-      normalMap: this.waterNormalMap,
-      normalScale: new THREE.Vector2(0.42, 0.42),
-      roughness: 0.16,
-      metalness: 0.28,
-      transparent: true,
-      opacity: 0.8,
-    });
-    this.waterMesh = new THREE.Mesh(waterGeo, waterMat);
-    this.waterMesh.position.y = TerrainEngine.WATER_LEVEL;
+    this.waterNormalMap.repeat.set(1, 1);
+    const waterSetup = createRealisticWaterMaterial(this.waterNormalMap);
+    this.waterUniforms = waterSetup.uniforms;
+    this.waterMesh = new THREE.Mesh(waterGeo, waterSetup.material);
+    this.waterMesh.position.set(0, TerrainEngine.WATER_LEVEL, 0);
     this.waterMesh.receiveShadow = true;
+    this.waterMesh.renderOrder = 2;
     this.scene.add(this.waterMesh);
 
     // Sun/Moon orb
@@ -1383,16 +1519,18 @@ export class World3DController {
     this.scene.add(this.ruinsContainer);
     this.scene.add(this.villagePropsContainer);
 
-    // Village Plaza + stone curb ring
+    // Village Plaza + textured stone curb ring
+    const stoneDetail = getStoneDetailTextures();
     const plazaGeo = new THREE.CylinderGeometry(1, 1, 0.1, 32);
     this.plazaDisk = new THREE.Mesh(
       plazaGeo,
       new THREE.MeshStandardMaterial({
-        map: terrainDetail.albedoMap,
-        bumpMap: terrainDetail.bumpMap,
-        bumpScale: 0.08,
-        color: 0xa69f92,
+        map: stoneDetail.albedoMap,
+        bumpMap: stoneDetail.bumpMap,
+        bumpScale: 0.11,
+        color: 0xa49c8f,
         roughness: 0.88,
+        metalness: 0.03,
       })
     );
     this.plazaDisk.receiveShadow = true;
@@ -1404,6 +1542,9 @@ export class World3DController {
     this.plazaRing = new THREE.Mesh(
       plazaRingGeo,
       new THREE.MeshStandardMaterial({
+        map: stoneDetail.albedoMap,
+        bumpMap: stoneDetail.bumpMap,
+        bumpScale: 0.12,
         color: 0x767a7e,
         roughness: 0.9,
         metalness: 0.04,
@@ -1423,6 +1564,8 @@ export class World3DController {
     this.scene.add(this.npcsContainer);
     this.scene.add(this.wildlifeContainer);
     this.scene.add(this.constructionGroup);
+    this.interiorContainer.visible = false;
+    this.scene.add(this.interiorContainer);
 
     // Preload Nature, Animal, Structure & Character GLBs asynchronously
     this.unsubscribeAssets = glbAssetManager.subscribe(() => {
@@ -1762,9 +1905,12 @@ export class World3DController {
     }
     this.grassCapacityBuilt = capacity;
 
-    const bladeGeo = new THREE.ConeGeometry(0.16, 0.68, 4);
-    bladeGeo.translate(0, 0.34, 0);
-    const bladeMat = new THREE.MeshStandardMaterial({ color: 0x529942, roughness: 0.9 });
+    const bladeGeo = createOrganicFallbackGrassGeometry();
+    const bladeMat = new THREE.MeshStandardMaterial({
+      color: 0x529942,
+      roughness: 0.9,
+      flatShading: true,
+    });
     const mesh = new THREE.InstancedMesh(bladeGeo, bladeMat, capacity);
     mesh.frustumCulled = false;
     mesh.count = 0;
@@ -1985,7 +2131,10 @@ export class World3DController {
                   glbAssetManager.getNatureVariantPrototypeSync(
                     item.treeAssetId,
                     item.treeVariantIndex
-                  ) ?? glbAssetManager.getNatureVariantPrototypeSync('trees', 0);
+                  ) ??
+                  glbAssetManager.getNatureVariantPrototypeSync('trees', 0) ??
+                  glbAssetManager.getNatureVariantPrototypeSync('birch_trees', 0) ??
+                  glbAssetManager.getNatureVariantPrototypeSync('pine_trees', 0);
               }
               break;
           }
@@ -2005,7 +2154,8 @@ export class World3DController {
           this._dummyObj.position.set(item.x, item.y, item.z);
           this._dummyObj.rotation.set(item.tiltX ?? 0, item.yaw, item.tiltZ ?? 0);
           const sY = item.scale * (item.scaleYMult ?? 1);
-          this._dummyObj.scale.set(item.scale, sY, item.scale);
+          const sZ = item.scale * (item.scaleZMult ?? 1);
+          this._dummyObj.scale.set(item.scale, sY, sZ);
           this._dummyObj.updateMatrix();
           entry.matrices.push(this._dummyObj.matrix.clone());
           entry.tints.push(item.tintHex ?? 0xffffff);
@@ -2022,6 +2172,7 @@ export class World3DController {
           for (const part of proto.parts) {
             const inst = new THREE.InstancedMesh(part.geometry, part.material, matrices.length);
             inst.userData.sharedGlbResource = true;
+            inst.userData.allowShadow = castShadow;
             inst.frustumCulled = true;
             inst.castShadow = realShadows && castShadow;
             inst.receiveShadow = false;
@@ -2061,7 +2212,7 @@ export class World3DController {
       }
     }
 
-    // 3. Apply buffered distance & frustum hysteresis per chunk without destroying cache
+    // 3. Apply buffered distance, shadow-LOD & frustum hysteresis per chunk without destroying cache
     const enterMax = Math.min(MAX_CULL_DISTANCE, quality.buildingRange) + VEG_CHUNK_SIZE * 0.85;
     const exitMax = enterMax + CULL_DISTANCE_HYSTERESIS;
     let totalVisibleInstances = 0;
@@ -2085,6 +2236,13 @@ export class World3DController {
       chunk.group.visible = inFrustum;
       if (inFrustum) {
         totalVisibleInstances += chunk.instanceCount;
+        // Shadow LOD: cast crisp real-time shadows within 44m, skip shadow map cost on distant trees
+        const allowChunkShadow = realShadows && dist <= 44;
+        for (const child of chunk.group.children) {
+          if (child.userData.allowShadow) {
+            child.castShadow = allowChunkShadow;
+          }
+        }
       }
     }
     this.glbVegInstanceCount = totalVisibleInstances;
@@ -2492,9 +2650,10 @@ export class World3DController {
       });
     }
 
-    // 4. Buffered distance, LOD & frustum hysteresis without regenerating world positions
+    // 4. Buffered distance, shadow-LOD & frustum hysteresis without regenerating world positions
     const enterMax = maxRange + BIO_PLANT_CHUNK_SIZE * 0.85;
     const exitMax = enterMax + CULL_DISTANCE_HYSTERESIS;
+    const bioRealShadowsLod = quality.enableRealShadows && !this.bundle.isSoftwareGl;
     for (const chunk of this.bioPlantChunkCache.values()) {
       const dist = Math.hypot(chunk.centerX - playerX, chunk.centerZ - playerZ);
       chunk.inRange = computeDistanceHysteresis(chunk.inRange, dist, enterMax, exitMax);
@@ -2513,6 +2672,14 @@ export class World3DController {
       chunk.wasInFrustum = inFrustum;
       chunk.group.visible = inFrustum;
       chunk.accentGroup.visible = inFrustum && dist <= 40;
+      if (inFrustum) {
+        const castNearBioShadow = bioRealShadowsLod && dist <= 44;
+        for (const child of chunk.group.children) {
+          if ((child as THREE.InstancedMesh).isInstancedMesh && child !== chunk.accentGroup) {
+            child.castShadow = castNearBioShadow;
+          }
+        }
+      }
     }
   }
 
@@ -2617,7 +2784,10 @@ export class World3DController {
       if (entry && dist > evictDist) continue;
       if (!entry && dist > enterDist) continue;
 
-      if (!glbAssetManager.hasStructureBundle(prop.assetId)) continue;
+      if (!glbAssetManager.hasStructureBundle(prop.assetId)) {
+        void glbAssetManager.ensureStructureBundleLoaded(prop.assetId);
+        continue;
+      }
 
       activeIds.add(prop.id);
       const key = `${prop.id}|${structureRev}`;
@@ -2708,12 +2878,440 @@ export class World3DController {
     this.scene.add(mesh);
   }
 
+  private setExteriorWorldVisible(visible: boolean): void {
+    if (this.exteriorWorldVisible === visible) return;
+    this.exteriorWorldVisible = visible;
+    if (this.terrainMesh) this.terrainMesh.visible = visible;
+    this.waterMesh.visible = visible;
+    this.skyDomeMesh.visible = visible;
+    this.sunMoonOrb.visible = visible;
+    this.cloudsGroup.visible = visible;
+    this.landmarksGroup.visible = visible;
+    this.ruinsContainer.visible = visible;
+    this.villagePropsContainer.visible = visible;
+    this.plazaDisk.visible = visible && this.plazaDisk.visible;
+    this.plazaRing.visible = visible && this.plazaRing.visible;
+    this.roadsContainer.visible = visible;
+    this.buildingsContainer.visible = visible;
+    this.gravesContainer.visible = visible;
+    this.nodesContainer.visible = visible;
+    this.bioPlantsContainer.visible = visible;
+    this.glbVegContainer.visible = visible;
+    this.mannequinContainer.visible = visible;
+    this.wildlifeContainer.visible = visible;
+    this.constructionGroup.visible = visible;
+    if (this.grassMesh) this.grassMesh.visible = visible;
+    if (this.rainMesh) this.rainMesh.visible = visible;
+    if (!visible) {
+      this.placementHolo.visible = false;
+      this.waypointPillar.visible = false;
+      for (const puff of this.smokePuffs) puff.mesh.visible = false;
+    }
+    this.sunLight.visible = visible;
+    this.fillLight.visible = visible;
+    this.hemiLight.visible = visible;
+    this.lanternLight.visible = visible;
+    this.interiorContainer.visible = !visible;
+  }
+
+  private renderInteriorFrame(
+    dt: number,
+    nowMs: number,
+    state: EverworldUiState,
+    bld: Building
+  ): void {
+    const quality = GRAPHICS_QUALITY_META[state.graphicsQuality];
+    const p = state.player;
+    const isNight = isWorldNight(state.time);
+    const daylight = computeDaylightFactor(state.time);
+
+    if (this.renderedInteriorBuildingId !== bld.id) {
+      this.renderedInteriorBuildingId = bld.id;
+      this.smoothCamX = Number.NaN;
+      this.smoothTargetX = Number.NaN;
+      this.heroRenderX = Number.NaN;
+    }
+
+    this.setExteriorWorldVisible(false);
+    this.interiorContainer.visible = true;
+
+    // Lazy-build & cache interior room by building + archetype + level
+    const archetype = getInteriorArchetype(bld, state.npcs);
+    const cacheKey = `${bld.id}|${archetype}|${bld.level}`;
+    let roomBundle = this.interiorCache.get(cacheKey);
+    if (!roomBundle) {
+      roomBundle = buildInteriorSceneBundle(bld, state.npcs, isNight);
+      this.interiorCache.set(cacheKey, roomBundle);
+      this.interiorContainer.add(roomBundle.root);
+    }
+    for (const [k, entry] of this.interiorCache) {
+      entry.root.visible = k === cacheKey;
+    }
+
+    const spec = roomBundle.spec;
+
+    // Warm interior background & fog (zero sky/void leak)
+    this.skyColor.setHex(spec.ambientHex).multiplyScalar(0.55);
+    this.fog.color.copy(this.skyColor);
+    this.fog.density = 0.014;
+    this.bundle.renderer.toneMappingExposure = isNight ? 1.02 : 1.08;
+
+    // Animate warm hearth flames, window daylight glow & swinging exit door
+    roomBundle.hemiLight.intensity = isNight ? 0.78 : 0.92 + daylight * 0.25;
+    roomBundle.hearthLight.intensity =
+      (isNight ? 3.2 : 2.35) +
+      Math.sin(this.animTime * 7.4) * 0.22 +
+      Math.cos(this.animTime * 11.3) * 0.14;
+    for (let i = 0; i < roomBundle.flameMeshes.length; i++) {
+      const fm = roomBundle.flameMeshes[i];
+      const flicker = 0.9 + Math.sin(this.animTime * 9.5 + i * 1.7) * 0.15;
+      fm.scale.set(flicker, 0.85 + Math.cos(this.animTime * 12.1 + i) * 0.22, flicker);
+    }
+    for (const paneMat of roomBundle.windowPaneMaterials) {
+      paneMat.color.setHex(isNight ? 0x263959 : 0xcce8ff);
+      paneMat.emissive.setHex(isNight ? 0x1a2a47 : 0xffe5b8);
+      paneMat.emissiveIntensity = isNight ? 0.42 : 0.45 + daylight * 0.55;
+    }
+    if (roomBundle.doorPivot) {
+      const distExit = Math.hypot(p.x - spec.exitDoor.x, p.z - spec.exitDoor.z);
+      const targetSwing = distExit < 1.85 ? -0.95 : 0;
+      roomBundle.doorPivot.rotation.y = lerp(
+        roomBundle.doorPivot.rotation.y,
+        targetSwing,
+        1 - Math.exp(-9 * dt)
+      );
+    }
+
+    // Interior camera smoothly chasing hero & clamped strictly inside walls/ceiling
+    const desiredTargetX = p.x;
+    const desiredTargetY = p.y + 1.32;
+    const desiredTargetZ = p.z;
+    const targetAlpha = 1 - Math.exp(-16 * dt);
+    if (Number.isNaN(this.smoothTargetX)) {
+      this.smoothTargetX = desiredTargetX;
+      this.smoothTargetY = desiredTargetY;
+      this.smoothTargetZ = desiredTargetZ;
+    } else {
+      this.smoothTargetX = lerp(this.smoothTargetX, desiredTargetX, targetAlpha);
+      this.smoothTargetY = lerp(this.smoothTargetY, desiredTargetY, targetAlpha);
+      this.smoothTargetZ = lerp(this.smoothTargetZ, desiredTargetZ, targetAlpha);
+    }
+
+    const interiorDist = Math.max(3.6, Math.min(6.2, this.cameraDistance * 0.44));
+    const interiorPitch = Math.max(0.2, Math.min(0.68, this.cameraPitchRad));
+    const horizDist = Math.cos(interiorPitch) * interiorDist;
+    const rawCamX = this.smoothTargetX - Math.sin(this.cameraYawRad) * horizDist;
+    const rawCamY = this.smoothTargetY + Math.sin(interiorPitch) * interiorDist;
+    const rawCamZ = this.smoothTargetZ - Math.cos(this.cameraYawRad) * horizDist;
+
+    const [safeX, safeY, safeZ] = clampInteriorCameraPosition(
+      this.smoothTargetX,
+      this.smoothTargetY,
+      this.smoothTargetZ,
+      rawCamX,
+      rawCamY,
+      rawCamZ,
+      spec
+    );
+
+    const camAlpha = 1 - Math.exp(-18 * dt);
+    if (Number.isNaN(this.smoothCamX)) {
+      this.smoothCamX = safeX;
+      this.smoothCamY = safeY;
+      this.smoothCamZ = safeZ;
+    } else {
+      this.smoothCamX = lerp(this.smoothCamX, safeX, camAlpha);
+      this.smoothCamY = lerp(this.smoothCamY, safeY, camAlpha);
+      this.smoothCamZ = lerp(this.smoothCamZ, safeZ, camAlpha);
+    }
+
+    this.camera.position.set(this.smoothCamX, this.smoothCamY, this.smoothCamZ);
+    this.camera.lookAt(this.smoothTargetX, this.smoothTargetY, this.smoothTargetZ);
+    this.camera.updateMatrixWorld();
+    this._projScreenMatrix.multiplyMatrices(
+      this.camera.projectionMatrix,
+      this.camera.matrixWorldInverse
+    );
+    this._frustum.setFromProjectionMatrix(this._projScreenMatrix);
+
+    // Render Hero inside room (groundY = 0)
+    const targetFacingDeg = 90 - (p.facingAngle * 180) / Math.PI;
+    const prevRenderX = this.heroRenderX;
+    const prevRenderZ = this.heroRenderZ;
+    if (Number.isNaN(this.heroRenderX)) {
+      this.heroRenderX = p.x;
+      this.heroRenderY = p.y;
+      this.heroRenderZ = p.z;
+      this.heroRenderFacingDeg = targetFacingDeg;
+    } else {
+      const heroPosLerp = 1 - Math.exp(-26 * dt);
+      const heroRotLerp = 1 - Math.exp(-18 * dt);
+      this.heroRenderX = lerp(this.heroRenderX, p.x, heroPosLerp);
+      this.heroRenderY = lerp(this.heroRenderY, p.y, heroPosLerp);
+      this.heroRenderZ = lerp(this.heroRenderZ, p.z, heroPosLerp);
+      this.heroRenderFacingDeg = lerpAngleDeg(
+        this.heroRenderFacingDeg,
+        targetFacingDeg,
+        heroRotLerp
+      );
+    }
+
+    let activeSkeletonCount = 0;
+    let activeControllerCount = 0;
+
+    const heroSpec = selectCharacterVariantForHero(p.profile, p.equippedTool);
+    const heroSig = characterAssetManager.getReadinessSignature(heroSpec);
+    if (
+      characterAssetManager.isCharacterReady(heroSpec) &&
+      (!this.heroGlbChar || this.heroGlbSignature !== heroSig)
+    ) {
+      const nextHero = characterAssetManager.instantiateCharacterSync(heroSpec, 'IDLE', 0);
+      if (nextHero) {
+        if (this.heroGlbChar) {
+          this.scene.remove(this.heroGlbChar.root);
+          this.heroGlbChar.dispose();
+        }
+        this.heroGlbChar = nextHero;
+        this.heroGlbSignature = heroSig;
+        this.scene.add(nextHero.root);
+      }
+    }
+
+    if (this.heroGlbChar) {
+      this.heroRig.root.visible = false;
+      this.heroGlbChar.root.visible = true;
+      activeSkeletonCount++;
+      activeControllerCount++;
+      const movedDist = Number.isNaN(prevRenderX)
+        ? 0
+        : Math.hypot(this.heroRenderX - prevRenderX, this.heroRenderZ - prevRenderZ);
+      const isMovingHoriz = movedDist / Math.max(dt, 0.001) > 0.3;
+      const heroAnim = mapPlayerAnimStateToCharacterAnim(
+        p.animState,
+        p.equippedTool,
+        isMovingHoriz
+      );
+      this.heroGlbChar.setAnimState(heroAnim, p.animState === PlayerAnimState.RUN ? 1.15 : 1.0);
+      this.heroGlbChar.updateAnimation(dt);
+      this.heroGlbChar.setShadowsEnabled(false, quality.enableShadowDisks);
+      this.heroGlbChar.setSelectionVisible(true);
+      this.heroGlbChar.setNightMode(false);
+      this.heroGlbChar.setTransform(
+        this.heroRenderX,
+        this.heroRenderY,
+        this.heroRenderZ,
+        0,
+        this.heroRenderFacingDeg
+      );
+    } else {
+      this.heroRig.root.visible = true;
+      updateHumanoidRig(
+        this.heroRig,
+        {
+          skinHex: p.profile.skinToneHex,
+          tunicHex: p.profile.cloakColorHex,
+          accentHex: 0xd9ad5b,
+          hairHex: p.profile.hairColorHex,
+          eyeHex: p.profile.eyeColorHex,
+          bodyBuild: p.profile.bodyBuild,
+          gender: p.profile.gender,
+          attireStyle: p.profile.attireStyle,
+          hairStyle: p.profile.hairStyle,
+          facePreset: p.profile.facePreset,
+          accessory: NpcAccessory.NONE,
+          heldTool: p.equippedTool,
+          isHero: true,
+          isNight: false,
+          showSelectionRing: true,
+          enableShadows: quality.enableShadowDisks,
+        },
+        p.animState,
+        this.animTime,
+        this.heroRenderX,
+        this.heroRenderY,
+        this.heroRenderZ,
+        0,
+        this.heroRenderFacingDeg
+      );
+    }
+
+    // Render up to 8 indoor NPCs currently inside this building at their assigned room slots
+    const indoorNpcs = state.npcs.filter((n) => n.insideBuildingId === bld.id).slice(0, 8);
+    const activeIndoorNpcIds = new Set<string>();
+    const selectedNpcId =
+      state.selectedTarget?.kind === 'npc' ? state.selectedTarget.npcId : null;
+    const indoorNpcPositions: Array<{ npc: EverworldUiState['npcs'][number]; x: number; z: number }> = [];
+
+    for (let i = 0; i < indoorNpcs.length; i++) {
+      const npc = indoorNpcs[i];
+      activeIndoorNpcIds.add(npc.id);
+      const slotPos = getIndoorNpcTransform(npc, i, spec);
+      indoorNpcPositions.push({ npc, x: slotPos.x, z: slotPos.z });
+
+      let entry = this.npcCache.get(npc.id);
+      if (!entry) {
+        const rig = createHumanoidRig();
+        this.npcsContainer.add(rig.root);
+        entry = {
+          rig,
+          glbChar: null,
+          glbSignature: '',
+          lodAccum: 0,
+          renderX: slotPos.x,
+          renderY: 0,
+          renderZ: slotPos.z,
+          renderFacingDeg: slotPos.facingDeg,
+        };
+        this.npcCache.set(npc.id, entry);
+      } else {
+        entry.renderX = slotPos.x;
+        entry.renderY = 0;
+        entry.renderZ = slotPos.z;
+        entry.renderFacingDeg = slotPos.facingDeg;
+      }
+
+      const npcSpec = selectCharacterVariantForNpc(npc);
+      const desiredSig = characterAssetManager.getReadinessSignature(npcSpec);
+      if (
+        characterAssetManager.isCharacterReady(npcSpec) &&
+        (!entry.glbChar || entry.glbSignature !== desiredSig)
+      ) {
+        const initAnim = mapNpcStateToCharacterAnim(npc, false, isNight);
+        const nextGlb = characterAssetManager.instantiateCharacterSync(npcSpec, initAnim, i * 0.7);
+        if (nextGlb) {
+          if (entry.glbChar) {
+            this.npcsContainer.remove(entry.glbChar.root);
+            entry.glbChar.dispose();
+          }
+          entry.glbChar = nextGlb;
+          entry.glbSignature = desiredSig;
+          entry.rig.root.visible = false;
+          this.npcsContainer.add(nextGlb.root);
+        }
+      }
+
+      if (entry.glbChar) {
+        entry.rig.root.visible = false;
+        entry.glbChar.root.visible = true;
+        activeSkeletonCount++;
+        activeControllerCount++;
+        const charAnim = mapNpcStateToCharacterAnim(npc, false, isNight);
+        entry.glbChar.setAnimState(charAnim, 1.0);
+        entry.glbChar.updateAnimation(dt);
+        entry.glbChar.setShadowsEnabled(false, quality.enableShadowDisks);
+        entry.glbChar.setNightMode(false);
+        entry.glbChar.setSelectionVisible(selectedNpcId === npc.id);
+        entry.glbChar.setTransform(slotPos.x, 0, slotPos.z, 0, slotPos.facingDeg);
+      } else {
+        entry.rig.root.visible = true;
+        const occMeta = OCCUPATION_INFO[npc.occupation];
+        updateHumanoidRig(
+          entry.rig,
+          {
+            skinHex: npc.appearance.skinColorHex,
+            tunicHex: npc.appearance.outfitPrimaryHex ?? occMeta.primaryColorHex,
+            accentHex: npc.appearance.outfitAccentHex ?? occMeta.accentColorHex,
+            hairHex: npc.appearance.hairColorHex,
+            eyeHex: 0x262626,
+            bodyBuild: HeroBodyBuild.BALANCED,
+            gender: HeroGender.NEUTRAL,
+            attireStyle: HeroAttireStyle.TRAVELER,
+            hairStyle: HeroHairStyle.SHORT_CROP,
+            facePreset: HeroFacePreset.RESOLUTE,
+            accessory: npc.appearance.accessory ?? NpcAccessory.NONE,
+            heldTool: null,
+            glbWeaponId: null,
+            isHero: false,
+            isNight: false,
+            showSelectionRing: selectedNpcId === npc.id,
+            enableShadows: quality.enableShadowDisks,
+          },
+          PlayerAnimState.IDLE,
+          this.animTime + i * 0.6,
+          slotPos.x,
+          0,
+          slotPos.z,
+          0,
+          slotPos.facingDeg
+        );
+      }
+    }
+
+    // Hide all outdoor NPCs while inside
+    for (const [id, entry] of this.npcCache) {
+      if (!activeIndoorNpcIds.has(id)) {
+        entry.rig.root.visible = false;
+        if (entry.glbChar) entry.glbChar.root.visible = false;
+      }
+    }
+
+    this.bundle.renderer.render(this.scene, this.camera);
+
+    // Emit decluttered indoor NPC labels + exit door cue
+    if (nowMs - this.lastMarkerEmitMs >= 32) {
+      this.lastMarkerEmitMs = nowMs;
+      const vw = Math.max(1, this.container.clientWidth);
+      const vh = Math.max(1, this.container.clientHeight);
+      const markers: ProjectedMarker[] = [];
+
+      const exitPt = this.projectPoint(spec.exitDoor.x, 1.55, spec.exitDoor.z - 0.15, vw, vh);
+      if (exitPt && Math.hypot(p.x - spec.exitDoor.x, p.z - spec.exitDoor.z) < 4.5) {
+        markers.push({
+          id: `door_exit_${bld.id}`,
+          label: `Keluar • ${bld.name} (E)`,
+          sx: exitPt[0],
+          sy: exitPt[1],
+          kind: 'DOOR',
+        });
+      }
+
+      const npcCandidates: NpcMarkerCandidate[] = [];
+      for (const item of indoorNpcPositions) {
+        const pt = this.projectPoint(item.x, 2.25, item.z, vw, vh);
+        if (!pt) continue;
+        npcCandidates.push({
+          id: item.npc.id,
+          label: `${item.npc.name} (${OCCUPATION_INFO[item.npc.occupation].displayName})`,
+          sx: pt[0],
+          sy: pt[1],
+          dist: Math.hypot(item.x - p.x, item.z - p.z),
+          isSelected: selectedNpcId === item.npc.id,
+        });
+      }
+      markers.push(...filterAndDeclutterNpcMarkers(npcCandidates, vw, vh, 5, 12));
+      this.callbacks.onMarkers(markers, vw, vh);
+    }
+
+    if (nowMs - this.lastTelemetryEmitMs >= 1000) {
+      this.lastTelemetryEmitMs = nowMs;
+      glbAssetManager.updateRuntimeCounters(activeSkeletonCount, activeControllerCount, 0);
+      this.callbacks.onTelemetry(this.currentFps, 1);
+    }
+  }
+
   private renderFrame(dt: number, nowMs: number): void {
     const state = this.latestState;
     const quality = GRAPHICS_QUALITY_META[state.graphicsQuality];
     this.applyGraphicsQuality(state.graphicsQuality);
     const p = state.player;
     const inGame = state.flowStage === GameFlowStage.IN_GAME;
+
+    // 0. If player is inside an enterable building interior, render the live 3D interior room
+    if (inGame && state.activeInteriorBuildingId) {
+      const activeBld = state.buildings.find((b) => b.id === state.activeInteriorBuildingId);
+      if (activeBld) {
+        this.renderInteriorFrame(dt, nowMs, state, activeBld);
+        return;
+      }
+    }
+
+    if (this.renderedInteriorBuildingId !== null) {
+      this.renderedInteriorBuildingId = null;
+      this.smoothCamX = Number.NaN;
+      this.smoothTargetX = Number.NaN;
+      this.heroRenderX = Number.NaN;
+    }
+    this.setExteriorWorldVisible(true);
 
     // 1. Terrain mesh rebuild when moved >10m, roads added, or quality preset changed
     const needsTerrain =
@@ -2743,6 +3341,13 @@ export class World3DController {
         this.terrainMesh.castShadow = false;
         this.scene.add(this.terrainMesh);
       }
+
+      // Keep world-locked subdivided water mesh aligned with terrain radius & fresh shoreline depth
+      const waterRadius = Math.max(quality.terrainRadius + 16, 108);
+      const waterSegs = this.bundle.isAndroidOrMobile ? 34 : 44;
+      const newWaterGeo = buildWaterSurfaceGeometry(p.x, p.z, waterRadius, waterSegs);
+      this.waterMesh.geometry.dispose();
+      this.waterMesh.geometry = newWaterGeo;
     }
 
     // 2. Sky Dome, Fog, 3-Point Sun/Fill Lighting, Texel-Snapped Shadows & Dynamic Lantern
@@ -2911,15 +3516,24 @@ export class World3DController {
       c.position.set(p.x + cx, 26 + (i % 3) * 3.5, p.z + cz);
     });
 
-    // 5. Water normal ripples & Landmarks animation
-    this.waterMesh.position.set(
-      p.x,
-      TerrainEngine.WATER_LEVEL + Math.sin(this.animTime * 2.1) * 0.028,
-      p.z
+    // 5. Realistic shoreline-aware water shader animation & Landmarks animation
+    this.waterMesh.position.set(0, TerrainEngine.WATER_LEVEL, 0);
+    this.waterUniforms.uTime.value = this.animTime;
+    this.waterUniforms.uWind.value = state.windStrength;
+    this.waterUniforms.uSkyColor.value.copy(this.skyColor);
+    this.waterUniforms.uShallowColor.value.setRGB(
+      lerp(0.11, 0.24, daylight),
+      lerp(0.32, 0.72, daylight),
+      lerp(0.38, 0.71, daylight)
+    );
+    this.waterUniforms.uDeepColor.value.setRGB(
+      lerp(0.04, 0.08, daylight),
+      lerp(0.14, 0.31, daylight),
+      lerp(0.22, 0.44, daylight)
     );
     this.waterNormalMap.offset.set(
-      (this.animTime * (0.032 + state.windStrength * 0.015)) % 1,
-      (this.animTime * 0.021) % 1
+      (this.animTime * (0.028 + state.windStrength * 0.014)) % 1,
+      (this.animTime * 0.019) % 1
     );
     const wMat = this.waterMesh.material as THREE.MeshStandardMaterial;
     wMat.color.setRGB(
@@ -3356,6 +3970,8 @@ export class World3DController {
     let activeControllerCount = 0;
 
     for (const npc of state.npcs) {
+      // NPCs who entered a building through its door are simulated indoors, not rendered outside walls
+      if (npc.insideBuildingId) continue;
       const dist = Math.hypot(npc.x - p.x, npc.z - p.z);
       if (dist > maxActorRange) continue;
       activeNpcIds.add(npc.id);
@@ -3381,7 +3997,11 @@ export class World3DController {
         entry.renderFacingDeg = lerpAngleDeg(entry.renderFacingDeg, npc.facingDeg, actorRotLerp);
       }
 
-      const moving = Math.hypot(npc.targetX - npc.x, npc.targetZ - npc.z) > 0.25;
+      const moving =
+        npc.movementState === 'WALKING' ||
+        npc.movementState === 'WALKING_HOME' ||
+        npc.movementState === 'ARRIVING' ||
+        (npc.movementState === undefined && Math.hypot(npc.targetX - npc.x, npc.targetZ - npc.z) > 0.35);
       const npcSpec = selectCharacterVariantForNpc(npc);
       const desiredSig = characterAssetManager.getReadinessSignature(npcSpec);
 
@@ -3897,18 +4517,52 @@ export class World3DController {
         }
       }
 
+      const npcCandidates: NpcMarkerCandidate[] = [];
+      const selectedNpcMarkerId =
+        state.selectedTarget?.kind === 'npc' ? state.selectedTarget.npcId : null;
       for (const npc of state.npcs) {
-        if (Math.hypot(npc.x - p.x, npc.z - p.z) < 28) {
+        if (npc.insideBuildingId) continue;
+        const dist = Math.hypot(npc.x - p.x, npc.z - p.z);
+        if (dist <= 18.5 || selectedNpcMarkerId === npc.id) {
           const pt = this.projectPoint(npc.x, npc.y + 2.35, npc.z, vw, vh);
           if (pt) {
-            markers.push({
+            npcCandidates.push({
               id: npc.id,
               label: `${npc.name} (${OCCUPATION_INFO[npc.occupation].displayName})`,
               sx: pt[0],
               sy: pt[1],
-              kind: 'NPC',
+              dist,
+              isSelected: selectedNpcMarkerId === npc.id,
             });
           }
+        }
+      }
+      markers.push(...filterAndDeclutterNpcMarkers(npcCandidates, vw, vh, 5, 18));
+
+      // Show a clean door entry prompt for the single nearest enterable building within 5.5m
+      let nearestDoorBld: Building | null = null;
+      let nearestDoorDist = 5.5;
+      for (const bld of state.buildings) {
+        if (!isEnterableBuilding(bld) || bld.needsRepair) continue;
+        const door = getBuildingDoorWorldSpot(bld);
+        const d = Math.hypot(door.doorX - p.x, door.doorZ - p.z);
+        if (d < nearestDoorDist) {
+          nearestDoorDist = d;
+          nearestDoorBld = bld;
+        }
+      }
+      if (nearestDoorBld) {
+        const door = getBuildingDoorWorldSpot(nearestDoorBld);
+        const dy = TerrainEngine.getHeight(door.doorX, door.doorZ) + 2.15;
+        const pt = this.projectPoint(door.doorX, dy, door.doorZ, vw, vh);
+        if (pt) {
+          markers.push({
+            id: `door_enter_${nearestDoorBld.id}`,
+            label: `Masuk • ${nearestDoorBld.name}`,
+            sx: pt[0],
+            sy: pt[1],
+            kind: 'DOOR',
+          });
         }
       }
 
@@ -4011,6 +4665,12 @@ export class World3DController {
       entry.glbChar?.dispose();
     }
     this.npcCache.clear();
+
+    for (const entry of this.interiorCache.values()) {
+      entry.dispose();
+    }
+    this.interiorCache.clear();
+    this.interiorContainer.clear();
 
     for (const mq of this.mannequinInstances) {
       mq.mixer.stopAllAction();

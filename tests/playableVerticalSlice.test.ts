@@ -56,13 +56,13 @@ function installMemoryLocalStorage() {
 
 test('Vertical Slice 1 — Runtime spatial integrity across all 8 regions, bridges, and build bounds', () => {
   const survivalWorld = WorldSimulationFactory.createNewWorld();
-  assert.equal(survivalWorld.regions.length, 7, 'Survival world should contain 7 core & outer settlements');
+  assert.equal(survivalWorld.regions.length, 10, 'Survival world should contain 10 core, outer & frontier settlements');
 
   const world = WorldSimulationFactory.createNewWorld({
     ...createDefaultWorldConfig(),
     worldType: WorldType.FANTASY,
   });
-  assert.equal(world.regions.length, 8, 'Fantasy world should contain all 8 settlements/regions');
+  assert.equal(world.regions.length, 11, 'Fantasy world should contain all 11 settlements/regions');
 
   // Every region has finite terrain height, valid chunk coordinates, and at least one building
   for (const reg of world.regions) {
@@ -95,7 +95,7 @@ test('Vertical Slice 1 — Runtime spatial integrity across all 8 regions, bridg
 
   // Build site boundary guard rejects out-of-bounds placements
   assert.equal(
-    TerrainEngine.isValidBuildSite(200, 0, 4, 4, world.buildings, world.resourceNodes),
+    TerrainEngine.isValidBuildSite(TerrainEngine.WORLD_MAX + 24, 0, 4, 4, world.buildings, world.resourceNodes),
     false,
     'Out-of-bounds build site must be rejected'
   );

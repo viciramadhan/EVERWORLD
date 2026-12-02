@@ -25,8 +25,8 @@ import {
 
 const ROOT_DIR = process.cwd();
 
-test('all 39 curated village and envkit GLB files exist on disk with valid glTF 2.0 headers and meshes', () => {
-  assert.equal(STRUCTURE_ASSET_CATALOG.length, 39);
+test('all 57 curated village, envkit, and expansion GLB files exist on disk with valid glTF 2.0 headers and meshes', () => {
+  assert.equal(STRUCTURE_ASSET_CATALOG.length, 57);
 
   const ids = new Set<string>();
   for (const entry of STRUCTURE_ASSET_CATALOG) {
@@ -44,9 +44,20 @@ test('all 39 curated village and envkit GLB files exist on disk with valid glTF 
       asset?: { version?: string };
       meshes?: unknown[];
       nodes?: Array<{ name?: string }>;
+      images?: Array<{ uri?: string }>;
     };
     assert.equal(gltf.asset?.version, '2.0', `Expected glTF 2.0 in ${entry.file}`);
     assert.ok((gltf.meshes?.length ?? 0) >= 1, `Expected >= 1 mesh in ${entry.file}`);
+
+    for (const img of gltf.images ?? []) {
+      if (img.uri && !img.uri.startsWith('data:')) {
+        const texPath = path.resolve(path.dirname(diskPath), img.uri);
+        assert.ok(
+          fs.existsSync(texPath),
+          `Missing external texture "${img.uri}" referenced by ${entry.file} (expected at ${texPath})`
+        );
+      }
+    }
 
     if (entry.id === 'mill') {
       const nodeNames = (gltf.nodes ?? []).map((n) => n.name);

@@ -560,6 +560,22 @@ export interface NpcAppearance {
   accessory: NpcAccessory;
 }
 
+export type NpcMovementState =
+  | 'IDLE'
+  | 'WALKING'
+  | 'ARRIVING'
+  | 'WORKING'
+  | 'WALKING_HOME'
+  | 'RESTING'
+  | 'INDOORS';
+
+export interface ExteriorReturnPosition {
+  x: number;
+  y: number;
+  z: number;
+  facingAngle: number;
+}
+
 export interface NpcEntity {
   id: string;
   name: string;
@@ -597,6 +613,17 @@ export interface NpcEntity {
   workSpotZ: number;
   appearance: NpcAppearance;
   memoryLog: string[];
+  movementState?: NpcMovementState;
+  currentSpeed?: number;
+  insideBuildingId?: string | null;
+  assignedSlotId?: string | null;
+  repathCooldown?: number;
+  stuckTimer?: number;
+  lastProgressX?: number;
+  lastProgressZ?: number;
+  patrolIndex?: number;
+  patrolWaitTimer?: number;
+  activityDwellTimer?: number;
   biologicalAgeDays?: number;
   detailedLifeStage?: HumanLifecycleStage;
   health?: number;
@@ -795,6 +822,7 @@ export interface EverworldUiState {
   discoveredRegionIds: string[];
   discoveredWildlifeKinds: WildlifeKind[];
   activeInteriorBuildingId: string | null;
+  exteriorReturnPos?: ExteriorReturnPosition | null;
   activeSheet: WorldSheet;
   selectedTarget: WorldSelection | null;
   placementType: BuildingType | null;
@@ -816,13 +844,31 @@ export function getHousingCapacity(buildings: Building[]): number {
   );
 }
 
+const ENTERABLE_TYPES_FOR_HINT = new Set<BuildingType>([
+  BuildingType.STARTER_HOUSE,
+  BuildingType.PLAYER_CABIN,
+  BuildingType.WORKSHOP,
+  BuildingType.FORGE,
+  BuildingType.MARKET,
+  BuildingType.INN,
+  BuildingType.CLINIC,
+  BuildingType.GUARDHOUSE,
+  BuildingType.GRANARY,
+]);
+
 export function getActiveInteractionHint(state: EverworldUiState): string | null {
+  if (state.activeInteriorBuildingId) {
+    const insideBld = state.buildings.find((b) => b.id === state.activeInteriorBuildingId);
+    return insideBld ? `Keluar dari ${insideBld.name}` : 'Keluar Bangunan';
+  }
+
   const px = state.player.x;
   const pz = state.player.z;
 
   let nearbyNpc: NpcEntity | null = null;
   let npcDist = 999;
   for (const n of state.npcs) {
+    if (n.insideBuildingId) continue;
     const d = Math.hypot(n.x - px, n.z - pz);
     if (d < npcDist) {
       npcDist = d;
@@ -870,8 +916,11 @@ export function getActiveInteractionHint(state: EverworldUiState): string | null
   if (nearbyWildlife && wildDist <= 4.6) {
     return `Amati ${WILDLIFE_KIND_META[nearbyWildlife.kind].displayName}`;
   }
-  if (nearbyBld && bldDist <= 5.2) {
+  if (nearbyBld && bldDist <= 5.4) {
     if (nearbyBld.needsRepair) return `Perbaiki ${nearbyBld.name}`;
+    if (nearbyBld.hasInterior !== false && ENTERABLE_TYPES_FOR_HINT.has(nearbyBld.type)) {
+      return `Masuk ke ${nearbyBld.name}`;
+    }
     if (nearbyBld.type === BuildingType.MARKET) return `Buka ${nearbyBld.name}`;
     return `Periksa ${nearbyBld.name}`;
   }

@@ -15,6 +15,14 @@ import {
 import { PlantLifecycleStage } from '../model/lifeModels';
 import { StructureInstantiateOptions, glbAssetManager } from './glbAssetManager';
 import { buildOrganicProceduralTreeGroup, resolveOrganicTreeStyle } from './organicTreeBuilder';
+import {
+  buildNaturalStoneArchGroup,
+  buildOrganicRockClusterGroup,
+  buildWaterfallCliffGroup,
+  createTexturedStoneMaterial,
+  getBiomeRockColorHex,
+  getSculptedRockGeometry,
+} from './environmentDetailBuilder';
 
 // Shared geometries for pooled builders
 const GEO_BOX = new THREE.BoxGeometry(1, 1, 1);
@@ -23,7 +31,6 @@ const GEO_OCT = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
 const GEO_CONE = new THREE.ConeGeometry(0.5, 1, 8);
 const GEO_SPHERE = new THREE.SphereGeometry(0.5, 10, 8);
 const GEO_ORE_CHUNK = new THREE.DodecahedronGeometry(0.5, 0);
-const GEO_ROCK_FACET = new THREE.DodecahedronGeometry(0.5, 1);
 
 function createGableRoofGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
@@ -321,18 +328,20 @@ export function buildTerrainGeometry(
     const len = Math.max(0.001, Math.hypot(nx, ny, nz));
     const nyn = ny / len;
 
-    // Multi-frequency organic hue variation for natural grass/soil patches
-    const broadPatch = Math.sin(wx * 0.065 + wz * 0.052) * 0.032;
+    // Multi-frequency organic hue variation for natural grass/soil patches & sunlit clearings
+    const broadPatch = Math.sin(wx * 0.065 + wz * 0.052) * 0.036;
+    const microClearing = Math.cos(wx * 0.095 - wz * 0.088 + 0.7) * 0.024;
     const tintNoise =
-      Math.sin(wx * 0.17 + wz * 0.13) * 0.036 +
-      Math.cos(wx * 0.43 - wz * 0.37) * 0.018;
+      Math.sin(wx * 0.17 + wz * 0.13) * 0.038 +
+      Math.cos(wx * 0.43 - wz * 0.37) * 0.02 +
+      Math.sin(wx * 0.85 + wz * 0.72) * 0.01;
     const roadProx = TerrainEngine.getRoadProximity(wx, wz, roads);
 
-    // 1. Base valley meadow blended smoothly into lush forest floor outside village center
+    // 1. Base valley meadow blended smoothly into lush forest floor & warm loamy clearings
     let rgb: [number, number, number] = [
-      0.29 + tintNoise + broadPatch * 0.6,
-      0.56 + tintNoise * 1.05 + broadPatch,
-      0.24 + broadPatch * 0.25,
+      0.29 + tintNoise + broadPatch * 0.65 + microClearing * 0.4,
+      0.55 + tintNoise * 1.02 + broadPatch + microClearing * 0.35,
+      0.23 + broadPatch * 0.25,
     ];
 
     const distVillage = Math.hypot(
@@ -343,11 +352,14 @@ export function buildTerrainGeometry(
       smoothstep01(-0.08, 0.28, Math.sin(wx * 0.08 + wz * 0.06)) *
       smoothstep01(22, 31, distVillage);
     if (forestMask > 0.001) {
-      rgb = lerpRgb(
-        rgb,
-        [0.19 + tintNoise * 0.7, 0.43 + tintNoise * 0.85, 0.2 + tintNoise * 0.3],
-        forestMask
-      );
+      // Deep mossy woodland humus mixed with dappled leaf-litter warmth
+      const leafLitter = smoothstep01(0.18, 0.72, Math.sin(wx * 0.21 - wz * 0.19) * 0.5 + 0.5);
+      const forestRgb: [number, number, number] = [
+        0.18 + leafLitter * 0.07 + tintNoise * 0.7,
+        0.41 - leafLitter * 0.03 + tintNoise * 0.85,
+        0.19 - leafLitter * 0.02 + tintNoise * 0.3,
+      ];
+      rgb = lerpRgb(rgb, forestRgb, forestMask);
     }
 
     // 2. Smooth highland -> mountain rock -> alpine snow transitions
@@ -355,16 +367,18 @@ export function buildTerrainGeometry(
     if (highlandBlend > 0.001) {
       rgb = lerpRgb(
         rgb,
-        [0.28 + tintNoise * 0.7, 0.46 + tintNoise * 0.7, 0.24 + tintNoise * 0.4],
+        [0.29 + tintNoise * 0.75, 0.45 + tintNoise * 0.7, 0.24 + tintNoise * 0.4],
         highlandBlend
       );
     }
 
-    const rockElevBlend = smoothstep01(3.8, 5.4, h);
+    const rockElevBlend = smoothstep01(3.75, 5.35, h);
     if (rockElevBlend > 0.001) {
+      // Subtle warm lichen & granite tone variation across alpine elevation
+      const lichen = smoothstep01(0.35, 0.85, Math.cos(wx * 0.24 + wz * 0.28) * 0.5 + 0.5) * 0.04;
       rgb = lerpRgb(
         rgb,
-        [0.45 + tintNoise * 0.7, 0.46 + tintNoise * 0.7, 0.48 + tintNoise * 0.6],
+        [0.44 + tintNoise * 0.75 + lichen * 0.4, 0.45 + tintNoise * 0.7 + lichen, 0.47 + tintNoise * 0.6],
         rockElevBlend
       );
     }
@@ -374,39 +388,51 @@ export function buildTerrainGeometry(
       rgb = lerpRgb(rgb, [0.87 + tintNoise * 0.2, 0.9 + tintNoise * 0.2, 0.94], snowBlend);
     }
 
-    // 3. Smooth steep-slope cliff strata exposure
+    // 3. Smooth steep-slope cliff strata exposure with subtle mineral banding
     const slopeRock =
-      smoothstep01(0.86, 0.71, nyn) * smoothstep01(TerrainEngine.WATER_LEVEL + 0.15, TerrainEngine.WATER_LEVEL + 0.9, h);
+      smoothstep01(0.86, 0.71, nyn) *
+      smoothstep01(TerrainEngine.WATER_LEVEL + 0.15, TerrainEngine.WATER_LEVEL + 0.9, h);
     if (slopeRock > 0.001) {
+      const strataBand = Math.sin(h * 3.8 + wx * 0.12) * 0.035;
       rgb = lerpRgb(
         rgb,
-        [0.42 + tintNoise * 0.8, 0.43 + tintNoise * 0.75, 0.44 + tintNoise * 0.6],
+        [0.41 + tintNoise * 0.8 + strataBand, 0.42 + tintNoise * 0.75 + strataBand, 0.43 + tintNoise * 0.6 + strataBand * 0.8],
         slopeRock * 0.92
       );
     }
 
-    // 4. Smooth riverbank sand, damp gravel margin, and deep riverbed silt
+    // 4. Multi-stage natural shoreline: lush bank loam -> warm sand/pebbles -> damp shore -> shallow bed -> deep silt
+    const bankLoamMask =
+      (1 - smoothstep01(TerrainEngine.WATER_LEVEL + 0.85, TerrainEngine.WATER_LEVEL + 1.55, h)) *
+      smoothstep01(TerrainEngine.WATER_LEVEL + 0.35, TerrainEngine.WATER_LEVEL + 0.95, h);
+    if (bankLoamMask > 0.001) {
+      rgb = lerpRgb(rgb, [0.43 + tintNoise * 0.5, 0.44 + tintNoise * 0.45, 0.31], bankLoamMask * 0.46);
+    }
+
     const beachMask =
-      1 - smoothstep01(TerrainEngine.WATER_LEVEL + 0.38, TerrainEngine.WATER_LEVEL + 1.25, h);
+      1 - smoothstep01(TerrainEngine.WATER_LEVEL + 0.32, TerrainEngine.WATER_LEVEL + 1.15, h);
     if (beachMask > 0.001) {
+      const pebbleVar = Math.sin(wx * 0.7 + wz * 0.65) * 0.03;
       const sandRgb: [number, number, number] = [
-        0.8 + tintNoise * 0.85,
-        0.71 + tintNoise * 0.75,
-        0.51 + tintNoise * 0.45,
+        0.79 + tintNoise * 0.85 + pebbleVar,
+        0.71 + tintNoise * 0.75 + pebbleVar * 0.8,
+        0.53 + tintNoise * 0.45 + pebbleVar * 0.4,
       ];
       rgb = lerpRgb(rgb, sandRgb, beachMask);
     }
 
+    // Damp darkened shoreline strip right where waves lap against sand/pebbles
     const wetShoreMask =
-      1 - smoothstep01(TerrainEngine.WATER_LEVEL - 0.15, TerrainEngine.WATER_LEVEL + 0.32, h);
+      1 - smoothstep01(TerrainEngine.WATER_LEVEL - 0.14, TerrainEngine.WATER_LEVEL + 0.34, h);
     if (wetShoreMask > 0.001) {
-      rgb = lerpRgb(rgb, [0.46 + tintNoise * 0.4, 0.45 + tintNoise * 0.4, 0.37], wetShoreMask * 0.72);
+      rgb = lerpRgb(rgb, [0.42 + tintNoise * 0.35, 0.41 + tintNoise * 0.35, 0.33], wetShoreMask * 0.76);
     }
 
+    // Submerged sandy shallows transitioning into deep dark riverbed silt
     const riverbedMask =
-      1 - smoothstep01(TerrainEngine.WATER_LEVEL - 0.85, TerrainEngine.WATER_LEVEL - 0.05, h);
+      1 - smoothstep01(TerrainEngine.WATER_LEVEL - 0.95, TerrainEngine.WATER_LEVEL - 0.06, h);
     if (riverbedMask > 0.001) {
-      rgb = lerpRgb(rgb, [0.19, 0.29, 0.29], riverbedMask);
+      rgb = lerpRgb(rgb, [0.16, 0.27, 0.28], riverbedMask);
     }
 
     // 5. Smooth packed-earth road shoulders & sunlit cobble verges
@@ -556,8 +582,9 @@ export function buildRoadOrBridgeGroup(
     deckMesh.userData.ownedDisposable = true;
     g.add(deckMesh);
 
-    const stoneMat = stdMat(0x787a80, 0.88, 0.04);
-    const woodMat = stdMat(0x523824, 0.82, 0.04);
+    const stoneMat = createTexturedStoneMaterial(0x7c7e82, 0.88, 0.04, 0.16);
+    const darkStoneMat = createTexturedStoneMaterial(0x5d6066, 0.91, 0.04, 0.18);
+    const woodMat = stdMat(0x5b3f28, 0.84, 0.04);
     const emOn = isNight || crystalLanterns;
     const orbMat = stdMat(
       crystalLanterns ? 0x73e0ff : 0xffe06b,
@@ -567,6 +594,7 @@ export function buildRoadOrBridgeGroup(
       emOn ? 1.15 : 0.2
     );
 
+    // Textured low stone bridge kerbs + timber handrail + spaced stone balustrade pilasters
     for (let i = 0; i < samples.length - 1; i += 2) {
       const a = samples[i];
       const b = samples[Math.min(samples.length - 1, i + 2)];
@@ -582,32 +610,132 @@ export function buildRoadOrBridgeGroup(
       const rx = a.tz;
       const rz = -a.tx;
       for (const side of [-1, 1]) {
-        const wall = addPart(
+        const edgeX = midX + rx * side * road.width * 0.49;
+        const edgeZ = midZ + rz * side * road.width * 0.49;
+        // Low dressed-stone kerb base (leaves bridge open & proportional to 1.82m hero)
+        const kerb = addPart(
           g,
           GEO_BOX,
           stoneMat,
-          midX + rx * side * road.width * 0.48,
-          midY + 0.34,
-          midZ + rz * side * road.width * 0.48,
+          edgeX,
+          midY + 0.24,
+          edgeZ,
           0.26,
-          0.54,
-          segLen * 1.02,
+          0.32,
+          segLen * 1.03,
           0,
           yawDeg,
           0
         );
-        wall.castShadow = true;
-        wall.receiveShadow = true;
+        kerb.castShadow = true;
+        kerb.receiveShadow = true;
+
+        // Warm weathered oak top handrail spanning between stone pilasters
+        const rail = addPart(
+          g,
+          GEO_BOX,
+          woodMat,
+          edgeX,
+          midY + 0.78,
+          edgeZ,
+          0.16,
+          0.12,
+          segLen * 1.03,
+          0,
+          yawDeg,
+          0
+        );
+        rail.castShadow = true;
+        rail.receiveShadow = true;
+
+        // Spaced carved stone balustrade posts at segment joints
+        if (i % 4 === 0) {
+          const postX = a.x + rx * side * road.width * 0.49;
+          const postZ = a.z + rz * side * road.width * 0.49;
+          const pilaster = addPart(
+            g,
+            GEO_BOX,
+            darkStoneMat,
+            postX,
+            yA + 0.48,
+            postZ,
+            0.34,
+            0.84,
+            0.34,
+            0,
+            yawDeg,
+            0
+          );
+          pilaster.castShadow = true;
+          pilaster.receiveShadow = true;
+          // Coping stone cap on pilaster
+          const cap = addPart(
+            g,
+            GEO_BOX,
+            stoneMat,
+            postX,
+            yA + 0.92,
+            postZ,
+            0.4,
+            0.1,
+            0.4,
+            0,
+            yawDeg,
+            0
+          );
+          cap.receiveShadow = true;
+        }
       }
     }
 
+    // Riverbed-grounded stone masonry piers (dynamically reach actual terrain depth so piers never float!)
     for (const u of [0.22, 0.5, 0.78]) {
       const idx = Math.min(samples.length - 1, Math.floor(u * (samples.length - 1)));
       const s = samples[idx];
       const deckY = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
-      const pier = addPart(g, GEO_CYL, stoneMat, s.x, deckY - 1.2, s.z, 0.58, 2.6, 0.58);
-      pier.castShadow = true;
-      pier.receiveShadow = true;
+      const bedY = TerrainEngine.getHeight(s.x, s.z) - 0.65;
+      const pierH = Math.max(1.8, deckY + 0.1 - bedY);
+      const pierCenterY = bedY + pierH * 0.5;
+      const rx = s.tz;
+      const rz = -s.tx;
+      const yawDeg = (Math.atan2(s.tx, s.tz) * 180) / Math.PI;
+      for (const side of [-0.34, 0.34]) {
+        const px = s.x + rx * side * road.width;
+        const pz = s.z + rz * side * road.width;
+        const pier = addPart(g, GEO_OCT, darkStoneMat, px, pierCenterY, pz, 0.62, pierH, 0.68, 0, yawDeg, 0);
+        pier.castShadow = true;
+        pier.receiveShadow = true;
+      }
+      // Crossbeam stone arch brace directly beneath deck
+      const beam = addPart(g, GEO_BOX, stoneMat, s.x, deckY - 0.14, s.z, road.width * 0.96, 0.34, 0.58, 0, yawDeg, 0);
+      beam.castShadow = true;
+      beam.receiveShadow = true;
+    }
+
+    // Grounded stone bank abutments at both ends so bridge approaches merge smoothly with riverbanks
+    for (const u of [0.02, 0.98]) {
+      const idx = Math.min(samples.length - 1, Math.floor(u * (samples.length - 1)));
+      const s = samples[idx];
+      const deckY = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
+      const bankY = TerrainEngine.getHeight(s.x, s.z) - 0.55;
+      const abutH = Math.max(0.85, deckY + 0.08 - bankY);
+      const yawDeg = (Math.atan2(s.tx, s.tz) * 180) / Math.PI;
+      const abut = addPart(
+        g,
+        GEO_BOX,
+        darkStoneMat,
+        s.x,
+        bankY + abutH * 0.5,
+        s.z,
+        road.width * 1.1,
+        abutH,
+        0.95,
+        0,
+        yawDeg,
+        0
+      );
+      abut.castShadow = true;
+      abut.receiveShadow = true;
     }
 
     for (const u of [0.12, 0.88]) {
@@ -616,11 +744,13 @@ export function buildRoadOrBridgeGroup(
       const deckY = TerrainEngine.getBridgeDeckHeight(s.x, s.z, road, s.t);
       const rx = s.tz;
       const rz = -s.tx;
-      const lx = s.x + rx * road.width * 0.48;
-      const lz = s.z + rz * road.width * 0.48;
-      const post = addPart(g, GEO_CYL, woodMat, lx, deckY + 0.9, lz, 0.18, 1.15, 0.18);
+      const lx = s.x + rx * road.width * 0.49;
+      const lz = s.z + rz * road.width * 0.49;
+      const post = addPart(g, GEO_CYL, woodMat, lx, deckY + 1.02, lz, 0.16, 1.3, 0.16);
       post.castShadow = true;
-      addPart(g, GEO_SPHERE, orbMat, lx, deckY + 1.54, lz, 0.36, 0.36, 0.36);
+      // Lantern hood cap
+      addPart(g, GEO_OCT, darkStoneMat, lx, deckY + 1.82, lz, 0.34, 0.14, 0.34);
+      addPart(g, GEO_SPHERE, orbMat, lx, deckY + 1.62, lz, 0.3, 0.3, 0.3);
     }
     return g;
   }
@@ -1162,29 +1292,58 @@ export function buildBuildingGroup(
     }
 
     case BuildingType.QUARRY: {
-      addPart(g, GEO_BOX, stdMat(0x7a8087, 0.88), 0, 0.28, 0, w, 0.56, d);
-      const glbTent = placeStructureProp(g, 'tent_open', -1.25, 0.54, -0.45, 0.45, {
+      const quarryStoneMat = createTexturedStoneMaterial(0x74787d, 0.91, 0.04, 0.18);
+      const quarryCurbMat = createTexturedStoneMaterial(0x5c6066, 0.93, 0.05, 0.2);
+      // Grounded stepped stone plinth extending slightly below y = 0 so slopes never leave air gaps
+      addPart(g, GEO_BOX, quarryCurbMat, 0, 0.06, 0, w + 0.35, 0.62, d + 0.35);
+      addPart(g, GEO_BOX, quarryStoneMat, 0, 0.34, 0, w * 0.96, 0.36, d * 0.96);
+      // Natural quarried angular boulders framing the excavation corners
+      const qBiome = TerrainEngine.getBiome(bld.x, bld.z);
+      const cornerRockA = buildOrganicRockClusterGroup({
+        seed: 8801 + Math.round(bld.x * 7),
+        scale: 0.72,
+        biome: qBiome,
+        worldX: bld.x - w * 0.42,
+        worldZ: bld.z - d * 0.38,
+        withMossCap: false,
+        rockCount: 2,
+      });
+      cornerRockA.position.set(-w * 0.42, 0.48, -d * 0.38);
+      g.add(cornerRockA);
+      const cornerRockB = buildOrganicRockClusterGroup({
+        seed: 8847 + Math.round(bld.z * 7),
+        scale: 0.64,
+        biome: qBiome,
+        worldX: bld.x + w * 0.44,
+        worldZ: bld.z - d * 0.34,
+        withMossCap: false,
+        rockCount: 2,
+      });
+      cornerRockB.position.set(w * 0.44, 0.48, -d * 0.34);
+      g.add(cornerRockB);
+
+      const glbTent = placeStructureProp(g, 'tent_open', -1.25, 0.52, -0.45, 0.45, {
         fitMode: 'FOOTPRINT',
         targetWidth: 3.1,
       });
       if (!glbTent) {
-        addPart(g, GEO_BOX, stdMat(0xa68052, 0.82), -1.5, 1.2, 0, 1.4, 1.6, 1.4);
+        addPart(g, GEO_BOX, stdMat(0xa68052, 0.84), -1.5, 1.2, 0, 1.4, 1.6, 1.4);
       }
-      placeStructureProp(g, 'cart', 1.45, 0.54, 0.75, -0.6, {
+      placeStructureProp(g, 'cart', 1.45, 0.52, 0.75, -0.6, {
         fitMode: 'FOOTPRINT',
         targetWidth: 2.1,
       });
-      placeStructureProp(g, 'crate', 1.55, 0.54, -1.1, 0.2, {
+      placeStructureProp(g, 'crate', 1.55, 0.52, -1.1, 0.2, {
         fitMode: 'HEIGHT',
         targetHeight: 0.84,
       });
-      placeStructureProp(g, 'log_stack', -1.4, 0.54, 1.45, 0.3, {
+      placeStructureProp(g, 'log_stack', -1.4, 0.52, 1.45, 0.3, {
         fitMode: 'FOOTPRINT',
         targetWidth: 1.7,
       });
       const quarryHammer = glbAssetManager.instantiateWeaponGlbSync('hammer_war', 0.88);
       if (quarryHammer) {
-        quarryHammer.position.set(-0.4, 0.58, 0.65);
+        quarryHammer.position.set(-0.4, 0.56, 0.65);
         quarryHammer.rotation.set(0.28, 0.45, -0.2);
         g.add(quarryHammer);
       }
@@ -1839,11 +1998,23 @@ export function buildResourceNodeGroup(
     case ResourceNodeType.STONE_ROCK:
     case ResourceNodeType.ORE_VEIN: {
       const isOre = node.type === ResourceNodeType.ORE_VEIN;
+      const nodeBiome = TerrainEngine.getBiome(node.x, node.z);
+      const nodeSlope = TerrainEngine.getSlope(node.x, node.z);
+      const slopeSink = Math.min(0.18, nodeSlope * 0.22);
+
       if (isOre) {
-        const glbOre = placeStructureProp(g, 'ore_vein', 0, -0.04 * s, 0, ((seed % 360) * Math.PI) / 180, {
-          fitMode: 'FOOTPRINT',
-          targetWidth: 2.05 * s,
-        });
+        const glbOre = placeStructureProp(
+          g,
+          'ore_vein',
+          0,
+          -0.06 * s - slopeSink,
+          0,
+          ((seed % 360) * Math.PI) / 180,
+          {
+            fitMode: 'FOOTPRINT',
+            targetWidth: 2.05 * s,
+          }
+        );
         if (glbOre) {
           g.userData.isGlb = true;
           break;
@@ -1854,28 +2025,37 @@ export function buildResourceNodeGroup(
       const glbRock = glbAssetManager.instantiateNatureVariant('rocks', seed % 5, rockScale);
       if (glbRock) {
         markSharedGlb(glbRock);
-        glbRock.position.y = -0.06 * s;
-        glbRock.rotation.y = ((seed % 360) * Math.PI) / 180;
+        // Subtle anisotropic proportioning + slope-conforming sink so boulders never float or look cloned
+        const asymX = 0.92 + ((seed % 19) / 19) * 0.22;
+        const asymY = 0.86 + (((seed >> 3) % 17) / 17) * 0.28;
+        const asymZ = 0.9 + (((seed >> 5) % 13) / 13) * 0.24;
+        glbRock.scale.multiply(new THREE.Vector3(asymX, asymY, asymZ));
+        glbRock.position.y = -0.07 * s - slopeSink;
+        glbRock.rotation.set(
+          (((seed % 11) / 11) - 0.5) * 0.14,
+          ((seed % 360) * Math.PI) / 180,
+          ((((seed >> 2) % 11) / 11) - 0.5) * 0.14
+        );
         if (isOre) {
           applyTintedCloneMaterial(glbRock, 0x383d46, 0.46);
+        } else {
+          const biomeRockHex = getBiomeRockColorHex(nodeBiome, node.x, node.z, seed);
+          applyTintedCloneMaterial(glbRock, biomeRockHex, 0.32);
         }
         g.add(glbRock);
         g.userData.isGlb = true;
       } else {
-        addPart(
-          g,
-          GEO_ROCK_FACET,
-          stdMat(isOre ? 0x454b54 : 0x788085, 0.88, isOre ? 0.16 : 0.08),
-          0,
-          0.52 * s,
-          0,
-          1.7 * s,
-          1.12 * s,
-          1.52 * s,
-          0,
-          (node.x * 37) % 360,
-          0
-        );
+        const rockCluster = buildOrganicRockClusterGroup({
+          seed,
+          scale: s * 0.95,
+          biome: nodeBiome,
+          worldX: node.x,
+          worldZ: node.z,
+          isOre,
+          rockCount: 3,
+        });
+        rockCluster.position.y = -slopeSink;
+        g.add(rockCluster);
       }
 
       if (isOre) {
@@ -1952,12 +2132,23 @@ export function buildResourceNodeGroup(
         break;
       }
 
-      // Natural mountain mine cavern fallback when mine_entrance.glb is loading
-      const cliffMat = stdMat(0x525861, 0.92);
-      addPart(g, GEO_ROCK_FACET, cliffMat, -1.7 * s, 1.25 * s, 0.2 * s, 2.5 * s, 2.7 * s, 2.6 * s, 0, 18, 0);
-      addPart(g, GEO_ROCK_FACET, cliffMat, 1.7 * s, 1.25 * s, 0.2 * s, 2.5 * s, 2.7 * s, 2.6 * s, 0, -24, 0);
-      addPart(g, GEO_ROCK_FACET, cliffMat, 0, 2.45 * s, -0.25 * s, 4.4 * s, 1.8 * s, 2.9 * s, 0, 10, 0);
-      addPart(g, GEO_ROCK_FACET, cliffMat, 0, 1.45 * s, -1.45 * s, 4.8 * s, 3.2 * s, 2.8 * s, 0, 42, 0);
+      // Sculpted angular mountain mine cavern fallback when mine_entrance.glb is loading
+      const caveBiome = TerrainEngine.getBiome(node.x, node.z);
+      const caveRockHex = getBiomeRockColorHex(caveBiome, node.x, node.z, seed);
+      const cliffMat = createTexturedStoneMaterial(caveRockHex, 0.92, 0.04, 0.22, true);
+      const darkCliffMat = createTexturedStoneMaterial(
+        new THREE.Color(caveRockHex).multiplyScalar(0.76).getHex(),
+        0.94,
+        0.04,
+        0.2,
+        true
+      );
+      addPart(g, getSculptedRockGeometry(2), cliffMat, -1.75 * s, -0.18 * s, 0.15 * s, 2.55 * s, 2.95 * s, 2.5 * s, 0, 18, 5);
+      addPart(g, getSculptedRockGeometry(0), cliffMat, 1.75 * s, -0.18 * s, 0.15 * s, 2.55 * s, 2.95 * s, 2.5 * s, 0, -24, -5);
+      addPart(g, getSculptedRockGeometry(1), cliffMat, 0, 2.05 * s, -0.22 * s, 4.4 * s, 1.65 * s, 2.85 * s, 0, 10, 0);
+      addPart(g, getSculptedRockGeometry(3), darkCliffMat, 0, -0.15 * s, -1.4 * s, 4.7 * s, 3.35 * s, 2.75 * s, 0, 42, 0);
+      addPart(g, getSculptedRockGeometry(0), darkCliffMat, -2.5 * s, -0.16 * s, 1.05 * s, 1.3 * s, 0.95 * s, 1.2 * s, 0, 31, 0);
+      addPart(g, getSculptedRockGeometry(3), darkCliffMat, 2.45 * s, -0.16 * s, 1.1 * s, 1.25 * s, 0.88 * s, 1.15 * s, 0, -40, 0);
       const caveVoidMat = new THREE.MeshBasicMaterial({ color: 0x090b10 });
       const voidMesh = addPart(g, GEO_CYL, caveVoidMat, 0, 1.05 * s, -0.35 * s, 2.15 * s, 2.2 * s, 1.15 * s);
       voidMesh.castShadow = false;
@@ -2092,185 +2283,291 @@ export function buildWildlifeGroup(w: WildlifeEntity): THREE.Group {
 export function buildLandmarksGroup(): THREE.Group {
   const g = new THREE.Group();
 
-  // 1. Natural Stone Arch + mossy shoulder boulders
+  // 1. Natural Stratified Stone Arch (-15, -33) — proportioned to 1.82m hero (~5.2m clear passage, curved stone vault)
   const ax = TerrainEngine.ARCH_X;
   const az = TerrainEngine.ARCH_Z;
   const archBaseY = TerrainEngine.getHeight(ax, az);
-  const rockMat = stdMat(0x6d726e, 0.89, 0.04);
-  const darkRockMat = stdMat(0x555b58, 0.92, 0.04);
-  const mossMat = stdMat(0x3a6e38, 0.9, 0.02);
-  addPart(g, GEO_SPHERE, rockMat, ax - 4.4, archBaseY + 3.2, az, 3.4, 7.4, 3.2);
-  addPart(g, GEO_SPHERE, rockMat, ax + 4.4, archBaseY + 3.2, az, 3.4, 7.4, 3.2);
-  addPart(g, GEO_BOX, rockMat, ax, archBaseY + 6.7, az, 10.6, 2.1, 3.2);
-  addPart(g, GEO_SPHERE, darkRockMat, ax - 5.4, archBaseY + 0.65, az + 1.1, 2.5, 1.7, 2.2, 0, 24, 0);
-  addPart(g, GEO_SPHERE, darkRockMat, ax + 5.2, archBaseY + 0.72, az - 0.9, 2.7, 1.9, 2.3, 0, -18, 0);
-  addPart(g, GEO_SPHERE, mossMat, ax - 3.9, archBaseY + 7.45, az + 0.4, 3.1, 0.55, 2.6);
-  addPart(g, GEO_SPHERE, mossMat, ax + 3.6, archBaseY + 7.4, az - 0.3, 2.8, 0.5, 2.4);
+  const stoneArchBuilt = buildNaturalStoneArchGroup({
+    x: ax,
+    z: az,
+    yawRad: 0,
+    spanWidth: 8.2,
+    clearHeight: 5.2,
+    thickness: 2.35,
+    rockHex: 0x6c726b,
+    darkRockHex: 0x525852,
+    topAccentHex: 0x3b6e39,
+    seed: 1409,
+    isSnowy: false,
+  });
+  stoneArchBuilt.group.name = 'landmark_stone_arch';
+  g.add(stoneArchBuilt.group);
+
+  const archCrestY = stoneArchBuilt.crestWorldY;
   const archPineLeft =
-    glbAssetManager.instantiateNatureVariant('pine_trees', 1, 0.62) ??
-    buildOrganicProceduralTreeGroup({ style: 'ARCH_PINE', scale: 0.95, seed: 4101 });
-  archPineLeft.position.set(ax - 2.6, archBaseY + 7.45, az);
+    glbAssetManager.instantiateNatureVariant('pine_trees', 1, 0.56) ??
+    buildOrganicProceduralTreeGroup({ style: 'ARCH_PINE', scale: 0.88, seed: 4101 });
+  archPineLeft.position.set(ax - 2.3, archCrestY - 0.35, az);
   if (archPineLeft.userData?.isGlb || archPineLeft.name !== 'sway_pivot') {
     markSharedGlb(archPineLeft);
   }
   g.add(archPineLeft);
 
   const archPineRight =
-    glbAssetManager.instantiateNatureVariant('pine_trees', 3, 0.54) ??
-    buildOrganicProceduralTreeGroup({ style: 'ARCH_PINE', scale: 0.85, seed: 4207 });
-  archPineRight.position.set(ax + 2.4, archBaseY + 7.4, az + 0.4);
+    glbAssetManager.instantiateNatureVariant('pine_trees', 3, 0.48) ??
+    buildOrganicProceduralTreeGroup({ style: 'ARCH_PINE', scale: 0.78, seed: 4207 });
+  archPineRight.position.set(ax + 2.2, archCrestY - 0.4, az + 0.3);
   if (archPineRight.userData?.isGlb || archPineRight.name !== 'sway_pivot') {
     markSharedGlb(archPineRight);
   }
   g.add(archPineRight);
-  const vineMat = stdMat(0x2e6b2e, 0.85);
-  for (const vx of [-2.4, -1.3, 0.2, 1.5, 2.5]) {
+
+  const vineMat = stdMat(0x2e6b2e, 0.86);
+  for (const vx of [-2.2, -1.1, 0.15, 1.35, 2.3]) {
+    const vineLen = 1.65 + (Math.abs(vx) < 0.8 ? 0.55 : 0.15);
     const vine = addPart(
       g,
       GEO_CYL,
       vineMat,
       ax + vx,
-      archBaseY + 5.2 - Math.abs(vx) * 0.12,
-      az + 0.9,
-      0.12,
-      2.3,
-      0.12
+      archBaseY + 4.35 - Math.abs(vx) * 0.16,
+      az + 0.85,
+      0.09,
+      vineLen,
+      0.09
     );
     vine.name = `vine_${vx}`;
   }
 
-  // 2. Cascading Waterfall + terraced cliff boulders & mist ring
+  // 2. Main Cascading Waterfall (-26, -34) — terraced angular cliff ledges + wet basalt pool rocks
   const wx = TerrainEngine.WATERFALL_X;
   const wz = TerrainEngine.WATERFALL_Z;
   const baseY = TerrainEngine.WATER_LEVEL;
-  const topY = 9.5;
-  const fallH = topY - baseY;
-  addPart(g, GEO_SPHERE, stdMat(0x666d70, 0.9), wx - 1.2, baseY + fallH * 0.45, wz - 2.2, 8.5, fallH * 1.15, 5.0);
-  addPart(g, GEO_SPHERE, darkRockMat, wx - 2.5, baseY + 0.75, wz + 0.8, 2.6, 1.8, 2.4);
-  addPart(g, GEO_SPHERE, darkRockMat, wx + 2.4, baseY + 0.85, wz + 0.9, 2.8, 1.9, 2.5);
-  addPart(g, GEO_SPHERE, mossMat, wx - 2.3, baseY + 1.5, wz + 0.8, 1.9, 0.45, 1.8);
-  const fallMat = new THREE.MeshStandardMaterial({
-    color: 0xbcebfa,
-    emissive: 0x1c4052,
-    emissiveIntensity: 0.72,
-    transparent: true,
-    opacity: 0.8,
-    roughness: 0.14,
+  const topY = 9.2;
+  const mainWaterfall = buildWaterfallCliffGroup({
+    x: wx,
+    z: wz,
+    baseY,
+    topY,
+    width: 3.1,
+    yawRad: 0,
+    rockHex: 0x646b6e,
+    wetRockHex: 0x41484c,
+    mossHex: 0x3b6e39,
+    waterColorHex: 0xbcebfa,
+    waterEmissiveHex: 0x1c4052,
+    foamColorHex: 0xe3f7ff,
+    ribbonName: 'waterfall_ribbon',
+    foamName: 'waterfall_foam',
+    seed: 2213,
   });
-  const waterRibbon = addPart(g, GEO_BOX, fallMat, wx, baseY + fallH * 0.5, wz - 0.1, 2.6, fallH, 0.55);
-  waterRibbon.name = 'waterfall_ribbon';
+  mainWaterfall.group.name = 'landmark_main_waterfall';
+  g.add(mainWaterfall.group);
 
-  const foam = new THREE.Mesh(
-    GEO_CYL,
-    new THREE.MeshBasicMaterial({ color: 0xe3f7ff, transparent: true, opacity: 0.64, depthWrite: false })
-  );
-  foam.name = 'waterfall_foam';
-  foam.position.set(wx, TerrainEngine.WATER_LEVEL + 0.07, wz + 0.6);
-  foam.scale.set(4.6, 0.1, 4.2);
-  g.add(foam);
-
-  // 3. Veridia Rainforest Grand Waterfall (-115, -95)
+  // 3. Veridia Rainforest Grand Waterfall (-115, -95) — lush mossy tiered jungle cliff cascade
   const vx = TerrainEngine.VERIDIA_WATERFALL_X;
   const vz = TerrainEngine.VERIDIA_WATERFALL_Z;
-  const vTopY = Math.max(TerrainEngine.WATER_LEVEL + 8.5, TerrainEngine.getHeight(vx - 6, vz - 6));
-  const vFallH = vTopY - baseY;
-  const jungleRockMat = stdMat(0x56615a, 0.91, 0.03);
-  addPart(g, GEO_SPHERE, jungleRockMat, vx - 3.6, baseY + vFallH * 0.48, vz - 3.6, 11.5, vFallH * 1.18, 7.2, 0, 38, 0);
-  addPart(g, GEO_SPHERE, darkRockMat, vx - 4.4, baseY + 1.1, vz + 0.8, 3.4, 2.2, 3.0, 0, 18, 0);
-  addPart(g, GEO_SPHERE, darkRockMat, vx + 3.2, baseY + 1.2, vz - 1.4, 3.6, 2.4, 3.2, 0, -24, 0);
-  addPart(g, GEO_SPHERE, mossMat, vx - 4.2, baseY + 2.0, vz + 0.7, 2.7, 0.55, 2.4);
-  addPart(g, GEO_SPHERE, mossMat, vx + 3.0, baseY + 2.1, vz - 1.3, 2.8, 0.55, 2.4);
-  addPart(g, GEO_SPHERE, mossMat, vx - 3.4, vTopY + 0.3, vz - 3.2, 6.2, 0.85, 4.4);
-  const veridiaFallMat = new THREE.MeshStandardMaterial({
-    color: 0xaef5ea,
-    emissive: 0x16524b,
-    emissiveIntensity: 0.68,
-    transparent: true,
-    opacity: 0.82,
-    roughness: 0.14,
+  const vTopY = Math.max(TerrainEngine.WATER_LEVEL + 8.4, TerrainEngine.getHeight(vx - 6, vz - 6));
+  const veridiaWaterfall = buildWaterfallCliffGroup({
+    x: vx,
+    z: vz,
+    baseY,
+    topY: vTopY,
+    width: 3.9,
+    yawRad: (42 * Math.PI) / 180,
+    rockHex: 0x56625a,
+    wetRockHex: 0x38433d,
+    mossHex: 0x2f6b36,
+    waterColorHex: 0xaef5ea,
+    waterEmissiveHex: 0x16524b,
+    foamColorHex: 0xdffcf7,
+    ribbonName: 'veridia_waterfall_ribbon',
+    foamName: 'veridia_waterfall_foam',
+    seed: 3329,
   });
-  const veridiaRibbon = addPart(
-    g,
-    GEO_BOX,
-    veridiaFallMat,
-    vx - 0.5,
-    baseY + vFallH * 0.5,
-    vz - 0.5,
-    3.4,
-    vFallH,
-    0.65,
-    0,
-    42,
-    0
-  );
-  veridiaRibbon.name = 'veridia_waterfall_ribbon';
-  const veridiaFoam = new THREE.Mesh(
-    GEO_CYL,
-    new THREE.MeshBasicMaterial({ color: 0xdffcf7, transparent: true, opacity: 0.66, depthWrite: false })
-  );
-  veridiaFoam.name = 'veridia_waterfall_foam';
-  veridiaFoam.position.set(vx + 0.4, TerrainEngine.WATER_LEVEL + 0.08, vz + 0.4);
-  veridiaFoam.scale.set(5.4, 0.1, 5.0);
-  g.add(veridiaFoam);
+  veridiaWaterfall.group.name = 'landmark_veridia_waterfall';
+  g.add(veridiaWaterfall.group);
 
-  // 4. Frostpeak Alpine Stone Arch & Watch-Beacon (102, -76)
+  // 4. Frostpeak Alpine Stone Arch & Watch-Beacon (102, -76) — carved alpine granite arch with snow mantle
   const fx = TerrainEngine.FROSTPEAK_ARCH_X;
   const fz = TerrainEngine.FROSTPEAK_ARCH_Z;
-  const frostBaseY = TerrainEngine.getHeight(fx, fz);
-  const graniteMat = stdMat(0x6d747d, 0.9, 0.05);
-  const snowCapMat = stdMat(0xe8eef5, 0.82, 0.02);
-  addPart(g, GEO_SPHERE, graniteMat, fx - 4.8, frostBaseY + 3.6, fz + 2.6, 3.8, 8.2, 3.6);
-  addPart(g, GEO_SPHERE, graniteMat, fx + 4.8, frostBaseY + 3.6, fz - 2.6, 3.8, 8.2, 3.6);
-  addPart(g, GEO_BOX, graniteMat, fx, frostBaseY + 7.4, fz, 12.2, 2.3, 3.5, 0, -28, 0);
-  addPart(g, GEO_BOX, snowCapMat, fx, frostBaseY + 8.65, fz, 11.4, 0.65, 3.2, 0, -28, 0);
-  addPart(g, GEO_SPHERE, darkRockMat, fx - 6.0, frostBaseY + 0.9, fz + 3.4, 2.8, 1.9, 2.5);
-  addPart(g, GEO_SPHERE, darkRockMat, fx + 6.0, frostBaseY + 0.9, fz - 3.4, 2.8, 1.9, 2.5);
-  // Mountain pass brazier beacon beside eastern pillar
-  addPart(g, GEO_OCT, graniteMat, fx + 6.4, frostBaseY + 1.2, fz - 1.2, 1.3, 2.4, 1.3);
-  addPart(g, GEO_CYL, stdMat(0x3a3f46, 0.45, 0.55), fx + 6.4, frostBaseY + 2.55, fz - 1.2, 1.45, 0.42, 1.45);
+  const frostArchBuilt = buildNaturalStoneArchGroup({
+    x: fx,
+    z: fz,
+    yawRad: (-28 * Math.PI) / 180,
+    spanWidth: 9.0,
+    clearHeight: 5.6,
+    thickness: 2.55,
+    rockHex: 0x6b737d,
+    darkRockHex: 0x4f565f,
+    topAccentHex: 0xe6edf5,
+    seed: 4481,
+    isSnowy: true,
+  });
+  frostArchBuilt.group.name = 'landmark_frostpeak_arch';
+  g.add(frostArchBuilt.group);
+
+  // Mountain pass brazier beacon grounded cleanly beside eastern pier
+  const bx = fx + 6.1;
+  const bz = fz - 1.3;
+  const beaconGroundY = TerrainEngine.getHeight(bx, bz);
+  const graniteMat = createTexturedStoneMaterial(0x6b737d, 0.9, 0.05, 0.2);
+  addPart(g, GEO_OCT, graniteMat, bx, beaconGroundY + 0.15, bz, 1.55, 0.7, 1.55);
+  addPart(g, GEO_OCT, graniteMat, bx, beaconGroundY + 1.15, bz, 1.1, 1.7, 1.1);
+  addPart(g, GEO_CYL, stdMat(0x3a3f46, 0.45, 0.58), bx, beaconGroundY + 2.15, bz, 1.32, 0.38, 1.32);
   const frostBeacon = addPart(
     g,
     GEO_CONE,
     stdMat(0xffa633, 0.2, 0, 0xf27b13, 1.45),
-    fx + 6.4,
-    frostBaseY + 3.35,
-    fz - 1.2,
-    0.85,
-    1.55,
-    0.85
+    bx,
+    beaconGroundY + 2.9,
+    bz,
+    0.78,
+    1.45,
+    0.78
   );
   frostBeacon.name = 'frostpeak_beacon_flame';
 
   // 5. Coralbay Coastal Sea-Stack & Maritime Lighthouse Bluff (-114, 104)
   const cx = TerrainEngine.CORALBAY_LIGHTHOUSE_X;
   const cz = TerrainEngine.CORALBAY_LIGHTHOUSE_Z;
-  const coralBaseY = Math.max(TerrainEngine.WATER_LEVEL + 0.4, TerrainEngine.getHeight(cx, cz));
-  const limestoneMat = stdMat(0x9a9386, 0.88, 0.03);
-  const towerPlasterMat = stdMat(0xece4d4, 0.82, 0.03);
+  const coralBaseY = Math.max(TerrainEngine.WATER_LEVEL + 0.35, TerrainEngine.getHeight(cx, cz));
+  const limestoneMat = createTexturedStoneMaterial(0x9a9181, 0.9, 0.03, 0.2, true);
+  const towerPlasterMat = createTexturedStoneMaterial(0xeae2d2, 0.84, 0.02, 0.09);
   const roofRedMat = stdMat(0x9c4534, 0.78, 0.04);
-  addPart(g, GEO_OCT, limestoneMat, cx, coralBaseY + 0.5, cz, 5.2, 2.4, 5.0);
-  addPart(g, GEO_CYL, towerPlasterMat, cx, coralBaseY + 5.2, cz, 3.0, 7.6, 3.0);
-  addPart(g, GEO_CYL, roofRedMat, cx, coralBaseY + 6.8, cz, 3.16, 1.25, 3.16);
-  addPart(g, GEO_CYL, stdMat(0x4c3726, 0.82), cx, coralBaseY + 9.15, cz, 3.7, 0.35, 3.7);
-  addPart(g, GEO_CONE, roofRedMat, cx, coralBaseY + 11.4, cz, 3.4, 2.2, 3.4);
+  const galleryWoodMat = stdMat(0x4c3726, 0.84, 0.04);
+  const darkOpeningMat = stdMat(0x22262b, 0.9, 0.08);
+
+  // Rugged coastal sea-stack rock plinth + flanking limestone outcrops grounded into bluff
+  addPart(g, GEO_OCT, limestoneMat, cx, coralBaseY + 0.35, cz, 5.2, 2.2, 5.0);
+  addPart(g, GEO_OCT, limestoneMat, cx, coralBaseY + 1.55, cz, 4.1, 0.45, 4.1);
+  const seaStackOffsets: ReadonlyArray<[number, number, number, number, number]> = [
+    [-2.8, 1.1, 1.9, 1.35, 1.7],
+    [2.7, -1.2, 2.1, 1.5, 1.85],
+    [-1.4, -2.7, 1.65, 1.15, 1.55],
+    [2.2, 2.2, 1.75, 1.1, 1.6],
+  ];
+  for (let i = 0; i < seaStackOffsets.length; i++) {
+    const [ox, oz, sx, sy, sz] = seaStackOffsets[i];
+    const rY = TerrainEngine.getHeight(cx + ox, cz + oz) - 0.35;
+    addPart(g, getSculptedRockGeometry(i % 4), limestoneMat, cx + ox, rY, cz + oz, sx, sy, sz, 0, i * 67, 0);
+  }
+
+  // Tapered textured masonry lighthouse shaft + maritime red bands + architectural doorway & slit windows
+  addPart(g, GEO_CYL, towerPlasterMat, cx, coralBaseY + 5.2, cz, 2.95, 7.2, 2.95);
+  addPart(g, GEO_CYL, roofRedMat, cx, coralBaseY + 3.4, cz, 3.06, 1.05, 3.06);
+  addPart(g, GEO_CYL, roofRedMat, cx, coralBaseY + 6.75, cz, 3.06, 1.15, 3.06);
+  // Arched maritime oak entrance doorway facing the harbor (+Z)
+  addPart(g, GEO_BOX, galleryWoodMat, cx, coralBaseY + 2.45, cz + 1.48, 1.05, 1.65, 0.32);
+  addPart(g, GEO_BOX, limestoneMat, cx, coralBaseY + 3.32, cz + 1.5, 1.24, 0.24, 0.4);
+  // Recessed maritime slit windows up the tower
+  for (const [wy, angDeg] of [
+    [4.75, 0],
+    [6.1, 90],
+    [7.4, 180],
+    [5.2, 270],
+  ] as const) {
+    const rad = (angDeg * Math.PI) / 180;
+    addPart(
+      g,
+      GEO_BOX,
+      darkOpeningMat,
+      cx + Math.sin(rad) * 1.46,
+      coralBaseY + wy,
+      cz + Math.cos(rad) * 1.46,
+      0.34,
+      0.68,
+      0.16,
+      0,
+      angDeg,
+      0
+    );
+  }
+
+  // Lantern gallery platform + 8 perimeter iron/timber railing posts
+  addPart(g, GEO_CYL, galleryWoodMat, cx, coralBaseY + 8.95, cz, 3.75, 0.36, 3.75);
+  for (let p = 0; p < 8; p++) {
+    const a = (p / 8) * Math.PI * 2;
+    addPart(
+      g,
+      GEO_CYL,
+      galleryWoodMat,
+      cx + Math.cos(a) * 1.72,
+      coralBaseY + 9.48,
+      cz + Math.sin(a) * 1.72,
+      0.1,
+      0.78,
+      0.1
+    );
+  }
+  addPart(g, GEO_CONE, roofRedMat, cx, coralBaseY + 11.2, cz, 3.35, 2.15, 3.35);
   const lighthouseOrb = addPart(
     g,
     GEO_SPHERE,
     stdMat(0xfff0a3, 0.15, 0.1, 0xffbe3b, 1.65),
     cx,
-    coralBaseY + 9.95,
+    coralBaseY + 9.8,
     cz,
-    1.55,
-    1.55,
-    1.55
+    1.48,
+    1.48,
+    1.48
   );
   lighthouseOrb.name = 'coralbay_lighthouse_orb';
 
+  // 6. Greenheart Ancient Sanctuary Stone Circle (-184, 4)
+  const gx = TerrainEngine.GREENHEART_MONUMENT_X;
+  const gz = TerrainEngine.GREENHEART_MONUMENT_Z;
+  const ghBaseY = TerrainEngine.getHeight(gx, gz);
+  const mossStoneMat = stdMat(0x5b6b56, 0.92);
+  const runeGlowMat = stdMat(0x86efac, 0.25, 0.1, 0x34d399, 1.1);
+  for (let s = 0; s < 6; s++) {
+    const ang = (s / 6) * Math.PI * 2;
+    const sx = gx + Math.cos(ang) * 3.8;
+    const sz = gz + Math.sin(ang) * 3.8;
+    const sy = TerrainEngine.getHeight(sx, sz);
+    const pillar = addPart(g, GEO_BOX, mossStoneMat, sx, sy + 1.2, sz, 0.72, 2.4, 0.62);
+    pillar.rotation.y = ang;
+  }
+  const greenheartStone = addPart(g, GEO_SPHERE, runeGlowMat, gx, ghBaseY + 2.1, gz, 0.75, 1.1, 0.75);
+  greenheartStone.name = 'greenheart_sanctuary_orb';
+
+  // 7. Silverpeak Highland Fortress Signal Brazier (186, -16)
+  const spx = TerrainEngine.SILVERPEAK_KEEP_X;
+  const spz = TerrainEngine.SILVERPEAK_KEEP_Z;
+  const spBaseY = TerrainEngine.getHeight(spx, spz);
+  const silverGraniteMat = createTexturedStoneMaterial(0x646c75, 0.88, 0.05, 0.2);
+  addPart(g, GEO_CYL, silverGraniteMat, spx, spBaseY + 2.4, spz, 2.3, 4.8, 2.3);
+  addPart(g, GEO_CYL, stdMat(0x3f434a, 0.7, 0.35), spx, spBaseY + 5.05, spz, 1.6, 0.55, 1.6);
+  const silverBeacon = addPart(
+    g,
+    GEO_SPHERE,
+    stdMat(0xffd27d, 0.2, 0.1, 0xf59e0b, 1.5),
+    spx,
+    spBaseY + 5.7,
+    spz,
+    1.15,
+    1.15,
+    1.15
+  );
+  silverBeacon.name = 'silverpeak_beacon_flame';
+
+  // 8. Solhaven Southern Crossroads Welcome Lantern Arch (10, 148)
+  const shx = TerrainEngine.SOLHAVEN_FOUNTAIN_X;
+  const shz = TerrainEngine.SOLHAVEN_FOUNTAIN_Z - 26;
+  const shBaseY = TerrainEngine.getHeight(shx, shz);
+  const warmStoneMat = stdMat(0xb8a384, 0.86);
+  addPart(g, GEO_BOX, warmStoneMat, shx - 3.1, shBaseY + 2.2, shz, 0.9, 4.4, 0.9);
+  addPart(g, GEO_BOX, warmStoneMat, shx + 3.1, shBaseY + 2.2, shz, 0.9, 4.4, 0.9);
+  const solBanner = addPart(g, GEO_BOX, stdMat(0x9a3412, 0.78), shx, shBaseY + 4.35, shz, 7.1, 0.75, 0.68);
+  solBanner.name = 'solhaven_crossroads_arch';
+
   enableShadowHierarchy(g, true, true);
-  waterRibbon.castShadow = false;
-  veridiaRibbon.castShadow = false;
+  mainWaterfall.ribbon.castShadow = false;
+  veridiaWaterfall.ribbon.castShadow = false;
   frostBeacon.castShadow = false;
   lighthouseOrb.castShadow = false;
+  greenheartStone.castShadow = false;
+  silverBeacon.castShadow = false;
   return g;
 }
 
