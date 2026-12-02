@@ -74,7 +74,23 @@ function defaultFurnitureFor(type: BuildingType): string[] {
       return ['Gerbang Batu', 'Pohon Kenangan', 'Batu Nisan'];
     case BuildingType.STARTER_HOUSE:
     case BuildingType.PLAYER_CABIN:
+    case BuildingType.TOWNHOUSE:
       return ['Tempat Tidur', 'Meja Kayu', 'Perapian'];
+    case BuildingType.TOWN_HALL:
+    case BuildingType.CIVIC_HALL:
+      return ['Meja Dewan', 'Peta Wilayah', 'Rak Arsip'];
+    case BuildingType.SCHOOL:
+      return ['Meja Belajar', 'Rak Pustaka', 'Papan Tulis'];
+    case BuildingType.TEMPLE:
+      return ['Altar Suci', 'Lentera Abadi', 'Bangku Doa'];
+    case BuildingType.SHOP:
+    case BuildingType.BAKERY:
+      return ['Meja Dagang', 'Rak Barang', 'Oven Roti'];
+    case BuildingType.TAVERN:
+      return ['Meja Bar', 'Meja Jamuan', 'Perapian Hangat'];
+    case BuildingType.WAREHOUSE:
+    case BuildingType.MILL:
+      return ['Peti Logistik', 'Mesin Penggiling', 'Karung Gandum'];
     default:
       return ['Lentera Minyak'];
   }

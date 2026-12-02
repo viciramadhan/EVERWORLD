@@ -7,8 +7,8 @@ export const YEAR_DAYS = 120;
 
 export const ECO_GRID_COLS = 12;
 export const ECO_GRID_ROWS = 12;
-export const ECO_CELL_SIZE = 40;
-export const ECO_WORLD_MIN = -240;
+export const ECO_CELL_SIZE = 90;
+export const ECO_WORLD_MIN = -540;
 
 // ============================================================================
 // PHASE 3: PLANT LIFE CYCLE MODELS

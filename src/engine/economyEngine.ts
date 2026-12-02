@@ -21,7 +21,7 @@ export function createRegionalMarketBaseline(reg: SettlementRegion): RegionalMar
   let stoneStock = 12;
   let oreStock = 5;
 
-  if (spec.includes('sunmeadow') || spec.includes('everdale') || spec.includes('pangan')) {
+  if (spec.includes('sunmeadow') || spec.includes('everdale') || spec.includes('dawnhaven') || spec.includes('pangan')) {
     foodStock = 38;
     woodStock = 18;
     stoneStock = 12;
@@ -31,12 +31,12 @@ export function createRegionalMarketBaseline(reg: SettlementRegion): RegionalMar
     woodStock = 36;
     stoneStock = 10;
     oreStock = 4;
-  } else if (spec.includes('ironcrest') || spec.includes('silverpeak') || spec.includes('frostpeak') || spec.includes('tambang')) {
+  } else if (spec.includes('ironcrest') || spec.includes('silverpeak') || spec.includes('frostpeak') || spec.includes('emberhold') || spec.includes('nordwatch') || spec.includes('tambang')) {
     foodStock = 14;
     woodStock = 12;
     stoneStock = 30;
     oreStock = 18;
-  } else if (spec.includes('coralbay') || spec.includes('solhaven') || spec.includes('dagang')) {
+  } else if (spec.includes('coralbay') || spec.includes('solhaven') || spec.includes('westport') || spec.includes('dagang')) {
     foodStock = 28;
     woodStock = 20;
     stoneStock = 16;
@@ -85,6 +85,18 @@ export const EconomyEngine = {
     }
     if (label.includes('Solhaven') || originId === 'reg_solhaven') {
       return { originRegionId: originId, destinationRegionId, food: 4, wood: 2, stone: 1, ore: 0, settlementKey };
+    }
+    if (label.includes('Nordwatch') || originId === 'reg_nordwatch') {
+      return { originRegionId: originId, destinationRegionId, food: 1, wood: 1, stone: 3, ore: 3, settlementKey };
+    }
+    if (label.includes('Westport') || originId === 'reg_westport') {
+      return { originRegionId: originId, destinationRegionId, food: 4, wood: 3, stone: 1, ore: 0, settlementKey };
+    }
+    if (label.includes('Dawnhaven') || originId === 'reg_dawnhaven') {
+      return { originRegionId: originId, destinationRegionId, food: 6, wood: 2, stone: 0, ore: 0, settlementKey };
+    }
+    if (label.includes('Emberhold') || originId === 'reg_emberhold') {
+      return { originRegionId: originId, destinationRegionId, food: 0, wood: 0, stone: 4, ore: 5, settlementKey };
     }
     return { originRegionId: originId, destinationRegionId, food: 2, wood: 1, stone: 0, ore: 0, settlementKey };
   },

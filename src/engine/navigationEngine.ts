@@ -19,7 +19,7 @@ export interface NavigationMetrics {
 
 const CELL_SIZE = 3.0;
 const BASE_MAX_ITERATIONS = 480;
-const MAX_CONTINENTAL_ITERATIONS = 1800;
+const MAX_CONTINENTAL_ITERATIONS = 3200;
 const MAX_CACHE_SIZE = 360;
 
 const DIRS: ReadonlyArray<[number, number, number]> = [
@@ -161,8 +161,9 @@ export const NavigationEngine = {
         if (!onRoad || slope > 1.2) return false;
       }
     }
-    for (let i = 0; i < buildings.length; i++) {
-      if (TerrainEngine.isPointInsideBuilding(wx, wz, buildings[i], buildingMargin)) {
+    const nearby = TerrainEngine.queryNearbyBuildings(wx, wz, 12, buildings);
+    for (let i = 0; i < nearby.length; i++) {
+      if (TerrainEngine.isPointInsideBuilding(wx, wz, nearby[i], buildingMargin)) {
         return false;
       }
     }
@@ -405,8 +406,9 @@ export const NavigationEngine = {
     if (!onBridge && rawY < TerrainEngine.WATER_LEVEL + 0.15) return 9999;
 
     if (!isGoalCell) {
-      for (let i = 0; i < buildings.length; i++) {
-        if (TerrainEngine.isPointInsideBuilding(wx, wz, buildings[i], 0.55)) {
+      const nearby = TerrainEngine.queryNearbyBuildings(wx, wz, 12, buildings);
+      for (let i = 0; i < nearby.length; i++) {
+        if (TerrainEngine.isPointInsideBuilding(wx, wz, nearby[i], 0.55)) {
           return 9999;
         }
       }

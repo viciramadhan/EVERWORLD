@@ -804,8 +804,28 @@ export function buildRoadOrBridgeGroup(
       normals[vIdx + 1] = ny / nLen;
       normals[vIdx + 2] = nz / nLen;
 
-      const cobbleNoise = Math.sin(wx * 1.35 + wz * 1.15) * 0.032 + Math.cos(wx * 0.45 - wz * 0.55) * 0.02;
-      if (c === 2) {
+      const isUrbanAvenue = road.id.startsWith('urban_rd_') || road.width >= 2.8;
+      const cobbleNoise =
+        Math.sin(wx * 1.35 + wz * 1.15) * 0.032 + Math.cos(wx * 0.45 - wz * 0.55) * 0.02;
+      if (isUrbanAvenue) {
+        if (c === 2) {
+          // Dressed cobblestone boulevard carriageway
+          colors[vIdx] = 0.5 + cobbleNoise * 1.1;
+          colors[vIdx + 1] = 0.51 + cobbleNoise * 1.1;
+          colors[vIdx + 2] = 0.54 + cobbleNoise * 1.1;
+        } else if (c === 1 || c === 3) {
+          // Raised warm flagstone sidewalk & stone curb strip
+          positions[vIdx + 1] += 0.055;
+          colors[vIdx] = 0.72 + cobbleNoise * 0.75;
+          colors[vIdx + 1] = 0.69 + cobbleNoise * 0.75;
+          colors[vIdx + 2] = 0.62 + cobbleNoise * 0.7;
+        } else {
+          // Tapered stone curb gutter into urban turf
+          colors[vIdx] = 0.46 + cobbleNoise * 0.65;
+          colors[vIdx + 1] = 0.45 + cobbleNoise * 0.65;
+          colors[vIdx + 2] = 0.42 + cobbleNoise * 0.6;
+        }
+      } else if (c === 2) {
         // Center packed gravel/sandstone crown
         colors[vIdx] = 0.62 + cobbleNoise;
         colors[vIdx + 1] = 0.56 + cobbleNoise;
@@ -1432,6 +1452,271 @@ export function buildBuildingGroup(
         addPart(g, GEO_BOX, darkStone, 0, 0.3, -d * 0.35, 1.1, 0.6, 1.1);
         addPart(g, GEO_BOX, stoneMat, 0, 1.3, -d * 0.35, 0.55, 1.6, 0.55);
       }
+      break;
+    }
+
+    case BuildingType.TOWNHOUSE: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.2, 0.02, 0.2, w + 0.6, 0.04, d + 0.6);
+      const variant = Math.abs(Math.round(bld.x * 7 + bld.z * 13)) % 4;
+      const wallPalette = [0xeae0cc, 0xdfd1bb, 0xd8dce0, 0xe7d6c1];
+      const roofPalette = [0x8b4434, 0x455666, 0x6b4734, 0x3b5949];
+      const stonePlinthMat = createTexturedStoneMaterial(0x74777c, 0.9, 0.04, 0.16);
+      const wallMat = stdMat(wallPalette[variant], 0.84);
+      const timberMat = stdMat(0x523824, 0.82);
+      const roofMat = stdMat(roofPalette[variant], 0.78);
+      const winMat = stdMat(
+        isNight ? 0xffe49c : 0x6c8da6,
+        0.25,
+        0.15,
+        isNight ? 0xffb347 : 0x000000,
+        isNight ? 1.05 : 0
+      );
+      // Grounded stone plinth + 1st floor + slightly overhanging 2nd story
+      addPart(g, GEO_BOX, stonePlinthMat, 0, 0.3, 0, w + 0.25, 0.8, d + 0.25);
+      addPart(g, GEO_BOX, wallMat, 0, 1.55, 0, w * 0.94, 1.8, d * 0.92);
+      addPart(g, GEO_BOX, timberMat, 0, 2.48, 0, w * 1.02, 0.16, d * 1.0);
+      addPart(g, GEO_BOX, wallMat, 0, 3.38, 0, w * 1.0, 1.68, d * 0.98);
+      addPart(g, GEO_ROOF, roofMat, 0, 4.22, 0, w + 0.35, 1.55, d + 0.35);
+      // Brick chimney
+      addPart(g, GEO_BOX, stdMat(0x7b4c3d, 0.88), w * 0.28, 4.95, -d * 0.2, 0.52, 1.35, 0.52);
+      // Door + step + glowing 1st & 2nd floor windows
+      addPart(g, GEO_BOX, stonePlinthMat, 0, 0.18, d * 0.52, 1.15, 0.36, 0.45);
+      addPart(g, GEO_BOX, timberMat, 0, 1.32, d * 0.47, 0.92, 1.48, 0.12);
+      addPart(g, GEO_BOX, winMat, -w * 0.28, 1.55, d * 0.47, 0.68, 0.72, 0.08);
+      addPart(g, GEO_BOX, winMat, w * 0.28, 1.55, d * 0.47, 0.68, 0.72, 0.08);
+      addPart(g, GEO_BOX, winMat, -w * 0.26, 3.4, d * 0.5, 0.72, 0.78, 0.08);
+      addPart(g, GEO_BOX, winMat, w * 0.26, 3.4, d * 0.5, 0.72, 0.78, 0.08);
+      break;
+    }
+
+    case BuildingType.SHOP: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.2, 0.02, 0.2, w + 0.6, 0.04, d + 0.6);
+      const awningColors = [0xb93c36, 0x2f6a99, 0x2e7d57, 0xc7852b];
+      const awningHex = awningColors[Math.abs(Math.round(bld.x * 5 + bld.z * 11)) % awningColors.length];
+      const stoneMat = createTexturedStoneMaterial(0x7d7e80, 0.88, 0.04, 0.16);
+      const wallMat = stdMat(0xf0e4ce, 0.84);
+      const woodMat = stdMat(0x5b3c24, 0.82);
+      const winMat = stdMat(
+        isNight ? 0xffe6a6 : 0x7ca2bd,
+        0.22,
+        0.15,
+        isNight ? 0xffb84d : 0x000000,
+        isNight ? 1.15 : 0
+      );
+      addPart(g, GEO_BOX, stoneMat, 0, 0.26, 0, w + 0.22, 0.72, d + 0.22);
+      addPart(g, GEO_BOX, wallMat, 0, 1.75, 0, w * 0.96, 2.35, d * 0.94);
+      addPart(g, GEO_ROOF, stdMat(0x6b4735, 0.8), 0, 2.92, 0, w + 0.3, 1.35, d + 0.3);
+      // Storefront striped canopy awning & display sill
+      addPart(g, GEO_BOX, stdMat(awningHex, 0.74), 0, 2.32, d * 0.62, w * 0.92, 0.18, 0.95, 18, 0, 0);
+      addPart(g, GEO_BOX, stdMat(0xf7f1e3, 0.78), 0, 2.35, d * 0.64, w * 0.28, 0.19, 0.92, 18, 0, 0);
+      addPart(g, GEO_BOX, woodMat, -w * 0.26, 1.25, d * 0.48, 0.92, 1.48, 0.12);
+      addPart(g, GEO_BOX, winMat, w * 0.18, 1.48, d * 0.48, 1.45, 0.98, 0.1);
+      addPart(g, GEO_BOX, woodMat, w * 0.18, 0.92, d * 0.56, 1.55, 0.18, 0.36);
+      // Hanging merchant signboard
+      addPart(g, GEO_BOX, stdMat(0xd4a44a, 0.65, 0.2), -w * 0.42, 2.75, d * 0.58, 0.62, 0.48, 0.08);
+      break;
+    }
+
+    case BuildingType.BAKERY: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.2, 0.02, 0.2, w + 0.6, 0.04, d + 0.6);
+      const brickMat = createTexturedStoneMaterial(0x9a5d46, 0.88, 0.04, 0.18);
+      const plasterMat = stdMat(0xf4e6cc, 0.84);
+      const woodMat = stdMat(0x5e3d24, 0.84);
+      const ovenGlow = stdMat(0xffd07a, 0.25, 0.08, 0xff8c2b, isNight ? 1.3 : 0.75);
+      addPart(g, GEO_BOX, brickMat, 0, 0.3, 0, w + 0.2, 0.78, d + 0.2);
+      addPart(g, GEO_BOX, plasterMat, 0, 1.72, 0, w * 0.94, 2.2, d * 0.94);
+      addPart(g, GEO_ROOF, stdMat(0x9e4b34, 0.78), 0, 2.82, 0, w + 0.3, 1.38, d + 0.3);
+      // Side brick bread-oven dome & tall chimney
+      addPart(g, GEO_BOX, brickMat, w * 0.52, 1.2, -d * 0.08, 0.95, 1.4, 1.4);
+      addPart(g, GEO_BOX, brickMat, w * 0.52, 2.95, -d * 0.08, 0.56, 2.4, 0.56);
+      // Warm cream/ochre bakery awning & glowing window
+      addPart(g, GEO_BOX, stdMat(0xd4963f, 0.74), 0, 2.26, d * 0.6, w * 0.86, 0.16, 0.86, 16, 0, 0);
+      addPart(g, GEO_BOX, woodMat, -w * 0.24, 1.25, d * 0.48, 0.9, 1.48, 0.12);
+      addPart(g, GEO_BOX, ovenGlow, w * 0.2, 1.48, d * 0.48, 1.25, 0.88, 0.1);
+      break;
+    }
+
+    case BuildingType.TAVERN: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.7, 0.04, d + 0.7);
+      const stoneMat = createTexturedStoneMaterial(0x6d7076, 0.9, 0.04, 0.18);
+      const wallMat = stdMat(0xe3d1b3, 0.84);
+      const timberMat = stdMat(0x472d1c, 0.82);
+      const roofMat = stdMat(0x6a372a, 0.78);
+      const warmWin = stdMat(
+        isNight ? 0xffd984 : 0x7d94a8,
+        0.22,
+        0.12,
+        isNight ? 0xff9f38 : 0x000000,
+        isNight ? 1.25 : 0.15
+      );
+      addPart(g, GEO_BOX, stoneMat, 0, 0.32, 0, w + 0.3, 0.82, d + 0.3);
+      addPart(g, GEO_BOX, wallMat, 0, 1.72, 0, w * 0.96, 2.1, d * 0.92);
+      addPart(g, GEO_BOX, timberMat, 0, 2.8, 0, w * 1.04, 0.18, d * 1.0);
+      addPart(g, GEO_BOX, wallMat, 0, 3.68, 0, w * 1.02, 1.65, d * 0.98);
+      addPart(g, GEO_ROOF, roofMat, 0, 4.5, 0, w + 0.45, 1.68, d + 0.45);
+      // Heavy stone hearth chimney
+      addPart(g, GEO_BOX, stoneMat, -w * 0.42, 3.4, -d * 0.18, 0.82, 4.9, 0.82);
+      // Covered tavern porch, lantern, wide double door & bay windows
+      addPart(g, GEO_BOX, timberMat, 0, 2.48, d * 0.62, w * 0.78, 0.16, 0.9, 12, 0, 0);
+      addPart(g, GEO_BOX, timberMat, 0, 1.35, d * 0.47, 1.28, 1.58, 0.14);
+      addPart(g, GEO_BOX, warmWin, -w * 0.32, 1.52, d * 0.48, 0.92, 0.88, 0.1);
+      addPart(g, GEO_BOX, warmWin, w * 0.32, 1.52, d * 0.48, 0.92, 0.88, 0.1);
+      addPart(g, GEO_BOX, warmWin, -w * 0.24, 3.68, d * 0.5, 0.82, 0.8, 0.08);
+      addPart(g, GEO_BOX, warmWin, w * 0.24, 3.68, d * 0.5, 0.82, 0.8, 0.08);
+      addPart(g, GEO_CYL, stdMat(0x7c502c, 0.84), w * 0.44, 0.62, d * 0.58, 0.42, 0.72, 0.42);
+      break;
+    }
+
+    case BuildingType.TOWN_HALL: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.3, 0.02, 0.3, w + 0.9, 0.04, d + 0.9);
+      const marbleMat = createTexturedStoneMaterial(0xd8d3c8, 0.82, 0.05, 0.14);
+      const plinthMat = createTexturedStoneMaterial(0x888b92, 0.88, 0.04, 0.16);
+      const roofMat = stdMat(0x364a63, 0.74, 0.08);
+      const goldMat = stdMat(0xdca944, 0.38, 0.55);
+      const winMat = stdMat(
+        isNight ? 0xffe8a8 : 0x6f93b0,
+        0.22,
+        0.18,
+        isNight ? 0xffb84d : 0x000000,
+        isNight ? 1.15 : 0
+      );
+      // Grand stepped civic terrace & main hall body
+      addPart(g, GEO_BOX, plinthMat, 0, 0.32, 0, w + 0.45, 0.88, d + 0.45);
+      addPart(g, GEO_BOX, marbleMat, 0, 2.35, 0, w * 0.96, 3.35, d * 0.88);
+      addPart(g, GEO_ROOF, roofMat, 0, 4.02, 0, w + 0.4, 1.85, d + 0.3);
+      // 4 Classical front portico columns & pediment
+      for (const cx of [-w * 0.34, -w * 0.12, w * 0.12, w * 0.34]) {
+        addPart(g, GEO_CYL, marbleMat, cx, 2.2, d * 0.48, 0.36, 3.1, 0.36);
+      }
+      addPart(g, GEO_BOX, marbleMat, 0, 3.85, d * 0.48, w * 0.82, 0.34, 0.85);
+      // Central civic clock/bell tower & golden spire
+      addPart(g, GEO_BOX, marbleMat, 0, 5.45, 0, 1.85, 2.15, 1.85);
+      addPart(g, GEO_CYL, goldMat, 0, 5.55, 0.95, 0.82, 0.12, 0.82, 90, 0, 0);
+      addPart(g, GEO_CONE, roofMat, 0, 7.15, 0, 2.15, 1.5, 2.15);
+      addPart(g, GEO_SPHERE, goldMat, 0, 7.98, 0, 0.34, 0.34, 0.34);
+      // Tall civic windows & ceremonial doorway
+      addPart(g, GEO_BOX, stdMat(0x4b311e, 0.8), 0, 1.65, d * 0.44, 1.45, 2.0, 0.14);
+      for (const wx of [-w * 0.28, w * 0.28]) {
+        addPart(g, GEO_BOX, winMat, wx, 2.45, d * 0.45, 0.82, 1.32, 0.08);
+      }
+      break;
+    }
+
+    case BuildingType.SCHOOL: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.8, 0.04, d + 0.8);
+      const baseMat = createTexturedStoneMaterial(0x7c8188, 0.88, 0.04, 0.16);
+      const wallMat = stdMat(0xeadcc5, 0.84);
+      const roofMat = stdMat(0x3a6354, 0.78);
+      const woodMat = stdMat(0x5a3b24, 0.82);
+      const winMat = stdMat(
+        isNight ? 0xffe6a0 : 0x7ea5bf,
+        0.22,
+        0.15,
+        isNight ? 0xffbb52 : 0x000000,
+        isNight ? 1.05 : 0
+      );
+      addPart(g, GEO_BOX, baseMat, 0, 0.28, 0, w + 0.3, 0.76, d + 0.3);
+      addPart(g, GEO_BOX, wallMat, 0, 2.0, 0, w * 0.96, 2.8, d * 0.92);
+      addPart(g, GEO_ROOF, roofMat, 0, 3.4, 0, w + 0.35, 1.6, d + 0.35);
+      // Schoolhouse bell cupola turret
+      addPart(g, GEO_BOX, wallMat, 0, 4.65, d * 0.12, 1.25, 1.15, 1.25);
+      addPart(g, GEO_CONE, roofMat, 0, 5.65, d * 0.12, 1.55, 1.05, 1.55);
+      addPart(g, GEO_CYL, stdMat(0xd4a442, 0.35, 0.6), 0, 4.65, d * 0.12, 0.42, 0.48, 0.42);
+      // Entrance steps, double doors & tall classroom windows
+      addPart(g, GEO_BOX, baseMat, 0, 0.2, d * 0.56, 2.0, 0.38, 0.65);
+      addPart(g, GEO_BOX, woodMat, 0, 1.48, d * 0.47, 1.25, 1.72, 0.12);
+      for (const wx of [-w * 0.34, -w * 0.18, w * 0.18, w * 0.34]) {
+        addPart(g, GEO_BOX, winMat, wx, 2.05, d * 0.47, 0.68, 1.15, 0.08);
+      }
+      break;
+    }
+
+    case BuildingType.TEMPLE: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.3, 0.02, 0.3, w + 0.9, 0.04, d + 0.9);
+      const stoneMat = createTexturedStoneMaterial(0xd7d1c3, 0.84, 0.04, 0.15);
+      const plinthMat = createTexturedStoneMaterial(0x9a958b, 0.88, 0.04, 0.18);
+      const domeMat = stdMat(0xcfa14b, 0.36, 0.45);
+      const roseGlow = stdMat(
+        isNight ? 0xffe9a3 : 0x8cc9e8,
+        0.2,
+        0.15,
+        isNight ? 0xffc864 : 0x4fa3d1,
+        isNight ? 1.35 : 0.4
+      );
+      // Stepped sanctuary terrace & nave
+      addPart(g, GEO_BOX, plinthMat, 0, 0.34, 0, w + 0.4, 0.9, d + 0.4);
+      addPart(g, GEO_BOX, stoneMat, 0, 2.45, 0, w * 0.86, 3.5, d * 0.88);
+      // Sanctuary vaulted dome & spire finial
+      addPart(g, GEO_CYL, stoneMat, 0, 4.55, 0, w * 0.58, 0.95, w * 0.58);
+      addPart(g, GEO_SPHERE, domeMat, 0, 5.45, 0, w * 0.56, 2.35, w * 0.56);
+      addPart(g, GEO_CYL, domeMat, 0, 7.15, 0, 0.16, 1.25, 0.16);
+      // Flanking sanctuary pillars & stained-glass rose window
+      addPart(g, GEO_CYL, stoneMat, -w * 0.34, 2.25, d * 0.46, 0.42, 3.2, 0.42);
+      addPart(g, GEO_CYL, stoneMat, w * 0.34, 2.25, d * 0.46, 0.42, 3.2, 0.42);
+      addPart(g, GEO_BOX, stdMat(0x523722, 0.82), 0, 1.55, d * 0.45, 1.35, 1.88, 0.14);
+      addPart(g, GEO_CYL, roseGlow, 0, 3.18, d * 0.46, 1.15, 0.12, 1.15, 90, 0, 0);
+      break;
+    }
+
+    case BuildingType.WAREHOUSE: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.7, 0.04, d + 0.7);
+      const stoneMat = createTexturedStoneMaterial(0x6e7178, 0.91, 0.04, 0.18);
+      const plankMat = stdMat(0x7c593a, 0.86);
+      const beamMat = stdMat(0x4b331f, 0.84);
+      const roofMat = stdMat(0x4f555e, 0.82, 0.1);
+      addPart(g, GEO_BOX, stoneMat, 0, 0.36, 0, w + 0.28, 0.92, d + 0.28);
+      addPart(g, GEO_BOX, plankMat, 0, 2.15, 0, w * 0.96, 2.85, d * 0.94);
+      addPart(g, GEO_ROOF, roofMat, 0, 3.58, 0, w + 0.32, 1.48, d + 0.32);
+      // Double industrial cargo doors, loading dock & crates
+      addPart(g, GEO_BOX, beamMat, 0, 1.65, d * 0.48, 2.25, 2.15, 0.14);
+      addPart(g, GEO_BOX, plankMat, 0, 0.32, d * 0.62, 2.8, 0.44, 0.75);
+      addPart(g, GEO_BOX, stdMat(0x9a7144, 0.85), -w * 0.36, 0.68, d * 0.58, 0.78, 0.78, 0.78);
+      addPart(g, GEO_BOX, stdMat(0x886138, 0.85), w * 0.36, 0.62, d * 0.56, 0.68, 0.68, 0.68);
+      break;
+    }
+
+    case BuildingType.MILL: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.7, 0.04, d + 0.7);
+      const stoneMat = createTexturedStoneMaterial(0x767572, 0.9, 0.04, 0.18);
+      const brickMat = createTexturedStoneMaterial(0x8f523e, 0.88, 0.04, 0.18);
+      const woodMat = stdMat(0x5c3e26, 0.84);
+      const roofMat = stdMat(0x4b4f56, 0.82);
+      addPart(g, GEO_BOX, stoneMat, 0, 0.45, 0, w + 0.25, 1.05, d + 0.25);
+      addPart(g, GEO_BOX, brickMat, 0, 2.2, 0, w * 0.92, 2.65, d * 0.9);
+      addPart(g, GEO_ROOF, roofMat, 0, 3.52, 0, w + 0.3, 1.42, d + 0.3);
+      // Tall industrial foundry/mill smokestack
+      addPart(g, GEO_CYL, brickMat, -w * 0.36, 3.85, -d * 0.28, 0.88, 5.4, 0.88);
+      addPart(g, GEO_CYL, stoneMat, -w * 0.36, 6.6, -d * 0.28, 1.02, 0.28, 1.02);
+      // Side wooden mill wheel assembly
+      addPart(g, GEO_CYL, woodMat, w * 0.54, 1.75, 0, 2.15, 0.32, 2.15, 0, 0, 90);
+      addPart(g, GEO_BOX, woodMat, 0, 1.42, d * 0.46, 1.28, 1.75, 0.12);
+      break;
+    }
+
+    case BuildingType.CIVIC_HALL: {
+      if (enableShadows) addPart(g, GEO_BOX, shadowMat, 0.25, 0.02, 0.25, w + 0.75, 0.04, d + 0.75);
+      const stoneMat = createTexturedStoneMaterial(0xc8c0b0, 0.84, 0.04, 0.15);
+      const plinthMat = createTexturedStoneMaterial(0x7c7f85, 0.88, 0.04, 0.16);
+      const roofMat = stdMat(0x5c3b4a, 0.78);
+      const woodMat = stdMat(0x513521, 0.82);
+      const winMat = stdMat(
+        isNight ? 0xffe49c : 0x7398b5,
+        0.22,
+        0.15,
+        isNight ? 0xffb347 : 0x000000,
+        isNight ? 1.15 : 0
+      );
+      addPart(g, GEO_BOX, plinthMat, 0, 0.3, 0, w + 0.3, 0.8, d + 0.3);
+      addPart(g, GEO_BOX, stoneMat, 0, 2.08, 0, w * 0.96, 2.95, d * 0.92);
+      addPart(g, GEO_ROOF, roofMat, 0, 3.56, 0, w + 0.38, 1.55, d + 0.38);
+      addPart(g, GEO_BOX, woodMat, 0, 1.5, d * 0.47, 1.36, 1.8, 0.14);
+      addPart(g, GEO_BOX, winMat, -w * 0.3, 2.15, d * 0.47, 0.82, 1.15, 0.08);
+      addPart(g, GEO_BOX, winMat, w * 0.3, 2.15, d * 0.47, 0.82, 1.15, 0.08);
+      // Hanging guild/community banners
+      const bannerL = addPart(g, GEO_BOX, stdMat(0x2d6d8e, 0.72), -w * 0.16, 2.4, d * 0.5, 0.38, 1.15, 0.05);
+      const bannerR = addPart(g, GEO_BOX, stdMat(0xc78932, 0.72), w * 0.16, 2.4, d * 0.5, 0.38, 1.15, 0.05);
+      bannerL.name = 'wind_banner';
+      bannerR.name = 'wind_banner';
       break;
     }
 
@@ -2561,6 +2846,74 @@ export function buildLandmarksGroup(): THREE.Group {
   const solBanner = addPart(g, GEO_BOX, stdMat(0x9a3412, 0.78), shx, shBaseY + 4.35, shz, 7.1, 0.75, 0.68);
   solBanner.name = 'solhaven_crossroads_arch';
 
+  // 9. Nordwatch Northern Alpine Citadel Beacon (0, -360)
+  const nwx = TerrainEngine.NORDWATCH_CITADEL_X;
+  const nwz = TerrainEngine.NORDWATCH_CITADEL_Z;
+  const nwBaseY = TerrainEngine.getHeight(nwx, nwz);
+  addPart(g, GEO_CYL, silverGraniteMat, nwx, nwBaseY + 3.4, nwz, 2.6, 6.8, 2.6);
+  addPart(g, GEO_CYL, stdMat(0x3a4859, 0.72, 0.25), nwx, nwBaseY + 7.1, nwz, 3.0, 0.55, 3.0);
+  const nordBeacon = addPart(
+    g,
+    GEO_SPHERE,
+    stdMat(0x9be2ff, 0.18, 0.12, 0x38bdf8, 1.65),
+    nwx,
+    nwBaseY + 7.9,
+    nwz,
+    1.35,
+    1.35,
+    1.35
+  );
+  nordBeacon.name = 'nordwatch_citadel_beacon';
+
+  // 10. Westport Grand Harbor Lighthouse (-365, 195)
+  const wpx = TerrainEngine.WESTPORT_HARBOR_X;
+  const wpz = TerrainEngine.WESTPORT_HARBOR_Z;
+  const wpBaseY = TerrainEngine.getHeight(wpx, wpz);
+  addPart(g, GEO_CYL, stdMat(0xede6d8, 0.82), wpx, wpBaseY + 3.2, wpz, 2.4, 6.4, 2.4);
+  addPart(g, GEO_CYL, stdMat(0xb93832, 0.8), wpx, wpBaseY + 6.9, wpz, 2.05, 1.8, 2.05);
+  addPart(g, GEO_CONE, stdMat(0x9a2c26, 0.78), wpx, wpBaseY + 9.2, wpz, 2.55, 1.85, 2.55);
+  const westBeacon = addPart(
+    g,
+    GEO_SPHERE,
+    stdMat(0xfff1a6, 0.15, 0.1, 0xffbe3b, 1.65),
+    wpx,
+    wpBaseY + 8.2,
+    wpz,
+    1.25,
+    1.25,
+    1.25
+  );
+  westBeacon.name = 'westport_harbor_beacon';
+
+  // 11. Dawnhaven Golden Sun Triumphal Arch (355, 220)
+  const dhx = TerrainEngine.DAWNHAVEN_PLAZA_X;
+  const dhz = TerrainEngine.DAWNHAVEN_PLAZA_Z;
+  const dhBaseY = TerrainEngine.getHeight(dhx, dhz);
+  addPart(g, GEO_BOX, warmStoneMat, dhx - 3.0, dhBaseY + 2.6, dhz, 1.05, 5.2, 1.05);
+  addPart(g, GEO_BOX, warmStoneMat, dhx + 3.0, dhBaseY + 2.6, dhz, 1.05, 5.2, 1.05);
+  addPart(g, GEO_BOX, warmStoneMat, dhx, dhBaseY + 5.2, dhz, 7.4, 0.95, 1.15);
+  addPart(g, GEO_SPHERE, stdMat(0xf5c34c, 0.28, 0.45, 0xd99b26, 0.65), dhx, dhBaseY + 6.15, dhz, 0.9, 0.9, 0.9);
+
+  // 12. Emberhold Foundry Arch & Molten Brazier (370, -250)
+  const ehx = TerrainEngine.EMBERHOLD_FORGE_X;
+  const ehz = TerrainEngine.EMBERHOLD_FORGE_Z;
+  const ehBaseY = TerrainEngine.getHeight(ehx, ehz);
+  const basaltMat = createTexturedStoneMaterial(0x474a50, 0.9, 0.12, 0.22);
+  addPart(g, GEO_CYL, basaltMat, ehx, ehBaseY + 2.8, ehz, 2.5, 5.6, 2.5);
+  addPart(g, GEO_CYL, stdMat(0x3a3533, 0.65, 0.4), ehx, ehBaseY + 5.8, ehz, 2.0, 0.5, 2.0);
+  const emberBeacon = addPart(
+    g,
+    GEO_SPHERE,
+    stdMat(0xff9f45, 0.18, 0.1, 0xff5a1f, 1.75),
+    ehx,
+    ehBaseY + 6.55,
+    ehz,
+    1.3,
+    1.3,
+    1.3
+  );
+  emberBeacon.name = 'emberhold_foundry_beacon';
+
   enableShadowHierarchy(g, true, true);
   mainWaterfall.ribbon.castShadow = false;
   veridiaWaterfall.ribbon.castShadow = false;
@@ -2568,6 +2921,9 @@ export function buildLandmarksGroup(): THREE.Group {
   lighthouseOrb.castShadow = false;
   greenheartStone.castShadow = false;
   silverBeacon.castShadow = false;
+  nordBeacon.castShadow = false;
+  westBeacon.castShadow = false;
+  emberBeacon.castShadow = false;
   return g;
 }
 

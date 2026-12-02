@@ -7,6 +7,7 @@ import {
   OfflineSimulationSummary,
   ResourceItem,
   WorldSheet,
+  isRealPhysicalBuilding,
 } from '../model/worldModels';
 import { ECO_GRID_COLS, ECO_GRID_ROWS } from '../model/lifeModels';
 import { createRegionalMarketBaseline } from '../engine/economyEngine';
@@ -35,7 +36,7 @@ const ROLLING_SNAPSHOT_KEYS = [
 const ROLLING_SNAPSHOT_META_KEY = 'everworld_world_snap_meta';
 const ARCHITECT_LOG_KEY = 'everworld_world_architect';
 const ARCHITECT_LOG_BAK_KEY = 'everworld_world_architect_bak';
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 const MAX_OFFLINE_GAME_HOURS = 24;
 const REAL_SECONDS_PER_OFFLINE_GAME_HOUR = 30;
@@ -369,30 +370,55 @@ export const SaveRepository = {
     let rawNpcs = raw.npcs || [];
     let quests = raw.quests || [];
 
-    // Non-destructive frontier expansion merge for legacy saves (v1..v8 -> v9):
-    // Appends missing frontier regions, buildings, roads, NPCs, and quests without overwriting player progress.
+    // Non-destructive mega-world expansion merge for legacy saves (v1..v9 -> v10):
+    // Appends missing frontier & outer-continent regions, 100+ urban buildings per region, roads, NPCs, and quests.
     const existingRegionIds = new Set(regions.map((r) => r.id));
-    const frontierRegionIds = ['reg_greenheart', 'reg_silverpeak', 'reg_solhaven'];
-    const missingFrontierIds = frontierRegionIds.filter((id) => !existingRegionIds.has(id));
-    if (missingFrontierIds.length > 0 && raw.worldConfig) {
+    const expansionRegionIds = [
+      'reg_greenheart',
+      'reg_silverpeak',
+      'reg_solhaven',
+      'reg_nordwatch',
+      'reg_westport',
+      'reg_dawnhaven',
+      'reg_emberhold',
+    ];
+    const missingExpansionIds = expansionRegionIds.filter((id) => !existingRegionIds.has(id));
+    const hasUnderpopulatedRegion = regions.some((reg) => {
+      let count = 0;
+      for (let i = 0; i < buildings.length; i++) {
+        if (buildings[i].regionId === reg.id && isRealPhysicalBuilding(buildings[i].type)) {
+          count++;
+        }
+      }
+      return count < 100;
+    });
+
+    if ((missingExpansionIds.length > 0 || hasUnderpopulatedRegion) && raw.worldConfig) {
       const baseline = WorldSimulationFactory.createExpansionBaseline(raw.worldConfig, raw.time);
-      const missingSet = new Set(missingFrontierIds);
+      const missingSet = new Set(missingExpansionIds);
 
-      const newRegions = baseline.regions.filter((r) => missingSet.has(r.id));
-      regions = [...regions, ...newRegions];
-
-      const existingBldIds = new Set(buildings.map((b) => b.id));
-      const newBuildings = baseline.buildings.filter(
-        (b) =>
-          missingSet.has(b.regionId) &&
-          !existingBldIds.has(b.id) &&
-          !buildings.some((ex) => Math.hypot(ex.x - b.x, ex.z - b.z) < 4.5)
-      );
-      buildings = [...buildings, ...newBuildings];
+      if (missingExpansionIds.length > 0) {
+        const newRegions = baseline.regions.filter((r) => missingSet.has(r.id));
+        regions = [...regions, ...newRegions];
+      }
 
       const existingRoadIds = new Set(roads.map((r) => r.id));
       const newRoads = baseline.roads.filter((r) => !existingRoadIds.has(r.id));
-      roads = [...roads, ...newRoads];
+      if (newRoads.length > 0) {
+        roads = [...roads, ...newRoads];
+      }
+
+      const existingBldIds = new Set(buildings.map((b) => b.id));
+      const mergedBuildings = [...buildings];
+      for (let i = 0; i < baseline.buildings.length; i++) {
+        const b = baseline.buildings[i];
+        if (existingBldIds.has(b.id)) continue;
+        const nearby = TerrainEngine.queryNearbyBuildings(b.x, b.z, 12, mergedBuildings);
+        if (nearby.some((ex) => Math.hypot(ex.x - b.x, ex.z - b.z) < 4.5)) continue;
+        existingBldIds.add(b.id);
+        mergedBuildings.push(b);
+      }
+      buildings = mergedBuildings;
 
       const mergedBldIds = new Set(buildings.map((b) => b.id));
       const existingNpcIds = new Set(rawNpcs.map((n) => n.id));
@@ -402,17 +428,26 @@ export const SaveRepository = {
           !existingNpcIds.has(n.id) &&
           mergedBldIds.has(n.homeBuildingId)
       );
-      rawNpcs = [...rawNpcs, ...newNpcs];
+      if (newNpcs.length > 0) {
+        rawNpcs = [...rawNpcs, ...newNpcs];
+      }
 
       const existingQuestIds = new Set(quests.map((q) => q.id));
+      const expansionQuestIds = new Set([
+        'q_visit_greenheart',
+        'q_visit_silverpeak',
+        'q_visit_solhaven',
+        'q_visit_nordwatch',
+        'q_visit_westport',
+        'q_visit_dawnhaven',
+        'q_visit_emberhold',
+      ]);
       const newQuests = baseline.quests.filter(
-        (q) =>
-          (q.id === 'q_visit_greenheart' ||
-            q.id === 'q_visit_silverpeak' ||
-            q.id === 'q_visit_solhaven') &&
-          !existingQuestIds.has(q.id)
+        (q) => expansionQuestIds.has(q.id) && !existingQuestIds.has(q.id)
       );
-      quests = [...quests, ...newQuests];
+      if (newQuests.length > 0) {
+        quests = [...quests, ...newQuests];
+      }
     }
 
     const validBuildingIds = new Set(buildings.map((b) => b.id));
@@ -428,7 +463,8 @@ export const SaveRepository = {
           movementState: 'INDOORS' as const,
         };
       }
-      const trapped = buildings.find((b) =>
+      const nearbyBlds = TerrainEngine.queryNearbyBuildings(npc.x, npc.z, 12, buildings);
+      const trapped = nearbyBlds.find((b) =>
         TerrainEngine.isPointInsideBuilding(npc.x, npc.z, b, 0.2)
       );
       if (!trapped) {
@@ -520,7 +556,8 @@ export const SaveRepository = {
         px = 0;
         pz = 0;
       }
-      const trappedPlayerBld = buildings.find((b) =>
+      const nearbyPlayerBlds = TerrainEngine.queryNearbyBuildings(px, pz, 12, buildings);
+      const trappedPlayerBld = nearbyPlayerBlds.find((b) =>
         TerrainEngine.isPointInsideBuilding(px, pz, b, 0.25)
       );
       if (trappedPlayerBld) {

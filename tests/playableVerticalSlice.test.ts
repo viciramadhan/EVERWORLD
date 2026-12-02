@@ -54,15 +54,15 @@ function installMemoryLocalStorage() {
   return { store, mockStorage };
 }
 
-test('Vertical Slice 1 — Runtime spatial integrity across all 8 regions, bridges, and build bounds', () => {
+test('Vertical Slice 1 — Runtime spatial integrity across all 15 regions, bridges, and build bounds', () => {
   const survivalWorld = WorldSimulationFactory.createNewWorld();
-  assert.equal(survivalWorld.regions.length, 10, 'Survival world should contain 10 core, outer & frontier settlements');
+  assert.equal(survivalWorld.regions.length, 14, 'Survival world should contain 14 core, frontier & outer regions');
 
   const world = WorldSimulationFactory.createNewWorld({
     ...createDefaultWorldConfig(),
     worldType: WorldType.FANTASY,
   });
-  assert.equal(world.regions.length, 11, 'Fantasy world should contain all 11 settlements/regions');
+  assert.equal(world.regions.length, 15, 'Fantasy world should contain all 15 settlements/regions');
 
   // Every region has finite terrain height, valid chunk coordinates, and at least one building
   for (const reg of world.regions) {

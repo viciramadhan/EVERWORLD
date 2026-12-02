@@ -2913,7 +2913,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           nextZ = Math.max(TerrainEngine.WORLD_MIN, Math.min(TerrainEngine.WORLD_MAX, p.z + moveZ));
 
           const collidesAt = (cx: number, cz: number): boolean => {
-            if (prev.buildings.some((b) => TerrainEngine.isPointInsideBuilding(cx, cz, b, 0.05))) {
+            const nearbyBlds = TerrainEngine.queryNearbyBuildings(cx, cz, 12, prev.buildings);
+            if (nearbyBlds.some((b) => TerrainEngine.isPointInsideBuilding(cx, cz, b, 0.05))) {
               return true;
             }
             if (isPointBlockedByTropicalRuin(cx, cz, 0.22)) {
@@ -3144,6 +3145,10 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             reg_greenheart: 'q_visit_greenheart',
             reg_silverpeak: 'q_visit_silverpeak',
             reg_solhaven: 'q_visit_solhaven',
+            reg_nordwatch: 'q_visit_nordwatch',
+            reg_westport: 'q_visit_westport',
+            reg_dawnhaven: 'q_visit_dawnhaven',
+            reg_emberhold: 'q_visit_emberhold',
           };
           for (const reg of prev.regions) {
             const qid = visitQuestMap[reg.id];

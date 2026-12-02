@@ -17,7 +17,7 @@ import {
   PlayerSkillId,
   SETTLEMENT_TIER_DISPLAY,
 } from '../../model/livingMythosModels';
-import { EverworldUiState } from '../../model/worldModels';
+import { EverworldUiState, isRealPhysicalBuilding } from '../../model/worldModels';
 import { useEverworld } from '../../state/useEverworldStore';
 
 interface WorldMapAndChronicleProps {
@@ -38,8 +38,8 @@ const InteractiveContinentMap: React.FC<{
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const terrainColors = useMemo(() => {
-    const cols = 56;
-    const rows = 56;
+    const cols = 72;
+    const rows = 72;
     const grid: string[][] = [];
     for (let r = 0; r < rows; r++) {
       const row: string[] = [];
@@ -150,11 +150,22 @@ const InteractiveContinentMap: React.FC<{
       ['reg_silverpeak', 'reg_frostpeak'],
       ['reg_solhaven', 'reg_sunmeadow'],
       ['reg_solhaven', 'reg_coralbay'],
+      ['reg_aetherion', 'reg_nordwatch'],
+      ['reg_veridia', 'reg_nordwatch'],
+      ['reg_frostpeak', 'reg_nordwatch'],
+      ['reg_greenheart', 'reg_westport'],
+      ['reg_coralbay', 'reg_westport'],
+      ['reg_sunmeadow', 'reg_dawnhaven'],
+      ['reg_solhaven', 'reg_dawnhaven'],
+      ['reg_silverpeak', 'reg_emberhold'],
+      ['reg_frostpeak', 'reg_emberhold'],
+      ['reg_nordwatch', 'reg_emberhold'],
+      ['reg_dawnhaven', 'reg_emberhold'],
     ];
     ctx.save();
     ctx.setLineDash([7, 5]);
     ctx.strokeStyle = 'rgba(56, 189, 248, 0.5)';
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.6;
     for (const [idA, idB] of tradePairs) {
       const a = regionById.get(idA);
       const b = regionById.get(idB);
@@ -168,7 +179,7 @@ const InteractiveContinentMap: React.FC<{
     }
     ctx.restore();
 
-    // Natural & Ancient Landmarks across the expanded continent
+    // Natural & Ancient Landmarks across the 5x expanded continent
     const waterLandmarks: Array<[number, number]> = [
       [TerrainEngine.WATERFALL_X, TerrainEngine.WATERFALL_Z],
       [TerrainEngine.VERIDIA_WATERFALL_X, TerrainEngine.VERIDIA_WATERFALL_Z],
@@ -178,7 +189,7 @@ const InteractiveContinentMap: React.FC<{
     for (const [lx, lz] of waterLandmarks) {
       const [px, py] = toPx(lx, lz);
       ctx.beginPath();
-      ctx.arc(px, py, 5.2, 0, Math.PI * 2);
+      ctx.arc(px, py, 4.4, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -188,13 +199,17 @@ const InteractiveContinentMap: React.FC<{
       [TerrainEngine.CORALBAY_LIGHTHOUSE_X, TerrainEngine.CORALBAY_LIGHTHOUSE_Z],
       [TerrainEngine.GREENHEART_MONUMENT_X, TerrainEngine.GREENHEART_MONUMENT_Z],
       [TerrainEngine.SILVERPEAK_KEEP_X, TerrainEngine.SILVERPEAK_KEEP_Z],
+      [TerrainEngine.NORDWATCH_CITADEL_X, TerrainEngine.NORDWATCH_CITADEL_Z],
+      [TerrainEngine.WESTPORT_HARBOR_X, TerrainEngine.WESTPORT_HARBOR_Z],
+      [TerrainEngine.DAWNHAVEN_PLAZA_X, TerrainEngine.DAWNHAVEN_PLAZA_Z],
+      [TerrainEngine.EMBERHOLD_FORGE_X, TerrainEngine.EMBERHOLD_FORGE_Z],
     ];
-    ctx.strokeStyle = 'rgba(253, 224, 71, 0.8)';
-    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = 'rgba(253, 224, 71, 0.85)';
+    ctx.lineWidth = 1.8;
     for (const [lx, lz] of monumentLandmarks) {
       const [px, py] = toPx(lx, lz);
       ctx.beginPath();
-      ctx.arc(px, py, 5.5, 0, Math.PI * 2);
+      ctx.arc(px, py, 4.8, 0, Math.PI * 2);
       ctx.stroke();
     }
 
@@ -202,19 +217,17 @@ const InteractiveContinentMap: React.FC<{
     for (const reg of state.regions) {
       const discovered = state.discoveredRegionIds.includes(reg.id);
       const [rx, ry] = toPx(reg.centerX, reg.centerZ);
-      ctx.fillStyle = discovered ? 'rgba(217, 173, 91, 0.32)' : 'rgba(148, 163, 184, 0.14)';
+      ctx.fillStyle = discovered ? 'rgba(217, 173, 91, 0.28)' : 'rgba(148, 163, 184, 0.14)';
       ctx.beginPath();
-      ctx.arc(rx, ry, 20, 0, Math.PI * 2);
+      ctx.arc(rx, ry, 18, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Buildings
-    ctx.fillStyle = '#FBBF24';
+    // Buildings (crisp urban footprint dots scaled for 1,500+ physical structures)
+    ctx.fillStyle = 'rgba(251, 191, 36, 0.9)';
     for (const b of state.buildings) {
       const [bx, by] = toPx(b.x, b.z);
-      ctx.beginPath();
-      ctx.arc(bx, by, 4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(bx - 1.1, by - 1.1, 2.2, 2.2);
     }
 
     // Wildlife
@@ -397,6 +410,9 @@ export const WorldMapAndChronicleContent: React.FC<WorldMapAndChronicleProps> = 
           <div className="space-y-2">
             {state.regions.map((reg) => {
               const discovered = state.discoveredRegionIds.includes(reg.id);
+              const physicalBldCount = state.buildings.filter(
+                (b) => b.regionId === reg.id && isRealPhysicalBuilding(b.type)
+              ).length;
               return (
                 <div
                   key={reg.id}
@@ -413,6 +429,9 @@ export const WorldMapAndChronicleContent: React.FC<WorldMapAndChronicleProps> = 
                         }`}
                       >
                         {discovered ? 'Terjelajahi' : 'Belum Ditemukan'}
+                      </span>
+                      <span className="rounded-md px-1.5 py-0.5 text-[10px] font-mono-tabular bg-[#D9AD5B]/15 text-[#D9AD5B]">
+                        {physicalBldCount} Bangunan
                       </span>
                     </div>
                     <div className="text-xs text-[#AAB8C2]">

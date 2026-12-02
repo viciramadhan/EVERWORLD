@@ -105,21 +105,21 @@ test('glb_manifest.json and biome_manifest.json stay synced with all 96 register
   assert.equal(report.structures.registered, 57);
 });
 
-test('expanded world spans [-240, 240] with 11 dry, non-overlapping settlements and continuous frontier biomes', () => {
-  assert.equal(TerrainEngine.WORLD_MIN, -240);
-  assert.equal(TerrainEngine.WORLD_MAX, 240);
+test('expanded world spans [-540, 540] with 15 dry, non-overlapping settlements and continuous outer biomes', () => {
+  assert.equal(TerrainEngine.WORLD_MIN, -540);
+  assert.equal(TerrainEngine.WORLD_MAX, 540);
   assert.equal(ECO_GRID_COLS, 12);
   assert.equal(ECO_GRID_ROWS, 12);
-  assert.equal(ECO_WORLD_MIN, -240);
+  assert.equal(ECO_WORLD_MIN, -540);
 
   const defaultWorld = WorldSimulationFactory.createNewWorld();
-  assert.equal(defaultWorld.regions.length, 10);
+  assert.equal(defaultWorld.regions.length, 14);
 
   const world = WorldSimulationFactory.createNewWorld({
     ...createDefaultWorldConfig(),
     worldType: WorldType.FANTASY,
   });
-  assert.equal(world.regions.length, 11);
+  assert.equal(world.regions.length, 15);
 
   const regionIds = new Set(world.regions.map((r) => r.id));
   for (const expected of [
@@ -134,6 +134,10 @@ test('expanded world spans [-240, 240] with 11 dry, non-overlapping settlements 
     'reg_greenheart',
     'reg_silverpeak',
     'reg_solhaven',
+    'reg_nordwatch',
+    'reg_westport',
+    'reg_dawnhaven',
+    'reg_emberhold',
   ]) {
     assert.ok(regionIds.has(expected), `Missing settlement region ${expected}`);
   }
@@ -401,27 +405,46 @@ test('frontier landmarks, expansion GLB props, and chunked vegetation stream det
   );
 });
 
-test('non-destructive v8 -> v9 save migration merges frontier expansion without losing legacy player progress', () => {
+test('non-destructive legacy -> v10 save migration merges frontier & mega expansion without losing player progress', () => {
   const fullWorld = WorldSimulationFactory.createNewWorld({
     ...createDefaultWorldConfig(),
     worldType: WorldType.FANTASY,
   });
-  const frontierIds = new Set(['reg_greenheart', 'reg_silverpeak', 'reg_solhaven']);
+  const frontierAndOuterIds = new Set([
+    'reg_greenheart',
+    'reg_silverpeak',
+    'reg_solhaven',
+    'reg_nordwatch',
+    'reg_westport',
+    'reg_dawnhaven',
+    'reg_emberhold',
+  ]);
 
   // Construct a legacy v8 save snapshot with only the 8 old regions, 64 eco cells, and custom player progress
   const legacySave = {
     ...fullWorld,
-    regions: fullWorld.regions.filter((r) => !frontierIds.has(r.id)),
-    buildings: fullWorld.buildings.filter((b) => !frontierIds.has(b.regionId)),
+    regions: fullWorld.regions.filter((r) => !frontierAndOuterIds.has(r.id)),
+    buildings: fullWorld.buildings.filter((b) => !frontierAndOuterIds.has(b.regionId)),
     roads: fullWorld.roads.filter(
-      (r) => !r.id.includes('greenheart') && !r.id.includes('silverpeak') && !r.id.includes('solhaven')
+      (r) =>
+        !r.id.includes('greenheart') &&
+        !r.id.includes('silverpeak') &&
+        !r.id.includes('solhaven') &&
+        !r.id.includes('nordwatch') &&
+        !r.id.includes('westport') &&
+        !r.id.includes('dawnhaven') &&
+        !r.id.includes('emberhold')
     ),
-    npcs: fullWorld.npcs.filter((n) => !frontierIds.has(n.homeRegionId)),
+    npcs: fullWorld.npcs.filter((n) => !frontierAndOuterIds.has(n.homeRegionId)),
     quests: fullWorld.quests.filter(
       (q) =>
         q.id !== 'q_visit_greenheart' &&
         q.id !== 'q_visit_silverpeak' &&
-        q.id !== 'q_visit_solhaven'
+        q.id !== 'q_visit_solhaven' &&
+        q.id !== 'q_visit_nordwatch' &&
+        q.id !== 'q_visit_westport' &&
+        q.id !== 'q_visit_dawnhaven' &&
+        q.id !== 'q_visit_emberhold'
     ),
     lifeSim: fullWorld.lifeSim
       ? { ...fullWorld.lifeSim, cells: fullWorld.lifeSim.cells.slice(0, 64) }
@@ -439,7 +462,7 @@ test('non-destructive v8 -> v9 save migration merges frontier expansion without 
   assert.equal(legacySave.lifeSim?.cells.length, 64);
 
   const migrated = SaveRepository.migrateState(legacySave);
-  assert.equal(migrated.regions.length, 11, 'Migration must append all 3 frontier regions');
+  assert.equal(migrated.regions.length, 15, 'Migration must append all 7 frontier & mega-expansion regions');
   assert.equal(migrated.player.coins, 777, 'Player coins must be preserved untouched');
   assert.equal(migrated.player.xp, 350, 'Player XP must be preserved untouched');
   assert.equal(migrated.player.x, 24, 'Player X position must be preserved');

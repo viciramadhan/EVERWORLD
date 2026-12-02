@@ -426,6 +426,10 @@ export const NpcLifeSimulator = {
       const greenWorkshop = findBuilding(BuildingType.WORKSHOP, 'reg_greenheart');
       const silverForge = findBuilding(BuildingType.FORGE, 'reg_silverpeak');
       const solMarket = findBuilding(BuildingType.MARKET, 'reg_solhaven');
+      const nordMarket = findBuilding(BuildingType.MARKET, 'reg_nordwatch');
+      const westMarket = findBuilding(BuildingType.MARKET, 'reg_westport');
+      const dawnMarket = findBuilding(BuildingType.MARKET, 'reg_dawnhaven');
+      const emberForge = findBuilding(BuildingType.FORGE, 'reg_emberhold');
 
       const builtStops: Array<{ regionId: string; name: string; pos: [number, number] }> = [
         { regionId: 'reg_everdale', name: 'Pasar Everdale', pos: market ? spotOf(market, 0, 1.3) : [18, -10] },
@@ -449,6 +453,18 @@ export const NpcLifeSimulator = {
       }
       if (solMarket) {
         builtStops.push({ regionId: 'reg_solhaven', name: 'Kota Dagang Solhaven', pos: spotOf(solMarket, 0, 1.3) });
+      }
+      if (nordMarket) {
+        builtStops.push({ regionId: 'reg_nordwatch', name: 'Kota Benteng Nordwatch', pos: spotOf(nordMarket, 0, 1.3) });
+      }
+      if (westMarket) {
+        builtStops.push({ regionId: 'reg_westport', name: 'Kota Pelabuhan Westport', pos: spotOf(westMarket, 0, 1.3) });
+      }
+      if (dawnMarket) {
+        builtStops.push({ regionId: 'reg_dawnhaven', name: 'Kota Lembah Dawnhaven', pos: spotOf(dawnMarket, 0, 1.3) });
+      }
+      if (emberForge) {
+        builtStops.push({ regionId: 'reg_emberhold', name: 'Kota Tambang Emberhold', pos: spotOf(emberForge, 0, 1.3) });
       }
       persistentCaravanStopsCache = builtStops;
     }
@@ -1449,7 +1465,8 @@ export const NpcLifeSimulator = {
       }
 
       // Rescue if an outdoor NPC somehow spawned inside a solid building footprint
-      const trappedInside = buildings.find((b) =>
+      const nearbyBlds = TerrainEngine.queryNearbyBuildings(curX, curZ, 12, buildings);
+      const trappedInside = nearbyBlds.find((b) =>
         TerrainEngine.isPointInsideBuilding(curX, curZ, b, 0.2)
       );
       if (trappedInside) {

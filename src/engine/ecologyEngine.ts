@@ -78,7 +78,8 @@ function findValidSpot(
     const z = Math.max(minB, Math.min(maxB, anchorZ + Math.sin(ang) * rad));
     const h = TerrainEngine.getHeight(x, z);
     if (h < TerrainEngine.WATER_LEVEL + 0.45) continue;
-    if (buildings.some((b) => TerrainEngine.isPointInsideBuilding(x, z, b, 1.4))) continue;
+    const nearbyBlds = TerrainEngine.queryNearbyBuildings(x, z, 12, buildings);
+    if (nearbyBlds.some((b) => TerrainEngine.isPointInsideBuilding(x, z, b, 1.4))) continue;
     if (preferredBiomes && preferredBiomes.length > 0 && i < 40) {
       const b = TerrainEngine.getBiome(x, z);
       if (!preferredBiomes.includes(b)) continue;
@@ -117,6 +118,15 @@ export const EcologyEngine = {
       // Settlement Companions near spawn & Everdale well
       { kind: WildlifeKind.HUSKY, count: 1, anchorX: 4, anchorZ: 3, spreadRadius: 6, herdId: null, ownerId: 'hero' },
       { kind: WildlifeKind.SHIBA_INU, count: 2, anchorX: 19, anchorZ: 3, spreadRadius: 10, herdId: null, ownerId: null },
+
+      // Outer-Continent Wildlife Herds (5x Mega World Expansion)
+      { kind: WildlifeKind.STAG, count: 3, anchorX: -95, anchorZ: -330, spreadRadius: 34, herdId: 'herd_nordwatch_stag', preferredBiomes: [TerrainBiome.HIGHLAND, TerrainBiome.MOUNTAIN, TerrainBiome.FOREST] },
+      { kind: WildlifeKind.WOLF, count: 2, anchorX: 120, anchorZ: -410, spreadRadius: 32, herdId: 'pack_nordwatch_wolf', preferredBiomes: [TerrainBiome.MOUNTAIN, TerrainBiome.HIGHLAND] },
+      { kind: WildlifeKind.DEER, count: 4, anchorX: -275, anchorZ: -65, spreadRadius: 42, herdId: 'herd_west_forest_deer', preferredBiomes: [TerrainBiome.FOREST, TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.HORSE, count: 3, anchorX: -390, anchorZ: 105, spreadRadius: 32, herdId: 'herd_westport_horse', preferredBiomes: [TerrainBiome.VALLEY, TerrainBiome.BEACH] },
+      { kind: WildlifeKind.COW, count: 4, anchorX: 315, anchorZ: 315, spreadRadius: 34, herdId: 'herd_dawnhaven_cattle', preferredBiomes: [TerrainBiome.VALLEY] },
+      { kind: WildlifeKind.ALPACA, count: 3, anchorX: 425, anchorZ: 145, spreadRadius: 32, herdId: 'herd_dawnhaven_alpaca', preferredBiomes: [TerrainBiome.VALLEY, TerrainBiome.HIGHLAND] },
+      { kind: WildlifeKind.FOX, count: 3, anchorX: 290, anchorZ: -290, spreadRadius: 38, herdId: 'herd_emberhold_fox', preferredBiomes: [TerrainBiome.HIGHLAND, TerrainBiome.FOREST] },
 
       // Wild Forest, Rainforest (Veridia) & Highland ecosystems
       {
@@ -715,9 +725,10 @@ export const EcologyEngine = {
       const lim = TerrainEngine.WORLD_HALF_EXTENT - 4;
       const isClear = (px: number, pz: number): { ok: boolean; h: number } => {
         const h = TerrainEngine.getHeight(px, pz);
+        const nearbyBlds = TerrainEngine.queryNearbyBuildings(px, pz, 12, buildings);
         const ok =
           h >= TerrainEngine.WATER_LEVEL + 0.15 &&
-          !buildings.some((b) => TerrainEngine.isPointInsideBuilding(px, pz, b, 0.5));
+          !nearbyBlds.some((b) => TerrainEngine.isPointInsideBuilding(px, pz, b, 0.5));
         return { ok, h };
       };
 

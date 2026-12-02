@@ -375,6 +375,26 @@ export enum BuildingType {
   AETHER_SPIRE = 'AETHER_SPIRE',
   CLINIC = 'CLINIC',
   CEMETERY = 'CEMETERY',
+  TOWNHOUSE = 'TOWNHOUSE',
+  SHOP = 'SHOP',
+  TAVERN = 'TAVERN',
+  BAKERY = 'BAKERY',
+  TOWN_HALL = 'TOWN_HALL',
+  SCHOOL = 'SCHOOL',
+  TEMPLE = 'TEMPLE',
+  WAREHOUSE = 'WAREHOUSE',
+  MILL = 'MILL',
+  CIVIC_HALL = 'CIVIC_HALL',
+}
+
+export const DECORATIVE_OR_PROP_BUILDING_TYPES = new Set<BuildingType>([
+  BuildingType.LANTERN_POST,
+  BuildingType.CAMPFIRE,
+  BuildingType.WELL,
+]);
+
+export function isRealPhysicalBuilding(type: BuildingType): boolean {
+  return !DECORATIVE_OR_PROP_BUILDING_TYPES.has(type);
 }
 
 export interface BuildingTypeMeta {
@@ -405,6 +425,16 @@ export const BUILDING_TYPE_META: Record<BuildingType, BuildingTypeMeta> = {
   [BuildingType.AETHER_SPIRE]: { displayName: 'Menara Kristal', width: 5.4, depth: 5.4, woodCost: 12, stoneCost: 16, housingCapacity: 4 },
   [BuildingType.CLINIC]: { displayName: 'Klinik Herbal', width: 5.6, depth: 4.8, woodCost: 9, stoneCost: 6, housingCapacity: 0 },
   [BuildingType.CEMETERY]: { displayName: 'Pemakaman Desa', width: 7.2, depth: 6.8, woodCost: 4, stoneCost: 8, housingCapacity: 0 },
+  [BuildingType.TOWNHOUSE]: { displayName: 'Rumah Kota', width: 4.6, depth: 4.4, woodCost: 10, stoneCost: 6, housingCapacity: 5 },
+  [BuildingType.SHOP]: { displayName: 'Toko Kota', width: 4.8, depth: 4.2, woodCost: 9, stoneCost: 5, housingCapacity: 0 },
+  [BuildingType.TAVERN]: { displayName: 'Restoran & Kedai', width: 5.6, depth: 4.8, woodCost: 12, stoneCost: 8, housingCapacity: 2 },
+  [BuildingType.BAKERY]: { displayName: 'Toko Roti', width: 4.6, depth: 4.2, woodCost: 8, stoneCost: 6, housingCapacity: 0 },
+  [BuildingType.TOWN_HALL]: { displayName: 'Balai Kota', width: 7.2, depth: 6.2, woodCost: 18, stoneCost: 18, housingCapacity: 0 },
+  [BuildingType.SCHOOL]: { displayName: 'Sekolah & Akademi', width: 6.6, depth: 5.2, woodCost: 14, stoneCost: 12, housingCapacity: 0 },
+  [BuildingType.TEMPLE]: { displayName: 'Tempat Ibadah', width: 6.4, depth: 6.4, woodCost: 12, stoneCost: 18, housingCapacity: 0 },
+  [BuildingType.WAREHOUSE]: { displayName: 'Gudang Industri', width: 6.2, depth: 5.2, woodCost: 12, stoneCost: 10, housingCapacity: 0 },
+  [BuildingType.MILL]: { displayName: 'Bengkel & Pabrik', width: 5.8, depth: 5.2, woodCost: 11, stoneCost: 9, housingCapacity: 0 },
+  [BuildingType.CIVIC_HALL]: { displayName: 'Gedung Komunitas', width: 6.2, depth: 5.2, woodCost: 13, stoneCost: 12, housingCapacity: 0 },
 };
 
 export enum ConstructionStage {
@@ -1036,6 +1066,16 @@ const ENTERABLE_TYPES_FOR_HINT = new Set<BuildingType>([
   BuildingType.CLINIC,
   BuildingType.GUARDHOUSE,
   BuildingType.GRANARY,
+  BuildingType.TOWNHOUSE,
+  BuildingType.SHOP,
+  BuildingType.TAVERN,
+  BuildingType.BAKERY,
+  BuildingType.TOWN_HALL,
+  BuildingType.SCHOOL,
+  BuildingType.TEMPLE,
+  BuildingType.WAREHOUSE,
+  BuildingType.MILL,
+  BuildingType.CIVIC_HALL,
 ]);
 
 export function getActiveInteractionHint(state: EverworldUiState): string | null {

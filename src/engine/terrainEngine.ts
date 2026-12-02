@@ -136,18 +136,138 @@ function buildRoadSplineSamples(road: RoadSegment, stepMeters = 0.65): RoadSplin
     };
   });
 
-  if (roadSplineCache.size > 256) {
+  if (roadSplineCache.size > 2048) {
     roadSplineCache.clear();
   }
   roadSplineCache.set(key, samples);
   return samples;
 }
 
+const SPATIAL_CELL_SIZE = 32;
+
+interface BuildingSpatialIndex {
+  count: number;
+  firstRef: Building | undefined;
+  lastRef: Building | undefined;
+  cells: Map<number, Building[]>;
+}
+
+interface RoadSpatialIndex {
+  count: number;
+  firstRef: RoadSegment | undefined;
+  lastRef: RoadSegment | undefined;
+  cells: Map<number, RoadSegment[]>;
+  bridges: RoadSegment[];
+}
+
+const buildingSpatialCache = new WeakMap<Building[], BuildingSpatialIndex>();
+const roadSpatialCache = new WeakMap<RoadSegment[], RoadSpatialIndex>();
+
+function spatialCellKey(cx: number, cz: number): number {
+  return (cx + 1024) * 2048 + (cz + 1024);
+}
+
+function insertBuildingIntoCells(b: Building, cells: Map<number, Building[]>): void {
+  const halfW = getBuildingWidth(b) * 0.5 + 1.0;
+  const halfD = getBuildingDepth(b) * 0.5 + 1.0;
+  const minCx = Math.floor((b.x - halfW) / SPATIAL_CELL_SIZE);
+  const maxCx = Math.floor((b.x + halfW) / SPATIAL_CELL_SIZE);
+  const minCz = Math.floor((b.z - halfD) / SPATIAL_CELL_SIZE);
+  const maxCz = Math.floor((b.z + halfD) / SPATIAL_CELL_SIZE);
+  for (let cx = minCx; cx <= maxCx; cx++) {
+    for (let cz = minCz; cz <= maxCz; cz++) {
+      const k = spatialCellKey(cx, cz);
+      let bucket = cells.get(k);
+      if (!bucket) {
+        bucket = [];
+        cells.set(k, bucket);
+      }
+      bucket.push(b);
+    }
+  }
+}
+
+function getBuildingSpatialIndex(buildings: Building[]): BuildingSpatialIndex {
+  const len = buildings.length;
+  const firstRef = buildings[0];
+  const lastRef = len > 0 ? buildings[len - 1] : undefined;
+  const existing = buildingSpatialCache.get(buildings);
+  if (existing) {
+    if (existing.count === len && existing.firstRef === firstRef && existing.lastRef === lastRef) {
+      return existing;
+    }
+    // Fast O(1) incremental append path (crucial during procedural city generation)
+    if (len > existing.count && existing.firstRef === firstRef) {
+      for (let i = existing.count; i < len; i++) {
+        insertBuildingIntoCells(buildings[i], existing.cells);
+      }
+      existing.count = len;
+      existing.lastRef = lastRef;
+      return existing;
+    }
+  }
+  const cells = new Map<number, Building[]>();
+  for (let i = 0; i < len; i++) {
+    insertBuildingIntoCells(buildings[i], cells);
+  }
+  const fresh: BuildingSpatialIndex = { count: len, firstRef, lastRef, cells };
+  buildingSpatialCache.set(buildings, fresh);
+  return fresh;
+}
+
+function insertRoadIntoCells(r: RoadSegment, cells: Map<number, RoadSegment[]>, bridges: RoadSegment[]): void {
+  if (r.isBridge) bridges.push(r);
+  const pad = r.width + 6;
+  const minCx = Math.floor((Math.min(r.x1, r.x2) - pad) / SPATIAL_CELL_SIZE);
+  const maxCx = Math.floor((Math.max(r.x1, r.x2) + pad) / SPATIAL_CELL_SIZE);
+  const minCz = Math.floor((Math.min(r.z1, r.z2) - pad) / SPATIAL_CELL_SIZE);
+  const maxCz = Math.floor((Math.max(r.z1, r.z2) + pad) / SPATIAL_CELL_SIZE);
+  for (let cx = minCx; cx <= maxCx; cx++) {
+    for (let cz = minCz; cz <= maxCz; cz++) {
+      const k = spatialCellKey(cx, cz);
+      let bucket = cells.get(k);
+      if (!bucket) {
+        bucket = [];
+        cells.set(k, bucket);
+      }
+      bucket.push(r);
+    }
+  }
+}
+
+function getRoadSpatialIndex(roads: RoadSegment[]): RoadSpatialIndex {
+  const len = roads.length;
+  const firstRef = roads[0];
+  const lastRef = len > 0 ? roads[len - 1] : undefined;
+  const existing = roadSpatialCache.get(roads);
+  if (existing) {
+    if (existing.count === len && existing.firstRef === firstRef && existing.lastRef === lastRef) {
+      return existing;
+    }
+    if (len > existing.count && existing.firstRef === firstRef) {
+      for (let i = existing.count; i < len; i++) {
+        insertRoadIntoCells(roads[i], existing.cells, existing.bridges);
+      }
+      existing.count = len;
+      existing.lastRef = lastRef;
+      return existing;
+    }
+  }
+  const cells = new Map<number, RoadSegment[]>();
+  const bridges: RoadSegment[] = [];
+  for (let i = 0; i < len; i++) {
+    insertRoadIntoCells(roads[i], cells, bridges);
+  }
+  const fresh: RoadSpatialIndex = { count: len, firstRef, lastRef, cells, bridges };
+  roadSpatialCache.set(roads, fresh);
+  return fresh;
+}
+
 export const TerrainEngine = {
   CHUNK_SIZE: 128,
-  WORLD_MIN: -240,
-  WORLD_MAX: 240,
-  WORLD_HALF_EXTENT: 240,
+  WORLD_MIN: -540,
+  WORLD_MAX: 540,
+  WORLD_HALF_EXTENT: 540,
   WATER_LEVEL: -2.25,
   VILLAGE_CENTER_X: 18,
   VILLAGE_CENTER_Z: 0,
@@ -167,6 +287,14 @@ export const TerrainEngine = {
   SILVERPEAK_KEEP_Z: -16,
   SOLHAVEN_FOUNTAIN_X: 10,
   SOLHAVEN_FOUNTAIN_Z: 174,
+  NORDWATCH_CITADEL_X: 0,
+  NORDWATCH_CITADEL_Z: -360,
+  WESTPORT_HARBOR_X: -365,
+  WESTPORT_HARBOR_Z: 195,
+  DAWNHAVEN_PLAZA_X: 355,
+  DAWNHAVEN_PLAZA_Z: 220,
+  EMBERHOLD_FORGE_X: 370,
+  EMBERHOLD_FORGE_Z: -250,
   activePreset: EnvironmentPreset.TEMPERATE_VALLEY as EnvironmentPreset,
 
   configure(config: WorldConfig): void {
@@ -175,6 +303,66 @@ export const TerrainEngine = {
 
   getChunkCoords(x: number, z: number): [number, number] {
     return [Math.floor(x / this.CHUNK_SIZE), Math.floor(z / this.CHUNK_SIZE)];
+  },
+
+  queryNearbyBuildings(x: number, z: number, radius: number, buildings: Building[]): Building[] {
+    if (buildings.length === 0) return [];
+    const idx = getBuildingSpatialIndex(buildings);
+    const minCx = Math.floor((x - radius) / SPATIAL_CELL_SIZE);
+    const maxCx = Math.floor((x + radius) / SPATIAL_CELL_SIZE);
+    const minCz = Math.floor((z - radius) / SPATIAL_CELL_SIZE);
+    const maxCz = Math.floor((z + radius) / SPATIAL_CELL_SIZE);
+
+    if (minCx === maxCx && minCz === maxCz) {
+      return idx.cells.get(spatialCellKey(minCx, minCz)) ?? [];
+    }
+
+    const result: Building[] = [];
+    const seen = new Set<string>();
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const bucket = idx.cells.get(spatialCellKey(cx, cz));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const b = bucket[i];
+          if (!seen.has(b.id)) {
+            seen.add(b.id);
+            result.push(b);
+          }
+        }
+      }
+    }
+    return result;
+  },
+
+  queryNearbyRoads(x: number, z: number, radius: number, roads: RoadSegment[]): RoadSegment[] {
+    if (roads.length === 0) return [];
+    const idx = getRoadSpatialIndex(roads);
+    const minCx = Math.floor((x - radius) / SPATIAL_CELL_SIZE);
+    const maxCx = Math.floor((x + radius) / SPATIAL_CELL_SIZE);
+    const minCz = Math.floor((z - radius) / SPATIAL_CELL_SIZE);
+    const maxCz = Math.floor((z + radius) / SPATIAL_CELL_SIZE);
+
+    if (minCx === maxCx && minCz === maxCz) {
+      return idx.cells.get(spatialCellKey(minCx, minCz)) ?? [];
+    }
+
+    const result: RoadSegment[] = [];
+    const seen = new Set<string>();
+    for (let cx = minCx; cx <= maxCx; cx++) {
+      for (let cz = minCz; cz <= maxCz; cz++) {
+        const bucket = idx.cells.get(spatialCellKey(cx, cz));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const r = bucket[i];
+          if (!seen.has(r.id)) {
+            seen.add(r.id);
+            result.push(r);
+          }
+        }
+      }
+    }
+    return result;
   },
 
   getRoadSplineSamples(road: RoadSegment, stepMeters = 0.65): RoadSplineSample[] {
@@ -195,9 +383,12 @@ export const TerrainEngine = {
     const eastRise = x > 34 ? Math.min(9.5, (x - 34) * 0.14 * mountainAmp) : 0;
     const northCliff = z < -36 ? Math.min(12.5, (-36 - z) * 0.28 * mountainAmp) : 0;
 
+    // Main central river fades gently beyond |z| > 220 so far outer regions have their own waterways
+    const mainRiverFade =
+      Math.abs(z) <= 210 ? 1 : Math.max(0, 1 - (Math.abs(z) - 210) / 55);
     const riverCenterX = -20 + Math.sin(z * 0.055) * 6.5;
     const riverDist = Math.abs(x - riverCenterX);
-    const riverCarve = Math.exp(-(riverDist * riverDist) / riverSpread) * 4.6;
+    const riverCarve = Math.exp(-(riverDist * riverDist) / riverSpread) * 4.6 * mainRiverFade;
 
     const lakeDist = Math.hypot(x - 10, z - 44);
     const lakeCarve = Math.exp(-(lakeDist * lakeDist) / 140) * 4.4;
@@ -229,6 +420,19 @@ export const TerrainEngine = {
       const outerT = Math.max(0, Math.min(1, (distToSpawn - 62) / 18));
       const outerBlend = outerT * outerT * (3 - 2 * outerT);
 
+      // Smooth macro relief across the 5x expanded continent (gentle rolling valleys outside inner ring)
+      if (distToSpawn > 220) {
+        const farT = Math.max(0, Math.min(1, (distToSpawn - 220) / 45));
+        const farBlend = farT * farT * (3 - 2 * farT);
+        // Relax harsh global eastRise / northCliff in the far outer ring so diverse valleys/lakes/coasts emerge
+        const calmMacro =
+          2.2 +
+          Math.sin(x * 0.011 + 0.4) * Math.cos(z * 0.012 - 0.3) * 3.4 +
+          Math.sin((x - z) * 0.008) * 2.1 +
+          detail * 0.75;
+        h = h * (1 - farBlend * 0.72) + calmMacro * (farBlend * 0.72);
+      }
+
       // 1. Southeastern fertile valley basin (Sunmeadow around 78, 72) + eastern creek (x ≈ 46..54, z ∈ [52..118])
       if (z > 48 && z < 126 && x > 32 && x < 72) {
         const creekCenterX = 50 + Math.sin(z * 0.065) * 4.5;
@@ -240,8 +444,8 @@ export const TerrainEngine = {
       }
 
       const distSunmeadow = Math.hypot(x - 78, z - 72);
-      if (distSunmeadow < 32) {
-        const b = Math.max(0, Math.min(1, 1 - distSunmeadow / 32));
+      if (distSunmeadow < 66) {
+        const b = Math.max(0, Math.min(1, 1 - distSunmeadow / 66));
         const sb = b * b * (3 - 2 * b) * outerBlend;
         h = h * (1 - sb) + 1.15 * sb;
       }
@@ -255,16 +459,18 @@ export const TerrainEngine = {
       }
 
       const distCoralTown = Math.hypot(x + 95, z - 88);
-      if (distCoralTown < 26) {
-        const b = Math.max(0, Math.min(1, 1 - distCoralTown / 26));
+      if (distCoralTown < 62) {
+        const b = Math.max(0, Math.min(1, 1 - distCoralTown / 62));
         const sb = b * b * (3 - 2 * b) * outerBlend;
-        h = h * (1 - sb) + (this.WATER_LEVEL + 2.35) * sb;
+        // Preserve cove water around (-120, 110) while terracing the inland city expansion
+        const coveMask = distCoralCove < 32 ? Math.max(0, (distCoralCove - 22) / 10) : 1;
+        h = h * (1 - sb * coveMask) + (this.WATER_LEVEL + 2.35) * (sb * coveMask);
       }
 
       // 3. Northwestern deep jungle plateau & ancient ruins sanctuary (Veridia at -102, -88)
       const distVeridia = Math.hypot(x + 102, z + 88);
-      if (distVeridia < 30) {
-        const b = Math.max(0, Math.min(1, 1 - distVeridia / 30));
+      if (distVeridia < 68) {
+        const b = Math.max(0, Math.min(1, 1 - distVeridia / 68));
         const sb = b * b * (3 - 2 * b) * outerBlend;
         h = h * (1 - sb) + 1.65 * sb;
       }
@@ -283,25 +489,55 @@ export const TerrainEngine = {
 
       // 4. Northeastern alpine massif & watchpost terrace (Frostpeak at 116, -92)
       const distFrostPass = Math.hypot(x - 86, z + 54);
-      if (distFrostPass < 24) {
-        const b = Math.max(0, Math.min(1, 1 - distFrostPass / 24));
+      if (distFrostPass < 28) {
+        const b = Math.max(0, Math.min(1, 1 - distFrostPass / 28));
         const sb = b * b * (3 - 2 * b) * outerBlend;
         h = h * (1 - sb) + 3.9 * sb;
       }
       const distFrostpeak = Math.hypot(x - 116, z + 92);
-      if (distFrostpeak < 26) {
-        const b = Math.max(0, Math.min(1, 1 - distFrostpeak / 26));
+      if (distFrostpeak < 68) {
+        const b = Math.max(0, Math.min(1, 1 - distFrostpeak / 68));
         const sb = b * b * (3 - 2 * b) * outerBlend;
-        h = h * (1 - sb) + 5.6 * sb;
+        h = h * (1 - sb) + 5.2 * sb;
       }
       // Dramatic snow-capped outer ridge northeast of Frostpeak
-      const distAlpineRidge = Math.hypot(x - 140, z + 126);
-      if (distAlpineRidge < 34) {
-        const b = Math.max(0, Math.min(1, 1 - distAlpineRidge / 34));
-        h += b * b * (3 - 2 * b) * 9.2 * mountainAmp * outerBlend;
+      const distAlpineRidge = Math.hypot(x - 182, z + 178);
+      if (distAlpineRidge < 46) {
+        const b = Math.max(0, Math.min(1, 1 - distAlpineRidge / 46));
+        h += b * b * (3 - 2 * b) * 10.4 * mountainAmp * outerBlend;
       }
 
-      // 5. Frontier Expansion Regions (sculpted strictly in isolated outer corridors so all 8 core/outer regions stay invariant)
+      // 4b. Dedicated outer urban expansion terraces for the 4 core cities (strictly outside r > 62)
+      // Everdale Grand South-East Terrace (around 22, 82)
+      const distEverdaleSouth = Math.hypot(x - 22, z - 82);
+      if (distEverdaleSouth < 42) {
+        const b = Math.max(0, Math.min(1, 1 - distEverdaleSouth / 42));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 0.95 * sb;
+      }
+      // Oakhaven West Urban Terrace (around -86, 16)
+      const distOakhavenWest = Math.hypot(x + 86, z - 16);
+      if (distOakhavenWest < 48) {
+        const b = Math.max(0, Math.min(1, 1 - distOakhavenWest / 48));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 1.05 * sb;
+      }
+      // Ironcrest East Urban Terrace (around 108, -14)
+      const distIroncrestEast = Math.hypot(x - 108, z + 14);
+      if (distIroncrestEast < 48) {
+        const b = Math.max(0, Math.min(1, 1 - distIroncrestEast / 48));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 2.85 * sb;
+      }
+      // Aetherion North Sanctuary Terrace (around 0, -108)
+      const distAetherionNorth = Math.hypot(x - 0, z + 108);
+      if (distAetherionNorth < 54) {
+        const b = Math.max(0, Math.min(1, 1 - distAetherionNorth / 54));
+        const sb = b * b * (3 - 2 * b) * outerBlend;
+        h = h * (1 - sb) + 3.2 * sb;
+      }
+
+      // 5. Frontier Expansion Regions
       // 5a. Greenheart Western Woodland Creek (x ≈ -135, z ∈ [-44..62]) & Ancient Forest Plateau (-178, 8)
       if (z > -44 && z < 62 && x > -154 && x < -116) {
         const ghCreekX = -135 + Math.sin(z * 0.052) * 3.8;
@@ -311,14 +547,14 @@ export const TerrainEngine = {
         h -= Math.exp(-(ghCreekDist * ghCreekDist) / 24) * 4.4 * ghFade * outerBlend;
       }
       const distGreenheart = Math.hypot(x + 178, z - 8);
-      if (distGreenheart < 38) {
-        const b = Math.max(0, Math.min(1, 1 - distGreenheart / 38));
+      if (distGreenheart < 74) {
+        const b = Math.max(0, Math.min(1, 1 - distGreenheart / 74));
         const sb = b * b * (3 - 2 * b) * outerBlend;
         h = h * (1 - sb) + 1.45 * sb;
       }
       const distGreenheartSanctuary = Math.hypot(x + 206, z + 26);
-      if (distGreenheartSanctuary < 22) {
-        const b = Math.max(0, Math.min(1, 1 - distGreenheartSanctuary / 22));
+      if (distGreenheartSanctuary < 24) {
+        const b = Math.max(0, Math.min(1, 1 - distGreenheartSanctuary / 24));
         const sb = b * b * (3 - 2 * b) * outerBlend;
         h = h * (1 - sb) + 2.35 * sb;
       }
@@ -337,15 +573,15 @@ export const TerrainEngine = {
         h = h * (1 - sb) + 4.85 * sb;
       }
       const distSilverpeak = Math.hypot(x - 176, z + 12);
-      if (distSilverpeak < 36) {
-        const b = Math.max(0, Math.min(1, 1 - distSilverpeak / 36));
+      if (distSilverpeak < 76) {
+        const b = Math.max(0, Math.min(1, 1 - distSilverpeak / 76));
         const sb = b * b * (3 - 2 * b) * outerBlend;
         h = h * (1 - sb) + 4.55 * sb;
       }
-      const distSilverAlpineCrest = Math.hypot(x - 220, z + 34);
-      if (distSilverAlpineCrest < 36) {
-        const b = Math.max(0, Math.min(1, 1 - distSilverAlpineCrest / 36));
-        h += b * b * (3 - 2 * b) * 8.4 * mountainAmp * outerBlend;
+      const distSilverAlpineCrest = Math.hypot(x - 265, z + 42);
+      if (distSilverAlpineCrest < 46) {
+        const b = Math.max(0, Math.min(1, 1 - distSilverAlpineCrest / 46));
+        h += b * b * (3 - 2 * b) * 9.8 * mountainAmp * outerBlend;
       }
 
       // 5c. Solhaven Southern Crossroads Valley (10, 174) & Southeastern Creek extension (z ∈ [116..158])
@@ -357,8 +593,8 @@ export const TerrainEngine = {
         h -= Math.exp(-(southCreekDist * southCreekDist) / 22) * 3.8 * southFade * outerBlend;
       }
       const distSolhaven = Math.hypot(x - 10, z - 174);
-      if (distSolhaven < 38) {
-        const b = Math.max(0, Math.min(1, 1 - distSolhaven / 38));
+      if (distSolhaven < 76) {
+        const b = Math.max(0, Math.min(1, 1 - distSolhaven / 76));
         const sb = b * b * (3 - 2 * b) * outerBlend;
         h = h * (1 - sb) + 1.05 * sb;
       }
@@ -367,6 +603,105 @@ export const TerrainEngine = {
         const b = Math.max(0, Math.min(1, 1 - distSolhavenRuins / 24));
         const sb = b * b * (3 - 2 * b) * outerBlend;
         h = h * (1 - sb) + 1.85 * sb;
+      }
+
+      // 6. MEGA CONTINENT EXPANSION (5x World Area — Outer Realms beyond r > 220)
+      if (distToSpawn > 205) {
+        const megaT = Math.max(0, Math.min(1, (distToSpawn - 205) / 35));
+        const megaBlend = megaT * megaT * (3 - 2 * megaT);
+
+        // 6a. Northern Mirror Lake (-145, -365) & Crownwall Alpine Range
+        const distMirrorLake = Math.hypot(x + 145, z + 365);
+        if (distMirrorLake < 52) {
+          const b = Math.max(0, Math.min(1, 1 - distMirrorLake / 52));
+          const sb = b * b * (3 - 2 * b) * megaBlend;
+          h = h * (1 - sb) + (this.WATER_LEVEL - 1.6) * sb;
+        }
+        const distCrownPeakW = Math.hypot(x + 210, z + 465);
+        if (distCrownPeakW < 78) {
+          const b = Math.max(0, Math.min(1, 1 - distCrownPeakW / 78));
+          h += b * b * (3 - 2 * b) * 14.5 * mountainAmp * megaBlend;
+        }
+        const distCrownPeakE = Math.hypot(x - 175, z + 460);
+        if (distCrownPeakE < 82) {
+          const b = Math.max(0, Math.min(1, 1 - distCrownPeakE / 82));
+          h += b * b * (3 - 2 * b) * 15.2 * mountainAmp * megaBlend;
+        }
+
+        // 6b. Western Emerald Lake (-325, -145) & Western Emerald Harbor Bay (-480, 295)
+        const distEmeraldLake = Math.hypot(x + 325, z + 145);
+        if (distEmeraldLake < 58) {
+          const b = Math.max(0, Math.min(1, 1 - distEmeraldLake / 58));
+          const sb = b * b * (3 - 2 * b) * megaBlend;
+          h = h * (1 - sb) + (this.WATER_LEVEL - 1.7) * sb;
+        }
+        const distWestBay = Math.hypot(x + 485, z - 295);
+        if (distWestBay < 84) {
+          const b = Math.max(0, Math.min(1, 1 - distWestBay / 84));
+          const sb = b * b * (3 - 2 * b) * megaBlend;
+          h = h * (1 - sb) + (this.WATER_LEVEL - 2.1) * sb;
+        }
+
+        // 6c. Great Dawnhaven River (x ≈ 238 + sin(z*0.025)*14, z ∈ [85..430])
+        if (z > 85 && z < 430 && x > 195 && x < 285) {
+          const dawnRiverX = 238 + Math.sin(z * 0.024) * 12;
+          const dawnDist = Math.abs(x - dawnRiverX);
+          const dawnFade =
+            Math.max(0, Math.min(1, (z - 85) / 22)) * Math.max(0, Math.min(1, (430 - z) / 28));
+          h -= Math.exp(-(dawnDist * dawnDist) / 58) * 5.2 * dawnFade * megaBlend;
+        }
+        // Southern Sun Lagoon (x = 200, z = 445)
+        const distSouthLagoon = Math.hypot(x - 200, z - 445);
+        if (distSouthLagoon < 68) {
+          const b = Math.max(0, Math.min(1, 1 - distSouthLagoon / 68));
+          const sb = b * b * (3 - 2 * b) * megaBlend;
+          h = h * (1 - sb) + (this.WATER_LEVEL - 1.8) * sb;
+        }
+
+        // 6d. Iron Gorge Massif (475, -365) & Far-West Whispering Ridge (-455, -340)
+        const distIronMassif = Math.hypot(x - 475, z + 365);
+        if (distIronMassif < 80) {
+          const b = Math.max(0, Math.min(1, 1 - distIronMassif / 80));
+          h += b * b * (3 - 2 * b) * 14.0 * mountainAmp * megaBlend;
+        }
+        const distWestRidge = Math.hypot(x + 455, z + 340);
+        if (distWestRidge < 84) {
+          const b = Math.max(0, Math.min(1, 1 - distWestRidge / 84));
+          h += b * b * (3 - 2 * b) * 12.2 * mountainAmp * megaBlend;
+        }
+
+        // 6e. 4 New Outer Metropolis Urban Basins (flat, spacious, dry, scenic)
+        // Kota Benteng Nordwatch (0, -360)
+        const distNordwatch = Math.hypot(x - this.NORDWATCH_CITADEL_X, z - this.NORDWATCH_CITADEL_Z);
+        if (distNordwatch < 92) {
+          const b = Math.max(0, Math.min(1, 1 - distNordwatch / 92));
+          const sb = b * b * (3 - 2 * b) * megaBlend;
+          h = h * (1 - sb) + 4.75 * sb;
+        }
+
+        // Kota Pelabuhan Westport (-365, 195)
+        const distWestport = Math.hypot(x - this.WESTPORT_HARBOR_X, z - this.WESTPORT_HARBOR_Z);
+        if (distWestport < 94) {
+          const b = Math.max(0, Math.min(1, 1 - distWestport / 94));
+          const sb = b * b * (3 - 2 * b) * megaBlend;
+          h = h * (1 - sb) + 1.15 * sb;
+        }
+
+        // Kota Lembah Dawnhaven (355, 220)
+        const distDawnhaven = Math.hypot(x - this.DAWNHAVEN_PLAZA_X, z - this.DAWNHAVEN_PLAZA_Z);
+        if (distDawnhaven < 96) {
+          const b = Math.max(0, Math.min(1, 1 - distDawnhaven / 96));
+          const sb = b * b * (3 - 2 * b) * megaBlend;
+          h = h * (1 - sb) + 1.35 * sb;
+        }
+
+        // Kota Tambang Emberhold (370, -250)
+        const distEmberhold = Math.hypot(x - this.EMBERHOLD_FORGE_X, z - this.EMBERHOLD_FORGE_Z);
+        if (distEmberhold < 92) {
+          const b = Math.max(0, Math.min(1, 1 - distEmberhold / 92));
+          const sb = b * b * (3 - 2 * b) * megaBlend;
+          h = h * (1 - sb) + 3.85 * sb;
+        }
       }
     }
 
@@ -442,10 +777,14 @@ export const TerrainEngine = {
     const rawH = this.getHeight(x, z);
     if (roads.length === 0 || rawH < this.WATER_LEVEL + 0.05) return rawH;
 
+    const nearby = this.queryNearbyRoads(x, z, 10, roads);
+    if (nearby.length === 0) return rawH;
+
     let totalWeight = 0;
     let targetWeightedH = 0;
 
-    for (const rd of roads) {
+    for (let i = 0; i < nearby.length; i++) {
+      const rd = nearby[i];
       if (rd.isBridge) continue;
       const info = this.getClosestRoadPoint(x, z, rd);
       const innerHalf = rd.width * 0.5;
@@ -500,8 +839,10 @@ export const TerrainEngine = {
 
   getSurfaceHeight(x: number, z: number, roads: RoadSegment[]): number {
     const terrainH = this.getRoadConformedHeight(x, z, roads);
-    for (const rd of roads) {
-      if (!rd.isBridge) continue;
+    if (roads.length === 0) return terrainH;
+    const bridges = getRoadSpatialIndex(roads).bridges;
+    for (let i = 0; i < bridges.length; i++) {
+      const rd = bridges[i];
       const d = this.distToSegment(x, z, rd.x1, rd.z1, rd.x2, rd.z2);
       if (d <= rd.width * 0.65) {
         return Math.max(terrainH, this.getBridgeDeckHeight(x, z, rd) + 0.14);
@@ -511,8 +852,11 @@ export const TerrainEngine = {
   },
 
   getRoadProximity(x: number, z: number, roads: RoadSegment[]): number {
+    if (roads.length === 0) return Number.MAX_VALUE;
+    const nearby = this.queryNearbyRoads(x, z, 18, roads);
     let best = Number.MAX_VALUE;
-    for (const rd of roads) {
+    for (let i = 0; i < nearby.length; i++) {
+      const rd = nearby[i];
       if (rd.isBridge) continue;
       const info = this.getClosestRoadPoint(x, z, rd);
       const norm = info.dist / Math.max(1, rd.width);
@@ -522,7 +866,10 @@ export const TerrainEngine = {
   },
 
   isOnRoad(x: number, z: number, roads: RoadSegment[], extraMarginMeters = 0.65): boolean {
-    for (const rd of roads) {
+    if (roads.length === 0) return false;
+    const nearby = this.queryNearbyRoads(x, z, Math.max(10, extraMarginMeters + 6), roads);
+    for (let i = 0; i < nearby.length; i++) {
+      const rd = nearby[i];
       const info = this.getClosestRoadPoint(x, z, rd);
       if (info.dist <= rd.width * 0.62 + extraMarginMeters) {
         return true;
@@ -538,20 +885,32 @@ export const TerrainEngine = {
     if (Math.hypot(x + 102, z - 94) < 34 && h < this.WATER_LEVEL + 3.2) {
       return TerrainBiome.BEACH;
     }
+    if (Math.hypot(x - this.WESTPORT_HARBOR_X, z - this.WESTPORT_HARBOR_Z) < 76 && h < this.WATER_LEVEL + 3.8) {
+      return TerrainBiome.BEACH;
+    }
+    if (Math.hypot(x - this.NORDWATCH_CITADEL_X, z - this.NORDWATCH_CITADEL_Z) < 88) {
+      return h > 4.2 ? TerrainBiome.MOUNTAIN : TerrainBiome.HIGHLAND;
+    }
+    if (Math.hypot(x - this.EMBERHOLD_FORGE_X, z - this.EMBERHOLD_FORGE_Z) < 88) {
+      return h > 4.6 ? TerrainBiome.MOUNTAIN : TerrainBiome.HIGHLAND;
+    }
+    if (Math.hypot(x - this.DAWNHAVEN_PLAZA_X, z - this.DAWNHAVEN_PLAZA_Z) < 92 && h < 3.6) {
+      return TerrainBiome.VALLEY;
+    }
     if (h > 4.4) return TerrainBiome.MOUNTAIN;
-    if (Math.hypot(x + 102, z + 88) < 42 && h < 4.2) {
+    if (Math.hypot(x + 102, z + 88) < 58 && h < 4.2) {
       return TerrainBiome.FOREST;
     }
-    if (Math.hypot(x + 178, z - 8) < 52 && h < 4.4) {
+    if (Math.hypot(x + 178, z - 8) < 68 && h < 4.4) {
       return TerrainBiome.FOREST;
     }
-    if (Math.hypot(x - 78, z - 72) < 34 && h < 3.4) {
+    if (Math.hypot(x - 78, z - 72) < 52 && h < 3.4) {
       return TerrainBiome.VALLEY;
     }
-    if (Math.hypot(x - 10, z - 174) < 42 && h < 3.4) {
+    if (Math.hypot(x - 10, z - 174) < 64 && h < 3.4) {
       return TerrainBiome.VALLEY;
     }
-    if (Math.hypot(x - 176, z + 12) < 40 && h >= 2.1) {
+    if (Math.hypot(x - 176, z + 12) < 62 && h >= 2.1) {
       return h > 4.2 ? TerrainBiome.MOUNTAIN : TerrainBiome.HIGHLAND;
     }
     if (h > 2.3) return TerrainBiome.HIGHLAND;
@@ -576,9 +935,15 @@ export const TerrainEngine = {
   },
 
   isOnBridge(x: number, z: number, roads: RoadSegment[]): boolean {
-    return roads.some(
-      (r) => r.isBridge && this.distToSegment(x, z, r.x1, r.z1, r.x2, r.z2) < r.width * 0.9
-    );
+    if (roads.length === 0) return false;
+    const bridges = getRoadSpatialIndex(roads).bridges;
+    for (let i = 0; i < bridges.length; i++) {
+      const r = bridges[i];
+      if (this.distToSegment(x, z, r.x1, r.z1, r.x2, r.z2) < r.width * 0.9) {
+        return true;
+      }
+    }
+    return false;
   },
 
   isValidBuildSite(
@@ -619,7 +984,14 @@ export const TerrainEngine = {
     }
     if (maxH - minH > 1.7) return false;
 
-    for (const b of existingBuildings) {
+    const nearbyBuildings = this.queryNearbyBuildings(
+      x,
+      z,
+      Math.max(width, depth) + 12,
+      existingBuildings
+    );
+    for (let i = 0; i < nearbyBuildings.length; i++) {
+      const b = nearbyBuildings[i];
       if (b.id === ignoreBuildingId) continue;
       const minSepX = (width + getBuildingWidth(b)) * 0.5 + 2.2;
       const minSepZ = (depth + getBuildingDepth(b)) * 0.5 + 2.2;
@@ -654,8 +1026,6 @@ export const TerrainEngine = {
       lx = dx * c - dz * s;
       lz = dx * s + dz * c;
     }
-    // Note: in Kotlin `isPointInsideBuilding` checked against `building.type.width` with rotation applied to (dx, dz).
-    // Let's preserve exact footprint orientation!
     if (Math.abs(rotDeg % 360) >= 0.01) {
       const origW = Math.abs(building.rotationDeg % 180) === 90 ? d : w;
       const origD = Math.abs(building.rotationDeg % 180) === 90 ? w : d;
@@ -705,11 +1075,10 @@ export const TerrainEngine = {
     for (const [lx, lz] of candidates) {
       const wx = building.x + lx * c + lz * s;
       const wz = building.z - lx * s + lz * c;
-      const onBridge = roads.some(
-        (r) => r.isBridge && this.distToSegment(wx, wz, r.x1, r.z1, r.x2, r.z2) < r.width * 0.9
-      );
+      const onBridge = this.isOnBridge(wx, wz, roads);
       if (!onBridge && this.getHeight(wx, wz) < this.WATER_LEVEL + 0.15) continue;
-      if (buildings.some((other) => this.isPointInsideBuilding(wx, wz, other, 0.35))) continue;
+      const nearby = this.queryNearbyBuildings(wx, wz, 12, buildings);
+      if (nearby.some((other) => this.isPointInsideBuilding(wx, wz, other, 0.35))) continue;
       return [wx, wz];
     }
 

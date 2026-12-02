@@ -41,6 +41,7 @@ import {
   createDefaultEconomy,
 } from '../model/worldModels';
 import { BurialAndLegacyEngine } from './BurialAndLegacyEngine';
+import { expandAllRegionsToUrbanStandard } from './cityUrbanGenerator';
 import { createRegionalMarketBaseline } from './economyEngine';
 import { EcologyEngine } from './ecologyEngine';
 import { initializeHumanDefaults } from './HumanLifeEngine';
@@ -127,6 +128,38 @@ function createRegions(config: WorldConfig): SettlementRegion[] {
       centerZ: 174,
       specialty: 'Pusat Niaga Persimpangan & Karavan Benua',
       prosperity: 54,
+    },
+    {
+      id: 'reg_nordwatch',
+      name: 'Kota Benteng Nordwatch',
+      centerX: TerrainEngine.NORDWATCH_CITADEL_X,
+      centerZ: TerrainEngine.NORDWATCH_CITADEL_Z,
+      specialty: 'Benteng Pegunungan Utara, Akademi & Perdagangan Salju',
+      prosperity: 56,
+    },
+    {
+      id: 'reg_westport',
+      name: 'Kota Pelabuhan Westport',
+      centerX: TerrainEngine.WESTPORT_HARBOR_X,
+      centerZ: TerrainEngine.WESTPORT_HARBOR_Z,
+      specialty: 'Pelabuhan Samudra Barat, Galangan Kapal & Pasar Rempah',
+      prosperity: 58,
+    },
+    {
+      id: 'reg_dawnhaven',
+      name: 'Kota Lembah Dawnhaven',
+      centerX: TerrainEngine.DAWNHAVEN_PLAZA_X,
+      centerZ: TerrainEngine.DAWNHAVEN_PLAZA_Z,
+      specialty: 'Lumbung Raya Benua, Industri Pangan & Pasar Timur',
+      prosperity: 57,
+    },
+    {
+      id: 'reg_emberhold',
+      name: 'Kota Tambang Emberhold',
+      centerX: TerrainEngine.EMBERHOLD_FORGE_X,
+      centerZ: TerrainEngine.EMBERHOLD_FORGE_Z,
+      specialty: 'Pusat Industri Baja, Tambang Dalam & Pabrik Logam',
+      prosperity: 55,
     }
   );
   return base.map((reg) => ({
@@ -274,6 +307,34 @@ function createInitialBuildings(config: WorldConfig): Building[] {
     bld('bld_sol_shed', BuildingType.STORAGE_SHED, 'Gudang Karavan Solhaven', -12, 191, 'reg_solhaven', false, ['Peti Niaga', 'Tong Minyak']),
     bld('bld_sol_lantern_1', BuildingType.LANTERN_POST, 'Lentera Gerbang Solhaven', 6, 169, 'reg_solhaven', false, ['Lentera Minyak']),
     bld('bld_sol_lantern_2', BuildingType.LANTERN_POST, 'Lentera Alun-Alun Solhaven', 15, 180, 'reg_solhaven', false, ['Lentera Minyak']),
+
+    // === 12. KOTA BENTENG NORDWATCH (Northern Alpine Citadel Metropolis) ===
+    bld('bld_nord_hall', BuildingType.TOWN_HALL, 'Balai Agung Nordwatch', -10, -370, 'reg_nordwatch', false, ['Meja Dewan Utara', 'Peta Pegunungan']),
+    bld('bld_nord_temple', BuildingType.TEMPLE, 'Kuil Cahaya Utara Nordwatch', 10, -370, 'reg_nordwatch', false, ['Altar Batu', 'Lentera Abadi']),
+    bld('bld_nord_school', BuildingType.SCHOOL, 'Akademi Tinggi Nordwatch', -10, -350, 'reg_nordwatch', false, ['Rak Pustaka', 'Meja Belajar']),
+    bld('bld_nord_house_1', BuildingType.TOWNHOUSE, 'Kediaman Panglima Nordwatch', 10, -350, 'reg_nordwatch', false, ['Tempat Tidur', 'Perapian']),
+    bld('bld_nord_market', BuildingType.MARKET, 'Pasar Salju Nordwatch', -18, -368, 'reg_nordwatch', false, ['Kios Mantel', 'Kios Logam']),
+
+    // === 13. KOTA PELABUHAN WESTPORT (Far-Western Coastal Metropolis) ===
+    bld('bld_west_hall', BuildingType.TOWN_HALL, 'Balai Pelabuhan Westport', -375, 185, 'reg_westport', false, ['Meja Syahbandar', 'Peta Laut']),
+    bld('bld_west_market', BuildingType.MARKET, 'Pasar Samudra Westport', -355, 185, 'reg_westport', false, ['Kios Rempah', 'Kios Hasil Laut']),
+    bld('bld_west_inn', BuildingType.INN, 'Penginapan Mercusuar Westport', -375, 205, 'reg_westport', false, ['Meja Jamuan', 'Kamar Pelaut']),
+    bld('bld_west_house_1', BuildingType.TOWNHOUSE, 'Rumah Saudagar Westport', -355, 205, 'reg_westport', false, ['Tempat Tidur', 'Peti Niaga']),
+    bld('bld_west_warehouse', BuildingType.WAREHOUSE, 'Gudang Ekspor Westport', -385, 205, 'reg_westport', false, ['Peti Rempah', 'Tong Garam']),
+
+    // === 14. KOTA LEMBAH DAWNHAVEN (Far-Southeastern Heartland Metropolis) ===
+    bld('bld_dawn_hall', BuildingType.TOWN_HALL, 'Balai Lembah Dawnhaven', 345, 210, 'reg_dawnhaven', false, ['Meja Dewan', 'Peta Panen']),
+    bld('bld_dawn_market', BuildingType.MARKET, 'Pasar Raya Dawnhaven', 365, 210, 'reg_dawnhaven', false, ['Kios Pangan', 'Kios Tekstil']),
+    bld('bld_dawn_mill', BuildingType.MILL, 'Pabrik Tepung Agung Dawnhaven', 345, 230, 'reg_dawnhaven', false, ['Batu Giling', 'Karung Gandum']),
+    bld('bld_dawn_house_1', BuildingType.TOWNHOUSE, 'Rumah Juragan Dawnhaven', 365, 230, 'reg_dawnhaven', false, ['Tempat Tidur', 'Meja Makan']),
+    bld('bld_dawn_school', BuildingType.SCHOOL, 'Sekolah Agraria Dawnhaven', 375, 210, 'reg_dawnhaven', false, ['Papan Tulis', 'Rak Buku']),
+
+    // === 15. KOTA TAMBANG EMBERHOLD (Far-Northeastern Industrial Highland Metropolis) ===
+    bld('bld_ember_hall', BuildingType.TOWN_HALL, 'Balai Industri Emberhold', 360, -260, 'reg_emberhold', false, ['Meja Insinyur', 'Peta Tambang']),
+    bld('bld_ember_forge', BuildingType.FORGE, 'Tungku Agung Emberhold', 380, -260, 'reg_emberhold', false, ['Tungku Baja', 'Paron Besar']),
+    bld('bld_ember_mill', BuildingType.MILL, 'Pabrik Peleburan Emberhold', 360, -240, 'reg_emberhold', false, ['Mesin Tempa', 'Batangan Besi']),
+    bld('bld_ember_house_1', BuildingType.TOWNHOUSE, 'Wisma Insinyur Emberhold', 380, -240, 'reg_emberhold', false, ['Tempat Tidur', 'Meja Kerja']),
+    bld('bld_ember_warehouse', BuildingType.WAREHOUSE, 'Gudang Baja Emberhold', 390, -240, 'reg_emberhold', false, ['Peti Logam', 'Kereta Tambang']),
   ];
 
   if (config.civilizationTier === CivilizationTier.ANCIENT_REALMS) {
@@ -418,6 +479,44 @@ function createInitialRoads(buildings: Building[], config: WorldConfig): RoadSeg
     roads.push({ id: 'road_to_aetherion', x1: well.x, z1: well.z, x2: -2, z2: -48, width: 1.9, isBridge: false });
     roads.push({ id: 'road_aetherion_bridge_link', x1: -2, z1: -48, x2: -10, z2: -60, width: 1.8, isBridge: false });
   }
+
+  // === CONTINENTAL TRUNK HIGHWAYS & GRAND BRIDGES (5x Mega World Expansion) ===
+  // 1. Northern Grand Highway: Central North -> Kota Benteng Nordwatch (0, -360)
+  roads.push({ id: 'road_mega_north_1', x1: -10, z1: -60, x2: 0, z2: -112, width: 2.6, isBridge: false });
+  roads.push({ id: 'road_mega_north_2', x1: 0, z1: -112, x2: 0, z2: -220, width: 2.6, isBridge: false });
+  roads.push({ id: 'road_mega_north_3', x1: 0, z1: -220, x2: 0, z2: -316, width: 2.8, isBridge: false });
+  // Veridia -> Nordwatch & Frostpeak -> Nordwatch scenic highland corridors
+  roads.push({ id: 'road_mega_veridia_nord_1', x1: -102, z1: -88, x2: -75, z2: -230, width: 2.2, isBridge: false });
+  roads.push({ id: 'road_mega_veridia_nord_2', x1: -75, z1: -230, x2: -42, z2: -360, width: 2.2, isBridge: false });
+  roads.push({ id: 'road_mega_frost_nord_1', x1: 116, z1: -92, x2: 96, z2: -235, width: 2.2, isBridge: false });
+  roads.push({ id: 'road_mega_frost_nord_2', x1: 96, z1: -235, x2: 44, z2: -360, width: 2.2, isBridge: false });
+
+  // 2. Western Coastal Highway: Greenheart & Coralbay -> Kota Pelabuhan Westport (-365, 195)
+  roads.push({ id: 'road_mega_west_1', x1: -178, z1: 8, x2: -245, z2: 86, width: 2.6, isBridge: false });
+  roads.push({ id: 'road_mega_west_2', x1: -245, z1: 86, x2: -322, z2: 195, width: 2.6, isBridge: false });
+  roads.push({ id: 'road_mega_coral_west_1', x1: -95, z1: 88, x2: -215, z2: 158, width: 2.4, isBridge: false });
+  roads.push({ id: 'road_mega_coral_west_2', x1: -215, z1: 158, x2: -322, z2: 195, width: 2.4, isBridge: false });
+
+  // 3. Great Southeastern Highway & Dawnhaven River Grand Bridge -> Kota Lembah Dawnhaven (355, 220)
+  roads.push({ id: 'road_mega_dawn_1', x1: 78, z1: 72, x2: 152, z2: 150, width: 2.6, isBridge: false });
+  roads.push({ id: 'road_mega_dawn_2', x1: 152, z1: 150, x2: 214, z2: 215, width: 2.6, isBridge: false });
+  roads.push({ id: 'road_mega_dawn_bridge', x1: 214, z1: 215, x2: 266, z2: 215, width: 3.2, isBridge: true });
+  roads.push({ id: 'road_mega_dawn_3', x1: 266, z1: 215, x2: 312, z2: 220, width: 2.8, isBridge: false });
+  roads.push({ id: 'road_mega_sol_dawn_1', x1: 10, z1: 174, x2: 122, z2: 205, width: 2.4, isBridge: false });
+  roads.push({ id: 'road_mega_sol_dawn_2', x1: 122, z1: 205, x2: 214, z2: 215, width: 2.4, isBridge: false });
+
+  // 4. Northeastern Iron Gorge Highway: Silverpeak & Frostpeak -> Kota Tambang Emberhold (370, -250)
+  roads.push({ id: 'road_mega_ember_1', x1: 176, z1: -12, x2: 265, z2: -125, width: 2.6, isBridge: false });
+  roads.push({ id: 'road_mega_ember_2', x1: 265, z1: -125, x2: 330, z2: -250, width: 2.6, isBridge: false });
+  roads.push({ id: 'road_mega_frost_ember_1', x1: 116, z1: -92, x2: 245, z2: -180, width: 2.4, isBridge: false });
+  roads.push({ id: 'road_mega_frost_ember_2', x1: 245, z1: -180, x2: 330, z2: -250, width: 2.4, isBridge: false });
+
+  // 5. Outer Continental Ring Trade Corridors (Emberhold <-> Dawnhaven & Emberhold <-> Nordwatch)
+  roads.push({ id: 'road_mega_east_ring_1', x1: 370, z1: -206, x2: 365, z2: -20, width: 2.4, isBridge: false });
+  roads.push({ id: 'road_mega_east_ring_2', x1: 365, z1: -20, x2: 355, z2: 176, width: 2.4, isBridge: false });
+  roads.push({ id: 'road_mega_north_ring_1', x1: 44, z1: -360, x2: 215, z2: -320, width: 2.2, isBridge: false });
+  roads.push({ id: 'road_mega_north_ring_2', x1: 215, z1: -320, x2: 330, z2: -250, width: 2.2, isBridge: false });
+
   return roads;
 }
 
@@ -502,6 +601,26 @@ function createInitialCitizens(buildings: Building[], config: WorldConfig): NpcE
     { id: 'npc_40', name: 'Tania', age: 30, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.FARMER, homeId: 'bld_sol_house_3', hhId: 'hh_solhaven_3', regionId: 'reg_solhaven', skin: 0xeac19b, hair: 0x452c1e },
     { id: 'npc_41', name: 'Fajar', age: 35, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.KREATIF, occ: Occupation.BUILDER, homeId: 'bld_sol_house_2', hhId: 'hh_solhaven_2', regionId: 'reg_solhaven', skin: 0xcf9568, hair: 0x201b17 },
     { id: 'npc_42', name: 'Seno', age: 40, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: 'bld_sol_house_2', hhId: 'hh_solhaven_2', regionId: 'reg_solhaven', skin: 0xc4885a, hair: 0x262422 },
+
+    // Kota Benteng Nordwatch citadel leaders, scholars & northern caravans
+    { id: 'npc_43', name: 'Rendra', age: 43, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: 'bld_nord_house_1', hhId: 'hh_nordwatch_1', regionId: 'reg_nordwatch', skin: 0xd9a882, hair: 0x2d2a29 },
+    { id: 'npc_44', name: 'Alya', age: 29, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.BIJAKSANA, occ: Occupation.STUDENT, homeId: 'bld_nord_house_1', hhId: 'hh_nordwatch_1', regionId: 'reg_nordwatch', skin: 0xecc4a4, hair: 0x3a2822 },
+    { id: 'npc_45', name: 'Hafiz', age: 36, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.RAMAH, occ: Occupation.MERCHANT, homeId: 'bld_nord_house_1', hhId: 'hh_nordwatch_1', regionId: 'reg_nordwatch', isCaravan: true, skin: 0xd49d72, hair: 0x221b18 },
+
+    // Kota Pelabuhan Westport merchants, shipwrights & harbor watch
+    { id: 'npc_46', name: 'Naila', age: 32, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.RAMAH, occ: Occupation.MERCHANT, homeId: 'bld_west_house_1', hhId: 'hh_westport_1', regionId: 'reg_westport', isCaravan: true, skin: 0xe7bd96, hair: 0x3b2318 },
+    { id: 'npc_47', name: 'Arman', age: 38, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.KREATIF, occ: Occupation.BUILDER, homeId: 'bld_west_house_1', hhId: 'hh_westport_1', regionId: 'reg_westport', skin: 0xc98d5f, hair: 0x1e1a16 },
+    { id: 'npc_48', name: 'Kurnia', age: 34, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.GUARD, homeId: 'bld_west_house_1', hhId: 'hh_westport_1', regionId: 'reg_westport', skin: 0xd0966a, hair: 0x24211f },
+
+    // Kota Lembah Dawnhaven agricultural masters, millers & grain caravans
+    { id: 'npc_49', name: 'Surya Putra', age: 41, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.FARMER, homeId: 'bld_dawn_house_1', hhId: 'hh_dawnhaven_1', regionId: 'reg_dawnhaven', skin: 0xd29a6d, hair: 0x261d15 },
+    { id: 'npc_50', name: 'Melati', age: 33, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.RAMAH, occ: Occupation.MERCHANT, homeId: 'bld_dawn_house_1', hhId: 'hh_dawnhaven_1', regionId: 'reg_dawnhaven', isCaravan: true, skin: 0xe9c09b, hair: 0x432a1d },
+    { id: 'npc_51', name: 'Dimas', age: 27, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.KREATIF, occ: Occupation.BUILDER, homeId: 'bld_dawn_house_1', hhId: 'hh_dawnhaven_1', regionId: 'reg_dawnhaven', skin: 0xd59f74, hair: 0x211b17 },
+
+    // Kota Tambang Emberhold master smiths, miners & steel caravans
+    { id: 'npc_52', name: 'Baskara', age: 45, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BERANI, occ: Occupation.BLACKSMITH, homeId: 'bld_ember_house_1', hhId: 'hh_emberhold_1', regionId: 'reg_emberhold', skin: 0xc48658, hair: 0x2f2b29 },
+    { id: 'npc_53', name: 'Intan', age: 31, gender: 'Perempuan', stage: LifeStage.ADULT, personality: Personality.RAJIN, occ: Occupation.MINER, homeId: 'bld_ember_house_1', hhId: 'hh_emberhold_1', regionId: 'reg_emberhold', skin: 0xe3b68e, hair: 0x39251b },
+    { id: 'npc_54', name: 'Bagas', age: 35, gender: 'Laki-laki', stage: LifeStage.ADULT, personality: Personality.BIJAKSANA, occ: Occupation.MERCHANT, homeId: 'bld_ember_house_1', hhId: 'hh_emberhold_1', regionId: 'reg_emberhold', isCaravan: true, skin: 0xd09568, hair: 0x241e19 },
   ];
 
   const availableBuildings = new Set(buildings.map((b) => b.id));
@@ -598,9 +717,14 @@ function createWorldResources(
     if (Math.hypot(x + 178, z - 8) < 16) return false;
     if (Math.hypot(x - 176, z + 12) < 16) return false;
     if (Math.hypot(x - 10, z - 174) < 18) return false;
+    if (Math.hypot(x - TerrainEngine.NORDWATCH_CITADEL_X, z - TerrainEngine.NORDWATCH_CITADEL_Z) < 28) return false;
+    if (Math.hypot(x - TerrainEngine.WESTPORT_HARBOR_X, z - TerrainEngine.WESTPORT_HARBOR_Z) < 28) return false;
+    if (Math.hypot(x - TerrainEngine.DAWNHAVEN_PLAZA_X, z - TerrainEngine.DAWNHAVEN_PLAZA_Z) < 28) return false;
+    if (Math.hypot(x - TerrainEngine.EMBERHOLD_FORGE_X, z - TerrainEngine.EMBERHOLD_FORGE_Z) < 28) return false;
     if (Math.hypot(x, z) < 5.5) return false;
     if (TerrainEngine.isOnRoad(x, z, roads, 1.45)) return false;
-    if (buildings.some((b) => Math.hypot(x - b.x, z - b.z) < 5.8)) return false;
+    const nearbyBlds = TerrainEngine.queryNearbyBuildings(x, z, 8, buildings);
+    if (nearbyBlds.some((b) => Math.hypot(x - b.x, z - b.z) < 5.8)) return false;
     nodes.push({
       id: `res_${type.toLowerCase()}_${idx}`,
       type,
@@ -616,10 +740,10 @@ function createWorldResources(
 
   let placedTrees = 0;
   let attempts = 0;
-  while (placedTrees < 360 && attempts < 3400) {
+  while (placedTrees < 520 && attempts < 4800) {
     attempts++;
-    const x = rng.nextFloat() * 452 - 226;
-    const z = rng.nextFloat() * 452 - 226;
+    const x = rng.nextFloat() * 1020 - 510;
+    const z = rng.nextFloat() * 1020 - 510;
     if (tryPlace(ResourceNodeType.TREE, x, z, placedTrees, 0.85 + rng.nextFloat() * 0.48)) {
       placedTrees++;
     }
@@ -627,10 +751,10 @@ function createWorldResources(
 
   let placedShrubs = 0;
   attempts = 0;
-  while (placedShrubs < 420 && attempts < 3200) {
+  while (placedShrubs < 520 && attempts < 4200) {
     attempts++;
-    const x = rng.nextFloat() * 448 - 224;
-    const z = rng.nextFloat() * 448 - 224;
+    const x = rng.nextFloat() * 1010 - 505;
+    const z = rng.nextFloat() * 1010 - 505;
     const type = placedShrubs % 5 === 0 ? ResourceNodeType.HERB_PATCH : ResourceNodeType.SHRUB;
     if (tryPlace(type, x, z, placedShrubs, 0.8 + rng.nextFloat() * 0.4)) {
       placedShrubs++;
@@ -639,18 +763,18 @@ function createWorldResources(
 
   let placedRocks = 0;
   attempts = 0;
-  while (placedRocks < 290 && attempts < 2800) {
+  while (placedRocks < 380 && attempts < 3600) {
     attempts++;
     const x =
-      placedRocks < 95
-        ? 30 + rng.nextFloat() * 195
-        : rng.nextFloat() * 448 - 224;
+      placedRocks < 110
+        ? 30 + rng.nextFloat() * 440
+        : rng.nextFloat() * 1010 - 505;
     const z =
-      placedRocks < 95
-        ? -145 + rng.nextFloat() * 175
-        : rng.nextFloat() * 448 - 224;
+      placedRocks < 110
+        ? -420 + rng.nextFloat() * 420
+        : rng.nextFloat() * 1010 - 505;
     const type =
-      placedRocks < 7
+      placedRocks < 10
         ? ResourceNodeType.CAVE_ENTRANCE
         : placedRocks % 4 === 0
           ? ResourceNodeType.ORE_VEIN
@@ -661,13 +785,13 @@ function createWorldResources(
   }
 
   if (config.worldType !== WorldType.REALISTIC && config.magicRule !== MagicIntensity.LOW) {
-    const manaTarget = Math.max(16, Math.floor(34 * MAGIC_INTENSITY_META[config.magicRule].multiplier));
+    const manaTarget = Math.max(20, Math.floor(42 * MAGIC_INTENSITY_META[config.magicRule].multiplier));
     let placedMana = 0;
     attempts = 0;
-    while (placedMana < manaTarget && attempts < 900) {
+    while (placedMana < manaTarget && attempts < 1200) {
       attempts++;
-      const x = rng.nextFloat() * 440 - 220;
-      const z = rng.nextFloat() * 440 - 220;
+      const x = rng.nextFloat() * 980 - 490;
+      const z = rng.nextFloat() * 980 - 490;
       if (tryPlace(ResourceNodeType.MANA_SHARD, x, z, placedMana, 0.9 + rng.nextFloat() * 0.4)) {
         placedMana++;
       }
@@ -688,6 +812,10 @@ function createWorldResources(
     { id: 'res_silverpeak_ore_2', type: ResourceNodeType.ORE_VEIN, x: 196, z: -22, y: TerrainEngine.getHeight(196, -22), remaining: 6, respawnTimer: 0, scale: 1.3 },
     { id: 'res_greenheart_herb_1', type: ResourceNodeType.HERB_PATCH, x: -194, z: -10, y: TerrainEngine.getHeight(-194, -10), remaining: 5, respawnTimer: 0, scale: 1.2 },
     { id: 'res_greenheart_tree_1', type: ResourceNodeType.TREE, x: -196, z: 4, y: TerrainEngine.getHeight(-196, 4), remaining: 5, respawnTimer: 0, scale: 1.25 },
+    { id: 'res_emberhold_cave', type: ResourceNodeType.CAVE_ENTRANCE, x: 432, z: -292, y: TerrainEngine.getHeight(432, -292), remaining: 8, respawnTimer: 0, scale: 1.5 },
+    { id: 'res_nordwatch_ore', type: ResourceNodeType.ORE_VEIN, x: 65, z: -418, y: TerrainEngine.getHeight(65, -418), remaining: 6, respawnTimer: 0, scale: 1.35 },
+    { id: 'res_westport_tree', type: ResourceNodeType.TREE, x: -310, z: 265, y: TerrainEngine.getHeight(-310, 265), remaining: 5, respawnTimer: 0, scale: 1.25 },
+    { id: 'res_dawnhaven_herb', type: ResourceNodeType.HERB_PATCH, x: 295, z: 285, y: TerrainEngine.getHeight(295, 285), remaining: 5, respawnTimer: 0, scale: 1.2 },
   ];
 
   if (config.worldType !== WorldType.REALISTIC) {
@@ -840,6 +968,46 @@ function createInitialQuests(): Quest[] {
       rewardXp: 110,
       isCompleted: false,
     },
+    {
+      id: 'q_visit_nordwatch',
+      title: 'Ekspedisi Kota Benteng Nordwatch',
+      description: 'Tempuh jalur raya utara menuju Kota Benteng Nordwatch (0, -360).',
+      targetCount: 1,
+      currentCount: 0,
+      rewardCoins: 140,
+      rewardXp: 160,
+      isCompleted: false,
+    },
+    {
+      id: 'q_visit_westport',
+      title: 'Pelayaran ke Kota Pelabuhan Westport',
+      description: 'Jelajahi pesisir barat menuju Kota Pelabuhan Westport (-365, 195).',
+      targetCount: 1,
+      currentCount: 0,
+      rewardCoins: 145,
+      rewardXp: 165,
+      isCompleted: false,
+    },
+    {
+      id: 'q_visit_dawnhaven',
+      title: 'Seberangi Jembatan Raya Dawnhaven',
+      description: 'Lintasi jembatan sungai tenggara menuju Kota Lembah Dawnhaven (355, 220).',
+      targetCount: 1,
+      currentCount: 0,
+      rewardCoins: 145,
+      rewardXp: 165,
+      isCompleted: false,
+    },
+    {
+      id: 'q_visit_emberhold',
+      title: 'Kunjungi Kota Industri Emberhold',
+      description: 'Susuri ngarai timur laut menuju Kota Tambang Emberhold (370, -250).',
+      targetCount: 1,
+      currentCount: 0,
+      rewardCoins: 150,
+      rewardXp: 175,
+      isCompleted: false,
+    },
   ];
 }
 
@@ -858,6 +1026,7 @@ export const WorldSimulationFactory = {
     const regions = createRegions(worldConfig);
     const buildings = BurialAndLegacyEngine.ensureCemeteryBuilding(createInitialBuildings(worldConfig));
     const roads = createInitialRoads(buildings, worldConfig);
+    expandAllRegionsToUrbanStandard(regions, buildings, roads);
     const npcs = createInitialCitizens(buildings, worldConfig).map((npc) =>
       initializeHumanDefaults(npc, buildings, time)
     );
@@ -874,6 +1043,7 @@ export const WorldSimulationFactory = {
     const regions = createRegions(worldConfig);
     const buildings = BurialAndLegacyEngine.ensureCemeteryBuilding(createInitialBuildings(worldConfig));
     const roads = createInitialRoads(buildings, worldConfig);
+    expandAllRegionsToUrbanStandard(regions, buildings, roads);
     const initialTime = { minuteOfDay: 480, day: 1, year: 1, season: Season.SEMI };
     const npcs = createInitialCitizens(buildings, worldConfig).map((npc) =>
       initializeHumanDefaults(npc, buildings, initialTime)

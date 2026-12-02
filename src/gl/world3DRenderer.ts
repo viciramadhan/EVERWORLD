@@ -610,6 +610,26 @@ function isNearMajorLandmark(x: number, z: number): boolean {
   ) {
     return true;
   }
+  if (
+    Math.hypot(x - TerrainEngine.NORDWATCH_CITADEL_X, z - TerrainEngine.NORDWATCH_CITADEL_Z) < 9.0
+  ) {
+    return true;
+  }
+  if (
+    Math.hypot(x - TerrainEngine.WESTPORT_HARBOR_X, z - TerrainEngine.WESTPORT_HARBOR_Z) < 8.5
+  ) {
+    return true;
+  }
+  if (
+    Math.hypot(x - TerrainEngine.DAWNHAVEN_PLAZA_X, z - TerrainEngine.DAWNHAVEN_PLAZA_Z) < 8.5
+  ) {
+    return true;
+  }
+  if (
+    Math.hypot(x - TerrainEngine.EMBERHOLD_FORGE_X, z - TerrainEngine.EMBERHOLD_FORGE_Z) < 9.0
+  ) {
+    return true;
+  }
   return false;
 }
 
@@ -650,8 +670,9 @@ export function generateChunkVegetationPlacements(
     ) {
       continue;
     }
+    const nearbyChunkBlds = TerrainEngine.queryNearbyBuildings(gx, gz, 8.5, buildings);
     if (
-      buildings.some(
+      nearbyChunkBlds.some(
         (b) =>
           Math.abs(gx - b.x) < getBuildingWidth(b) * 0.65 + 1.4 &&
           Math.abs(gz - b.z) < getBuildingDepth(b) * 0.65 + 1.4
@@ -885,7 +906,13 @@ export function generateChunkVegetationPlacements(
     ) {
       continue;
     }
-    if (buildings.some((b) => Math.hypot(tx - b.x, tz - b.z) < 7.5)) continue;
+    if (
+      TerrainEngine.queryNearbyBuildings(tx, tz, 8.5, buildings).some(
+        (b) => Math.hypot(tx - b.x, tz - b.z) < 7.5
+      )
+    ) {
+      continue;
+    }
     if (regions.some((r) => Math.hypot(tx - r.centerX, tz - r.centerZ) < 12)) continue;
     if (
       resourceNodes.length > 0 &&
@@ -1112,6 +1139,13 @@ function resolveCameraCollision(
   const steps = 8;
   let bestT = 1.0;
 
+  const nearbyCamBlds = TerrainEngine.queryNearbyBuildings(
+    (targetX + camX) * 0.5,
+    (targetZ + camZ) * 0.5,
+    Math.hypot(dx, dz) * 0.5 + 10,
+    buildings
+  );
+
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
     const px = targetX + dx * t;
@@ -1122,7 +1156,7 @@ function resolveCameraCollision(
       bestT = Math.max(0.28, t - 0.08);
       break;
     }
-    const hitBuilding = buildings.some(
+    const hitBuilding = nearbyCamBlds.some(
       (b) =>
         Math.abs(px - b.x) < getBuildingWidth(b) * 0.48 &&
         Math.abs(pz - b.z) < getBuildingDepth(b) * 0.48 &&
@@ -1217,6 +1251,17 @@ export class World3DController {
     }
   >();
   private buildingsContainer = new THREE.Group();
+
+  // Distant City Skyline InstancedMesh LOD (70m-220m, 2 draw calls total)
+  private skylineGroup = new THREE.Group();
+  private skylineWallsMesh: THREE.InstancedMesh | null = null;
+  private skylineRoofsMesh: THREE.InstancedMesh | null = null;
+  private skylineCenterX = Number.NaN;
+  private skylineCenterZ = Number.NaN;
+  private skylineBuildingCount = -1;
+  private skylineNightFlag = false;
+  private readonly skylineDummy = new THREE.Object3D();
+  private readonly skylineColor = new THREE.Color();
 
   private gravesContainer = new THREE.Group();
   private builtGraveCount = -1;
@@ -1465,10 +1510,10 @@ export class World3DController {
 
     const w = Math.max(1, container.clientWidth);
     const h = Math.max(1, container.clientHeight);
-    this.camera = new THREE.PerspectiveCamera(50, w / h, 0.35, 220);
+    this.camera = new THREE.PerspectiveCamera(50, w / h, 0.35, 310);
 
     // Lightweight atmospheric sky dome (horizon -> mid -> zenith vertex gradient, WebGL ES safe)
-    const skyGeo = new THREE.SphereGeometry(165, 24, 14);
+    const skyGeo = new THREE.SphereGeometry(250, 24, 14);
     const skyPos = skyGeo.getAttribute('position');
     const skyColors = new Float32Array(skyPos.count * 3);
     skyGeo.setAttribute('color', new THREE.BufferAttribute(skyColors, 3));
@@ -1586,6 +1631,7 @@ export class World3DController {
 
     this.scene.add(this.roadsContainer);
     this.scene.add(this.buildingsContainer);
+    this.scene.add(this.skylineGroup);
     this.scene.add(this.gravesContainer);
     this.scene.add(this.nodesContainer);
     this.scene.add(this.bioPlantsContainer);
@@ -1811,7 +1857,13 @@ export class World3DController {
       }
     }
 
-    for (const bld of state.buildings) {
+    const nearbyTapBuildings = TerrainEngine.queryNearbyBuildings(
+      state.player.x,
+      state.player.z,
+      68,
+      state.buildings
+    );
+    for (const bld of nearbyTapBuildings) {
       const pt = this.projectPoint(bld.x, bld.y + 1.5, bld.z, w, h);
       if (!pt) continue;
       const d = Math.hypot(pt[0] - sx, pt[1] - sy);
@@ -1983,7 +2035,14 @@ export class World3DController {
         const maxX = minX + FALLBACK_GRASS_CHUNK_SIZE;
         const minZ = cz * FALLBACK_GRASS_CHUNK_SIZE;
         const maxZ = minZ + FALLBACK_GRASS_CHUNK_SIZE;
-        const localRoadSig = state.roads
+        const gMidX = minX + FALLBACK_GRASS_CHUNK_SIZE * 0.5;
+        const gMidZ = minZ + FALLBACK_GRASS_CHUNK_SIZE * 0.5;
+        const localRoadSig = TerrainEngine.queryNearbyRoads(
+          gMidX,
+          gMidZ,
+          FALLBACK_GRASS_CHUNK_SIZE * 0.8 + 6,
+          state.roads
+        )
           .filter(
             (r) =>
               Math.max(r.x1, r.x2) >= minX - 4 &&
@@ -2063,7 +2122,12 @@ export class World3DController {
         const midX = minX + VEG_CHUNK_SIZE * 0.5;
         const midZ = minZ + VEG_CHUNK_SIZE * 0.5;
 
-        const localRoadSig = state.roads
+        const localRoadSig = TerrainEngine.queryNearbyRoads(
+          midX,
+          midZ,
+          VEG_CHUNK_SIZE * 0.85 + 10,
+          state.roads
+        )
           .filter(
             (r) =>
               Math.max(r.x1, r.x2) >= minX - 8 &&
@@ -2074,7 +2138,12 @@ export class World3DController {
           .map((r) => r.id)
           .join(',');
 
-        const localBldSig = state.buildings
+        const localBldSig = TerrainEngine.queryNearbyBuildings(
+          midX,
+          midZ,
+          VEG_CHUNK_SIZE * 0.75 + 14,
+          state.buildings
+        )
           .filter(
             (b) =>
               Math.abs(b.x - midX) <= VEG_CHUNK_SIZE * 0.5 + 12 &&
@@ -2923,6 +2992,7 @@ export class World3DController {
     this.plazaRing.visible = visible && this.plazaRing.visible;
     this.roadsContainer.visible = visible;
     this.buildingsContainer.visible = visible;
+    this.skylineGroup.visible = visible;
     this.gravesContainer.visible = visible;
     this.nodesContainer.visible = visible;
     this.bioPlantsContainer.visible = visible;
@@ -3396,12 +3466,12 @@ export class World3DController {
     this.fog.color.copy(this.skyColor);
     this.fog.density =
       state.weather === WeatherType.KABUT
-        ? 0.0195
+        ? 0.0185
         : state.weather === WeatherType.BADAI_PETIR
-          ? 0.014
+          ? 0.013
           : state.weather === WeatherType.HUJAN
-            ? 0.011
-            : 0.0064;
+            ? 0.0102
+            : 0.0052;
     this.updateSkyDomeColors(palette);
     this.skyDomeMesh.position.set(p.x, p.y * 0.15, p.z);
 
@@ -3444,7 +3514,8 @@ export class World3DController {
     if (quality.enableDynamicLights && (isNight || crystalLanterns)) {
       let bestSource: Building | null = null;
       let bestD = 28;
-      for (const b of state.buildings) {
+      const nearbyLightBlds = TerrainEngine.queryNearbyBuildings(p.x, p.z, 29, state.buildings);
+      for (const b of nearbyLightBlds) {
         if (
           b.type === BuildingType.LANTERN_POST ||
           b.type === BuildingType.CAMPFIRE ||
@@ -3608,30 +3679,64 @@ export class World3DController {
       const m = coralBeacon.material as THREE.MeshStandardMaterial;
       m.emissiveIntensity = (isNight ? 2.1 : 1.15) + Math.sin(this.animTime * 2.8) * 0.45;
     }
+    const nordBeacon = this.landmarksGroup.getObjectByName('nordwatch_beacon_flame');
+    if (nordBeacon) {
+      const flick = 0.92 + Math.sin(this.animTime * 8.6 + 0.5) * 0.14;
+      nordBeacon.scale.set(0.9 * flick, 1.5 * flick, 0.9 * flick);
+    }
+    const westportBeacon = this.landmarksGroup.getObjectByName(
+      'westport_lighthouse_orb'
+    ) as THREE.Mesh | undefined;
+    if (westportBeacon) {
+      const m = westportBeacon.material as THREE.MeshStandardMaterial;
+      m.emissiveIntensity = (isNight ? 2.2 : 1.2) + Math.sin(this.animTime * 2.4 + 1.2) * 0.5;
+    }
+    const emberBrazier = this.landmarksGroup.getObjectByName('emberhold_forge_brazier');
+    if (emberBrazier) {
+      const pulse = 0.92 + Math.sin(this.animTime * 6.5) * 0.12;
+      emberBrazier.scale.set(pulse, 0.95 + Math.sin(this.animTime * 9) * 0.16, pulse);
+    }
 
-    // 6. Village Plaza, Tropical Ruins Landmarks & Curated Village Environment Props
+    // 6. Regional Urban Plaza, Tropical Ruins Landmarks & Curated Village Environment Props
     const maxDrawRange = Math.min(MAX_CULL_DISTANCE, quality.buildingRange);
     this.updateTropicalRuinLandmarks(p.x, p.z, maxDrawRange);
     this.updateVillageEnvironmentProps(p.x, p.z, maxDrawRange);
 
-    if (state.evolutionEra !== WorldEvolutionEra.SMALL_VILLAGE) {
-      const plazaR = state.evolutionEra === WorldEvolutionEra.THRIVING_CITY ? 13.5 : 9.0;
-      const wellY = TerrainEngine.getHeight(
-        TerrainEngine.VILLAGE_CENTER_X,
-        TerrainEngine.VILLAGE_CENTER_Z
+    let nearestPlazaRegion: SettlementRegion | null = null;
+    let nearestPlazaDist = 96;
+    for (const reg of state.regions) {
+      const d = Math.hypot(reg.centerX - p.x, reg.centerZ - p.z);
+      if (d < nearestPlazaDist) {
+        nearestPlazaDist = d;
+        nearestPlazaRegion = reg;
+      }
+    }
+    const showPlaza =
+      nearestPlazaRegion !== null &&
+      (state.evolutionEra !== WorldEvolutionEra.SMALL_VILLAGE ||
+        nearestPlazaRegion.id !== 'reg_everdale');
+    if (showPlaza && nearestPlazaRegion) {
+      const plazaR =
+        state.evolutionEra === WorldEvolutionEra.THRIVING_CITY ||
+        nearestPlazaRegion.id !== 'reg_everdale'
+          ? 12.8
+          : 9.0;
+      const plazaY = TerrainEngine.getHeight(
+        nearestPlazaRegion.centerX,
+        nearestPlazaRegion.centerZ
       );
       this.plazaDisk.visible = true;
       this.plazaDisk.position.set(
-        TerrainEngine.VILLAGE_CENTER_X,
-        wellY + 0.04,
-        TerrainEngine.VILLAGE_CENTER_Z
+        nearestPlazaRegion.centerX,
+        plazaY + 0.04,
+        nearestPlazaRegion.centerZ
       );
       this.plazaDisk.scale.set(plazaR, 1, plazaR);
       this.plazaRing.visible = true;
       this.plazaRing.position.set(
-        TerrainEngine.VILLAGE_CENTER_X,
-        wellY + 0.095,
-        TerrainEngine.VILLAGE_CENTER_Z
+        nearestPlazaRegion.centerX,
+        plazaY + 0.095,
+        nearestPlazaRegion.centerZ
       );
       this.plazaRing.scale.set(plazaR, 1, plazaR);
     } else {
@@ -3639,12 +3744,14 @@ export class World3DController {
       this.plazaRing.visible = false;
     }
 
-    // 7. Roads & Bridges (Terrain-conforming Catmull-Rom spline meshes, distance culled <= 80m)
+    // 7. Roads & Bridges (Terrain-conforming Catmull-Rom spline meshes, O(1) spatial query)
     const activeRoadIds = new Set<string>();
-    for (const road of state.roads) {
+    const nearbyRoads = TerrainEngine.queryNearbyRoads(p.x, p.z, maxDrawRange + 32, state.roads);
+    for (const road of nearbyRoads) {
       const mx = (road.x1 + road.x2) * 0.5;
       const mz = (road.z1 + road.z2) * 0.5;
-      if (Math.hypot(mx - p.x, mz - p.z) > maxDrawRange + 14) continue;
+      const halfLen = Math.hypot(road.x2 - road.x1, road.z2 - road.z1) * 0.5;
+      if (Math.hypot(mx - p.x, mz - p.z) > maxDrawRange + 16 + halfLen) continue;
       activeRoadIds.add(road.id);
       const key = `${road.id}|${road.x1.toFixed(1)},${road.z1.toFixed(1)},${road.x2.toFixed(1)},${road.z2.toFixed(1)}|${road.width.toFixed(1)}|${road.isBridge ? 1 : 0}|${state.roads.length}|${isNight ? 1 : 0}|${crystalLanterns ? 1 : 0}|${state.worldConfig.environmentPreset}`;
       const existing = this.roadCache.get(road.id);
@@ -3680,7 +3787,7 @@ export class World3DController {
       }
     }
 
-    // 8. Buildings + Distance & Frustum Hysteresis + Real Bounding Sphere + Animated Parts
+    // 8. Buildings + Distance & Frustum Hysteresis + O(1) Spatial Query + Distant Skyline LOD
     const weaponGlbsReady =
       glbAssetManager.hasPropBundle('axe_battle') && glbAssetManager.hasPropBundle('hammer_war')
         ? 1
@@ -3692,7 +3799,13 @@ export class World3DController {
     const bldEvictDist = maxDrawRange + CULL_CACHE_EVICT_BUFFER;
     let visibleBldCount = 0;
     const smokePositions: Array<[number, number, number]> = [];
-    for (const bld of state.buildings) {
+    const nearbyBuildings = TerrainEngine.queryNearbyBuildings(
+      p.x,
+      p.z,
+      bldEvictDist + 10,
+      state.buildings
+    );
+    for (const bld of nearbyBuildings) {
       const dist = Math.hypot(bld.x - p.x, bld.z - p.z);
       let entry = this.buildingCache.get(bld.id);
       if (entry && dist > bldEvictDist) continue;
@@ -3769,6 +3882,9 @@ export class World3DController {
         this.buildingCache.delete(id);
       }
     }
+
+    // 8a. Distant City Skyline InstancedMesh LOD (70m-220m in 2 draw calls)
+    this.updateDistantCitySkyline(p.x, p.z, maxDrawRange, isNight, state.buildings);
 
     // 8b. Cemetery Stone Graves from persistent GraveRecord list
     const graves = state.lifeSim?.cemetery.graves ?? [];
@@ -4587,7 +4703,8 @@ export class World3DController {
       // Show a clean door entry prompt for the single nearest enterable building within 5.5m
       let nearestDoorBld: Building | null = null;
       let nearestDoorDist = 5.5;
-      for (const bld of state.buildings) {
+      const nearbyDoorCandidates = TerrainEngine.queryNearbyBuildings(p.x, p.z, 12, state.buildings);
+      for (const bld of nearbyDoorCandidates) {
         if (!isEnterableBuilding(bld) || bld.needsRepair) continue;
         const door = getBuildingDoorWorldSpot(bld);
         const d = Math.hypot(door.doorX - p.x, door.doorZ - p.z);
@@ -4611,7 +4728,8 @@ export class World3DController {
         }
       }
 
-      for (const bld of state.buildings) {
+      const nearbyAlertCandidates = TerrainEngine.queryNearbyBuildings(p.x, p.z, 36, state.buildings);
+      for (const bld of nearbyAlertCandidates) {
         if (bld.needsRepair && Math.hypot(bld.x - p.x, bld.z - p.z) < 35) {
           const pt = this.projectPoint(bld.x, bld.y + 4.4, bld.z, vw, vh);
           if (pt) {
@@ -4667,6 +4785,165 @@ export class World3DController {
     }
   }
 
+  private updateDistantCitySkyline(
+    playerX: number,
+    playerZ: number,
+    maxDrawRange: number,
+    isNight: boolean,
+    buildings: Building[]
+  ): void {
+    const moved = Math.hypot(playerX - this.skylineCenterX, playerZ - this.skylineCenterZ);
+    if (
+      this.skylineWallsMesh &&
+      moved < 18 &&
+      this.skylineBuildingCount === buildings.length &&
+      this.skylineNightFlag === isNight
+    ) {
+      return;
+    }
+
+    this.skylineCenterX = playerX;
+    this.skylineCenterZ = playerZ;
+    this.skylineBuildingCount = buildings.length;
+    this.skylineNightFlag = isNight;
+
+    const skylineMinDist = Math.max(46, maxDrawRange - 4);
+    const skylineMaxDist = 225;
+    const maxInstances = this.bundle.isAndroidOrMobile ? 420 : 720;
+
+    if (!this.skylineWallsMesh || !this.skylineRoofsMesh) {
+      const wallGeo = new THREE.BoxGeometry(1, 1, 1);
+      wallGeo.translate(0, 0.5, 0);
+      const roofGeo = new THREE.ConeGeometry(0.75, 1, 4);
+      roofGeo.rotateY(Math.PI / 4);
+      roofGeo.translate(0, 0.5, 0);
+
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.9,
+        metalness: 0.04,
+      });
+      const roofMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.85,
+        metalness: 0.06,
+      });
+
+      this.skylineWallsMesh = new THREE.InstancedMesh(wallGeo, wallMat, maxInstances);
+      this.skylineRoofsMesh = new THREE.InstancedMesh(roofGeo, roofMat, maxInstances);
+      this.skylineWallsMesh.frustumCulled = false;
+      this.skylineRoofsMesh.frustumCulled = false;
+      this.skylineWallsMesh.castShadow = false;
+      this.skylineWallsMesh.receiveShadow = false;
+      this.skylineRoofsMesh.castShadow = false;
+      this.skylineRoofsMesh.receiveShadow = false;
+      this.skylineGroup.add(this.skylineWallsMesh, this.skylineRoofsMesh);
+    }
+
+    const candidates = TerrainEngine.queryNearbyBuildings(
+      playerX,
+      playerZ,
+      skylineMaxDist,
+      buildings
+    );
+
+    let count = 0;
+    const dummy = this.skylineDummy;
+    const color = this.skylineColor;
+    const nightDim = isNight ? 0.62 : 1.0;
+
+    for (const b of candidates) {
+      if (count >= maxInstances) break;
+      if (
+        b.type === BuildingType.LANTERN_POST ||
+        b.type === BuildingType.CAMPFIRE ||
+        b.type === BuildingType.WELL ||
+        b.type === BuildingType.FARM
+      ) {
+        continue;
+      }
+      const dist = Math.hypot(b.x - playerX, b.z - playerZ);
+      if (dist < skylineMinDist || dist > skylineMaxDist) continue;
+
+      const w = getBuildingWidth(b) * 0.92;
+      const d = getBuildingDepth(b) * 0.92;
+      const h =
+        b.type === BuildingType.TOWN_HALL ||
+        b.type === BuildingType.TEMPLE ||
+        b.type === BuildingType.AETHER_SPIRE
+          ? 5.8
+          : b.type === BuildingType.SCHOOL ||
+              b.type === BuildingType.CIVIC_HALL ||
+              b.type === BuildingType.MILL ||
+              b.type === BuildingType.TAVERN ||
+              b.type === BuildingType.INN
+            ? 4.4
+            : b.type === BuildingType.TOWNHOUSE
+              ? 4.1
+              : 3.1;
+      const roofH =
+        b.type === BuildingType.TEMPLE || b.type === BuildingType.TOWN_HALL
+          ? 2.8
+          : b.type === BuildingType.WAREHOUSE
+            ? 1.3
+            : 2.0;
+
+      const rotRad = (b.rotationDeg * Math.PI) / 180;
+      dummy.position.set(b.x, b.y - 0.12, b.z);
+      dummy.rotation.set(0, rotRad, 0);
+      dummy.scale.set(w, h, d);
+      dummy.updateMatrix();
+      this.skylineWallsMesh.setMatrixAt(count, dummy.matrix);
+
+      // Wall palette per building function
+      let wallHex = 0xd6cab7;
+      let roofHex = 0x8f4c36;
+      if (b.type === BuildingType.TOWN_HALL || b.type === BuildingType.CIVIC_HALL) {
+        wallHex = 0xc9c2b5;
+        roofHex = 0x3b4d5e;
+      } else if (b.type === BuildingType.TEMPLE || b.type === BuildingType.AETHER_SPIRE) {
+        wallHex = 0xe8e1cf;
+        roofHex = 0xc99c3f;
+      } else if (b.type === BuildingType.SCHOOL) {
+        wallHex = 0xd6c6b2;
+        roofHex = 0x4f5f6b;
+      } else if (b.type === BuildingType.WAREHOUSE || b.type === BuildingType.MILL) {
+        wallHex = 0x998e80;
+        roofHex = 0x574c45;
+      } else if (b.type === BuildingType.TAVERN || b.type === BuildingType.BAKERY || b.type === BuildingType.SHOP) {
+        wallHex = 0xdecbb0;
+        roofHex = 0x9d4732;
+      } else if (b.type === BuildingType.GUARDHOUSE || b.type === BuildingType.FORGE) {
+        wallHex = 0x868c91;
+        roofHex = 0x3a4046;
+      }
+
+      color.setHex(wallHex).multiplyScalar(nightDim);
+      this.skylineWallsMesh.setColorAt(count, color);
+
+      dummy.position.set(b.x, b.y + h - 0.18, b.z);
+      dummy.rotation.set(0, rotRad, 0);
+      dummy.scale.set(w * 1.12, roofH, d * 1.12);
+      dummy.updateMatrix();
+      this.skylineRoofsMesh.setMatrixAt(count, dummy.matrix);
+
+      color.setHex(roofHex).multiplyScalar(nightDim);
+      this.skylineRoofsMesh.setColorAt(count, color);
+      count++;
+    }
+
+    this.skylineWallsMesh.count = count;
+    this.skylineRoofsMesh.count = count;
+    this.skylineWallsMesh.instanceMatrix.needsUpdate = true;
+    this.skylineRoofsMesh.instanceMatrix.needsUpdate = true;
+    if (this.skylineWallsMesh.instanceColor) {
+      this.skylineWallsMesh.instanceColor.needsUpdate = true;
+    }
+    if (this.skylineRoofsMesh.instanceColor) {
+      this.skylineRoofsMesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -4713,6 +4990,17 @@ export class World3DController {
     }
     this.nodeCache.clear();
     this.buildingCache.clear();
+    if (this.skylineWallsMesh) {
+      this.skylineWallsMesh.geometry.dispose();
+      (this.skylineWallsMesh.material as THREE.Material).dispose();
+      this.skylineWallsMesh = null;
+    }
+    if (this.skylineRoofsMesh) {
+      this.skylineRoofsMesh.geometry.dispose();
+      (this.skylineRoofsMesh.material as THREE.Material).dispose();
+      this.skylineRoofsMesh = null;
+    }
+    this.skylineGroup.clear();
     this.ruinLandmarkCache.clear();
     this.ruinsContainer.clear();
     this.villagePropCache.clear();

@@ -49,7 +49,8 @@ export const WatchdogValidator = {
       .map((npc) => {
         let nx = Number.isFinite(npc.x) ? npc.x : 18;
         let nz = Number.isFinite(npc.z) ? npc.z : 0;
-        const trapped = state.buildings.find((b) =>
+        const nearbyBlds = TerrainEngine.queryNearbyBuildings(nx, nz, 12, state.buildings);
+        const trapped = nearbyBlds.find((b) =>
           TerrainEngine.isPointInsideBuilding(nx, nz, b, 0.15)
         );
         if (trapped) {

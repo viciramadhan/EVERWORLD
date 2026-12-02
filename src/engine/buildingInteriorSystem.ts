@@ -125,6 +125,16 @@ const ENTERABLE_BUILDING_TYPES = new Set<BuildingType>([
   BuildingType.CLINIC,
   BuildingType.GUARDHOUSE,
   BuildingType.GRANARY,
+  BuildingType.TOWNHOUSE,
+  BuildingType.SHOP,
+  BuildingType.TAVERN,
+  BuildingType.BAKERY,
+  BuildingType.TOWN_HALL,
+  BuildingType.SCHOOL,
+  BuildingType.TEMPLE,
+  BuildingType.WAREHOUSE,
+  BuildingType.MILL,
+  BuildingType.CIVIC_HALL,
 ]);
 
 export function isEnterableBuildingType(type: BuildingType): boolean {
@@ -139,19 +149,29 @@ export function getInteriorArchetype(bld: Building, npcs?: NpcEntity[]): Interio
   switch (bld.type) {
     case BuildingType.FORGE:
     case BuildingType.WORKSHOP:
+    case BuildingType.MILL:
       return 'BLACKSMITH_FORGE';
     case BuildingType.MARKET:
+    case BuildingType.SHOP:
+    case BuildingType.BAKERY:
       return 'MERCHANT_SHOP';
     case BuildingType.INN:
+    case BuildingType.TAVERN:
       return 'INN_TAVERN';
     case BuildingType.GUARDHOUSE:
+    case BuildingType.TOWN_HALL:
+    case BuildingType.SCHOOL:
+    case BuildingType.TEMPLE:
+    case BuildingType.CIVIC_HALL:
       return 'VILLAGE_HALL';
     case BuildingType.CLINIC:
       return 'HERBAL_CLINIC';
     case BuildingType.GRANARY:
+    case BuildingType.WAREHOUSE:
       return 'GRANARY_BARN';
     case BuildingType.STARTER_HOUSE:
-    case BuildingType.PLAYER_CABIN: {
+    case BuildingType.PLAYER_CABIN:
+    case BuildingType.TOWNHOUSE: {
       if (npcs && npcs.length > 0) {
         const residents = npcs.filter(
           (n) => n.homeBuildingId === bld.id || bld.ownerNpcIds.includes(n.id)
@@ -219,7 +239,8 @@ export function getSafeBuildingExitSpot(
     if (Math.abs(cx) > TerrainEngine.WORLD_MAX - 2 || Math.abs(cz) > TerrainEngine.WORLD_MAX - 2) {
       continue;
     }
-    const blocked = buildings.some((other) =>
+    const nearby = TerrainEngine.queryNearbyBuildings(cx, cz, 12, buildings);
+    const blocked = nearby.some((other) =>
       TerrainEngine.isPointInsideBuilding(cx, cz, other, 0.35)
     );
     const groundY = TerrainEngine.getHeight(cx, cz);
@@ -301,7 +322,8 @@ export function getBuildingExteriorSlots(
     ) {
       continue;
     }
-    const insideAny = buildings.some((other) =>
+    const nearby = TerrainEngine.queryNearbyBuildings(sx, sz, 12, buildings);
+    const insideAny = nearby.some((other) =>
       TerrainEngine.isPointInsideBuilding(sx, sz, other, 0.35)
     );
     const groundY = TerrainEngine.getHeight(sx, sz);
@@ -366,7 +388,8 @@ export function getPlazaSocialSlots(
     const [ox, oz, deg] = ringOffsets[i];
     const sx = centerX + ox;
     const sz = centerZ + oz;
-    const insideAny = buildings.some((b) => TerrainEngine.isPointInsideBuilding(sx, sz, b, 0.4));
+    const nearbyBlds = TerrainEngine.queryNearbyBuildings(sx, sz, 12, buildings);
+    const insideAny = nearbyBlds.some((b) => TerrainEngine.isPointInsideBuilding(sx, sz, b, 0.4));
     const groundY = TerrainEngine.getHeight(sx, sz);
     const surfaceY = TerrainEngine.getSurfaceHeight(sx, sz, roads);
     const onBridge = surfaceY > groundY + 0.12;
@@ -413,7 +436,8 @@ export function getGuardPatrolWaypoints(
 
   const valid: Array<[number, number]> = [];
   for (const [wx, wz] of rawPoints) {
-    const blocked = buildings.some((b) => TerrainEngine.isPointInsideBuilding(wx, wz, b, 0.55));
+    const nearbyBlds = TerrainEngine.queryNearbyBuildings(wx, wz, 12, buildings);
+    const blocked = nearbyBlds.some((b) => TerrainEngine.isPointInsideBuilding(wx, wz, b, 0.55));
     const groundY = TerrainEngine.getHeight(wx, wz);
     const surfaceY = TerrainEngine.getSurfaceHeight(wx, wz, roads);
     const onBridge = surfaceY > groundY + 0.12;
