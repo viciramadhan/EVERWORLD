@@ -441,25 +441,38 @@ export function computeObjectBoundingSphere(
 function computeBiomeFoliageTint(
   biome: TerrainBiome,
   kind: ChunkPlacementItem['kind'],
-  roll: number
+  roll: number,
+  y: number = 2,
+  x: number = 0,
+  z: number = 0
 ): number {
   if (kind === 'ROCK') {
     const shade = 0.88 + roll * 0.2;
     const c = Math.round(Math.min(255, shade * 255));
     return (c << 16) | (c << 8) | c;
   }
-  const v = 0.88 + roll * 0.2;
+  const v = 0.87 + roll * 0.22;
   let rMult = 1.0;
   let gMult = 1.0;
   let bMult = 0.96;
-  if (biome === TerrainBiome.FOREST) {
+
+  // Cool frost-kissed alpine evergreen tone in Frostpeak & high snowline elevations
+  const inSnowZone =
+    (biome === TerrainBiome.MOUNTAIN && y > 6.4) ||
+    (Math.hypot(x - 116, z + 92) < 42 && y > 4.8);
+
+  if (inSnowZone && kind === 'TREE') {
+    rMult = 0.92;
+    gMult = 0.99;
+    bMult = 1.05;
+  } else if (biome === TerrainBiome.FOREST) {
     rMult = 0.85;
     gMult = 1.03;
     bMult = 0.86;
   } else if (biome === TerrainBiome.MOUNTAIN) {
     rMult = 0.84;
     gMult = 0.94;
-    bMult = 0.9;
+    bMult = 0.91;
   } else if (biome === TerrainBiome.HIGHLAND) {
     rMult = 0.96;
     gMult = 0.98;
@@ -782,7 +795,7 @@ export function generateChunkVegetationPlacements(
       scaleYMult: yMult * (alpineStunt < 0.9 ? 0.9 : 1.0),
       tiltX: (tiltRoll - 0.5) * 0.06,
       tiltZ: (tintRoll - 0.5) * 0.06,
-      tintHex: computeBiomeFoliageTint(biome, 'TREE', tintRoll),
+      tintHex: computeBiomeFoliageTint(biome, 'TREE', tintRoll, ty, tx, tz),
       castShadow: true,
       treeAssetId: pick.assetId as NatureAssetId,
       treeVariantIndex: pick.variantIndex,
@@ -2408,18 +2421,21 @@ export class World3DController {
       }
 
       // Render real instanced GLB prototypes for living & dead biological trees
+      const bioRealShadows = quality.enableRealShadows && !this.bundle.isSoftwareGl;
       for (const batch of glbBatches.values()) {
         if (batch.matrices.length === 0) continue;
         for (const part of batch.proto.parts) {
           const inst = new THREE.InstancedMesh(part.geometry, part.material, batch.matrices.length);
           inst.userData.sharedGlbResource = true;
           inst.frustumCulled = true;
+          inst.castShadow = bioRealShadows;
+          inst.receiveShadow = false;
           for (let i = 0; i < batch.matrices.length; i++) {
             inst.setMatrixAt(i, batch.matrices[i]);
           }
           inst.instanceMatrix.needsUpdate = true;
           inst.computeBoundingSphere();
-          if (inst.boundingSphere) inst.boundingSphere.radius += 2.0;
+          if (inst.boundingSphere) inst.boundingSphere.radius += 2.6;
           chunkGroup.add(inst);
         }
       }

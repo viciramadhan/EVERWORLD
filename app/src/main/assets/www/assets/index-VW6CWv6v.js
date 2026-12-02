@@ -17791,7 +17791,7 @@ const TopHudOverlayInner = ({
           {
             type: "button",
             onClick: onOpenQuests,
-            className: "hud-short-hide pointer-events-auto max-w-full rounded-r-xl rounded-l-sm bg-[#0D1419]/84 border border-[#334654]/70 border-l-2 border-l-[#D9AD5B] hover:border-[#D9AD5B]/80 px-2.5 py-1.5 flex items-center gap-2 text-left shadow-[0_4px_14px_rgba(4,8,12,0.45)] cursor-pointer transition-colors",
+            className: "hud-short-hide pointer-events-auto max-w-full rounded-r-xl rounded-l-sm bg-[#0D1419]/84 border border-[#334654]/70 border-l-2 border-l-[#D9AD5B] hover:border-[#D9AD5B]/80 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] px-2.5 py-1.5 flex items-center gap-2 text-left shadow-[0_4px_14px_rgba(4,8,12,0.45)] cursor-pointer transition-[background-color,border-color,transform]",
             children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(Flag, { className: "w-3.5 h-3.5 text-[#D9AD5B] shrink-0" }),
               /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
@@ -17815,7 +17815,7 @@ const TopHudOverlayInner = ({
               type: "button",
               onClick: onToggleMinimap,
               title: state.showMinimap ? "Sembunyikan Peta Mini" : "Tampilkan Peta Mini",
-              className: "pointer-events-auto rounded-2xl bg-[#0D1419]/88 border border-[#D9AD5B]/35 hover:border-[#D9AD5B]/75 px-2.5 sm:px-3 py-1.5 flex items-center gap-2 text-left shadow-[0_6px_22px_rgba(4,8,12,0.55)] ring-1 ring-inset ring-white/[0.04] cursor-pointer transition-colors",
+              className: "pointer-events-auto rounded-2xl bg-[#0D1419]/88 border border-[#D9AD5B]/35 hover:border-[#D9AD5B]/75 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] px-2.5 sm:px-3 py-1.5 flex items-center gap-2 text-left shadow-[0_6px_22px_rgba(4,8,12,0.55)] ring-1 ring-inset ring-white/[0.04] cursor-pointer transition-[background-color,border-color,transform]",
               children: [
                 /* @__PURE__ */ jsxRuntimeExports.jsx("div", { className: "w-7 h-7 rounded-xl bg-[#16222B] border border-[#334654]/70 flex items-center justify-center shrink-0", children: state.weather === WeatherType.CERAH ? /* @__PURE__ */ jsxRuntimeExports.jsx(Sun, { className: "w-4 h-4 text-[#D9AD5B]" }) : state.weather === WeatherType.KABUT ? /* @__PURE__ */ jsxRuntimeExports.jsx(CloudFog, { className: "w-4 h-4 text-[#B4C1CC]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Droplets, { className: "w-4 h-4 text-[#4BA6B8]" }) }),
                 /* @__PURE__ */ jsxRuntimeExports.jsxs("div", { className: "min-w-0", children: [
@@ -17854,7 +17854,7 @@ const TopHudOverlayInner = ({
               onClick: onOpenPause,
               title: "Menu Jeda (Esc)",
               "aria-label": "Menu Jeda",
-              className: "pointer-events-auto w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#0D1419]/90 border border-[#D9AD5B]/55 hover:border-[#D9AD5B] hover:bg-[#18232C] flex items-center justify-center text-[#D9AD5B] shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors",
+              className: "pointer-events-auto w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#0D1419]/90 border border-[#D9AD5B]/55 hover:border-[#D9AD5B] hover:bg-[#18232C] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center text-[#D9AD5B] shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-[background-color,border-color,transform]",
               children: /* @__PURE__ */ jsxRuntimeExports.jsx(Pause, { className: "w-4 h-4 sm:w-5 sm:h-5" })
             }
           )
@@ -17912,7 +17912,7 @@ const TopHudOverlayInner = ({
               type: "button",
               onClick: onCycleSimSpeed,
               title: "Kecepatan Simulasi",
-              className: "h-7 px-1.5 rounded-lg hover:bg-[#1A2630] flex items-center gap-1 text-[11px] font-mono-tabular text-[#F2ECE0] cursor-pointer transition-colors",
+              className: "h-7 px-1.5 rounded-lg hover:bg-[#1A2630] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center gap-1 text-[11px] font-mono-tabular text-[#F2ECE0] cursor-pointer transition-[background-color,transform]",
               children: [
                 /* @__PURE__ */ jsxRuntimeExports.jsx(Gauge, { className: "w-3.5 h-3.5 text-[#D9AD5B]" }),
                 /* @__PURE__ */ jsxRuntimeExports.jsxs("span", { children: [
@@ -17929,7 +17929,7 @@ const TopHudOverlayInner = ({
               onClick: onToggleAudio,
               title: state.audioMuted ? "Aktifkan Suara" : "Bisukan Suara",
               "aria-label": state.audioMuted ? "Aktifkan Suara" : "Bisukan Suara",
-              className: "w-7 h-7 rounded-lg hover:bg-[#1A2630] flex items-center justify-center cursor-pointer transition-colors",
+              className: "w-7 h-7 rounded-lg hover:bg-[#1A2630] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center cursor-pointer transition-[background-color,transform]",
               children: state.audioMuted ? /* @__PURE__ */ jsxRuntimeExports.jsx(VolumeX, { className: "w-3.5 h-3.5 text-[#8597A6]" }) : /* @__PURE__ */ jsxRuntimeExports.jsx(Volume2, { className: "w-3.5 h-3.5 text-[#D9AD5B]" })
             }
           ),
@@ -17940,7 +17940,7 @@ const TopHudOverlayInner = ({
               onClick: onResetCamera,
               title: "Reset Kamera (R)",
               "aria-label": "Reset Kamera",
-              className: "w-7 h-7 rounded-lg hover:bg-[#1A2630] flex items-center justify-center cursor-pointer transition-colors",
+              className: "w-7 h-7 rounded-lg hover:bg-[#1A2630] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center cursor-pointer transition-[background-color,transform]",
               children: /* @__PURE__ */ jsxRuntimeExports.jsx(Crosshair, { className: "w-3.5 h-3.5 text-[#D9AD5B]" })
             }
           ),
@@ -17951,7 +17951,7 @@ const TopHudOverlayInner = ({
               onClick: onOpenArchitect,
               title: `AI World Architect: ${state.architect.statusLabel}`,
               "aria-label": "Buka Desa & Arsitek Dunia",
-              className: "w-7 h-7 rounded-lg bg-[#2B2212]/90 border border-[#D9AD5B]/45 hover:border-[#D9AD5B] flex items-center justify-center cursor-pointer transition-colors",
+              className: "w-7 h-7 rounded-lg bg-[#2B2212]/90 border border-[#D9AD5B]/45 hover:border-[#D9AD5B] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center cursor-pointer transition-[background-color,border-color,transform]",
               children: /* @__PURE__ */ jsxRuntimeExports.jsx(Sparkles, { className: "w-3.5 h-3.5 text-[#D9AD5B]" })
             }
           )
@@ -18124,7 +18124,7 @@ const BottomTouchControlsAndDockInner = ({
             type: "button",
             onClick: onRotatePlacement,
             title: "Putar Bangunan",
-            className: "w-9 h-9 rounded-xl bg-[#16222B] border border-[#334654] hover:border-[#D9AD5B] flex items-center justify-center text-[#D9AD5B] cursor-pointer",
+            className: "w-9 h-9 rounded-xl bg-[#16222B] border border-[#334654] hover:border-[#D9AD5B] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center text-[#D9AD5B] cursor-pointer transition-[border-color,transform]",
             children: /* @__PURE__ */ jsxRuntimeExports.jsx(RotateCw, { className: "w-4 h-4" })
           }
         ),
@@ -18134,7 +18134,7 @@ const BottomTouchControlsAndDockInner = ({
             type: "button",
             onClick: onCancelPlacement,
             title: "Batal",
-            className: "w-9 h-9 rounded-xl bg-[#16222B] border border-[#DF5959]/60 hover:border-[#DF5959] flex items-center justify-center text-[#DF5959] cursor-pointer",
+            className: "w-9 h-9 rounded-xl bg-[#16222B] border border-[#DF5959]/60 hover:border-[#DF5959] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DF5959] flex items-center justify-center text-[#DF5959] cursor-pointer transition-[border-color,transform]",
             children: /* @__PURE__ */ jsxRuntimeExports.jsx(X, { className: "w-4 h-4" })
           }
         ),
@@ -18143,7 +18143,7 @@ const BottomTouchControlsAndDockInner = ({
           {
             type: "button",
             onClick: onConfirmPlacement,
-            className: "px-3 h-9 rounded-xl bg-[#56C27D] hover:bg-[#66cf8c] text-[#0A1115] font-bold text-xs flex items-center gap-1 cursor-pointer",
+            className: "px-3 h-9 rounded-xl bg-[#56C27D] hover:bg-[#66cf8c] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F2ECE0] text-[#0A1115] font-bold text-xs flex items-center gap-1 cursor-pointer transition-[background-color,transform]",
             children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(Check, { className: "w-4 h-4" }),
               "Pasang"
@@ -18161,7 +18161,7 @@ const BottomTouchControlsAndDockInner = ({
             type: "button",
             onClick: () => setDrawerOpen(false),
             "aria-label": "Tutup Menu",
-            className: "w-6 h-6 rounded-lg hover:bg-[#1A2630] flex items-center justify-center text-[#AAB8C2] cursor-pointer",
+            className: "w-6 h-6 rounded-lg hover:bg-[#1A2630] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center text-[#AAB8C2] cursor-pointer transition-[background-color,transform]",
             children: /* @__PURE__ */ jsxRuntimeExports.jsx(X, { className: "w-4 h-4" })
           }
         )
@@ -18173,7 +18173,7 @@ const BottomTouchControlsAndDockInner = ({
           {
             type: "button",
             onClick: () => handleSelectSheet(sheet),
-            className: `min-h-[48px] rounded-xl border px-1.5 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#141E26] border-[#334654]/55 text-[#D2DCE3] hover:border-[#D9AD5B]/60"}`,
+            className: `min-h-[48px] rounded-xl border px-1.5 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,border-color,color,transform] ${selected ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#141E26] border-[#334654]/55 text-[#D2DCE3] hover:border-[#D9AD5B]/60"}`,
             children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
               /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-none", children: label })
@@ -18189,7 +18189,7 @@ const BottomTouchControlsAndDockInner = ({
           {
             type: "button",
             onClick: () => handleSelectSheet(sheet),
-            className: `min-h-[48px] rounded-xl border px-2 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#141E26] border-[#334654]/55 text-[#D2DCE3] hover:border-[#D9AD5B]/60"}`,
+            className: `min-h-[48px] rounded-xl border px-2 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,border-color,color,transform] ${selected ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#141E26] border-[#334654]/55 text-[#D2DCE3] hover:border-[#D9AD5B]/60"}`,
             children: [
               /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
               /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-none", children: label })
@@ -18208,7 +18208,7 @@ const BottomTouchControlsAndDockInner = ({
             {
               type: "button",
               onClick: onInteract,
-              className: "pointer-events-auto rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] text-[#0D1318] border border-[#F2ECE0]/45 px-3 py-1.5 font-bold text-xs flex items-center gap-1.5 shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors",
+              className: "pointer-events-auto rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F2ECE0] text-[#0D1318] border border-[#F2ECE0]/45 px-3 py-1.5 font-bold text-xs flex items-center gap-1.5 shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-[background-color,transform]",
               children: [
                 /* @__PURE__ */ jsxRuntimeExports.jsx(Handshake, { className: "w-4 h-4 shrink-0" }),
                 /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "max-w-[190px] sm:max-w-[250px] truncate", children: hint })
@@ -18223,7 +18223,7 @@ const BottomTouchControlsAndDockInner = ({
                 onClick: onToggleCrouch,
                 title: "Merunduk (C)",
                 "aria-label": "Merunduk",
-                className: `hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-colors ${state.player.isCrouching ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#0D1419]/88 border-[#3B4D5C] hover:border-[#D9AD5B]/70 text-[#E5DEC9]"}`,
+                className: `hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] disabled:opacity-45 disabled:pointer-events-none shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-[background-color,border-color,color,transform] ${state.player.isCrouching ? "bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]" : "bg-[#0D1419]/88 border-[#3B4D5C] hover:border-[#D9AD5B]/70 text-[#E5DEC9]"}`,
                 children: /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowDown, { className: "w-4 h-4 sm:w-5 sm:h-5" })
               }
             ),
@@ -18234,7 +18234,7 @@ const BottomTouchControlsAndDockInner = ({
                 onClick: onToggleSprint,
                 title: "Lari (Shift)",
                 "aria-label": "Lari",
-                className: `hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-colors ${state.player.isRunning ? "bg-[#56C27D] border-[#82E0A3] text-[#0A1115]" : "bg-[#0D1419]/88 border-[#3B4D5C] hover:border-[#56C27D]/70 text-[#E5DEC9]"}`,
+                className: `hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#56C27D] disabled:opacity-45 disabled:pointer-events-none shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-[background-color,border-color,color,transform] ${state.player.isRunning ? "bg-[#56C27D] border-[#82E0A3] text-[#0A1115]" : "bg-[#0D1419]/88 border-[#3B4D5C] hover:border-[#56C27D]/70 text-[#E5DEC9]"}`,
                 children: /* @__PURE__ */ jsxRuntimeExports.jsx(Footprints, { className: "w-4 h-4 sm:w-5 sm:h-5" })
               }
             ),
@@ -18244,7 +18244,7 @@ const BottomTouchControlsAndDockInner = ({
                 type: "button",
                 onClick: onInteract,
                 title: "Interaksi (E)",
-                className: "hud-short-btn-aksi w-13 h-13 rounded-full bg-[#152028]/92 border-[1.5px] border-[#D9AD5B]/85 hover:bg-[#1E2E3A] text-[#D9AD5B] text-[11px] font-bold tracking-wider flex items-center justify-center shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors",
+                className: "hud-short-btn-aksi w-13 h-13 rounded-full bg-[#152028]/92 border-[1.5px] border-[#D9AD5B]/85 hover:bg-[#1E2E3A] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] disabled:opacity-45 disabled:pointer-events-none text-[#D9AD5B] text-[11px] font-bold tracking-wider flex items-center justify-center shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-[background-color,border-color,transform]",
                 children: "AKSI"
               }
             ),
@@ -18254,7 +18254,7 @@ const BottomTouchControlsAndDockInner = ({
                 type: "button",
                 onClick: onJump,
                 title: "Lompat (Spasi)",
-                className: "hud-short-btn-jump w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-[#D9AD5B] hover:bg-[#e5ba6b] border-2 border-[#F2ECE0]/45 text-[#0D1318] flex flex-col items-center justify-center shadow-[0_8px_22px_rgba(4,8,12,0.6)] cursor-pointer transition-colors",
+                className: "hud-short-btn-jump w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-[#D9AD5B] hover:bg-[#e5ba6b] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F2ECE0] disabled:opacity-45 disabled:pointer-events-none border-2 border-[#F2ECE0]/45 text-[#0D1318] flex flex-col items-center justify-center shadow-[0_8px_22px_rgba(4,8,12,0.6)] cursor-pointer transition-[background-color,transform]",
                 children: [
                   /* @__PURE__ */ jsxRuntimeExports.jsx(ArrowUp, { className: "w-5 h-5" }),
                   /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[10px] font-extrabold tracking-wide leading-none mt-0.5", children: "LOMPAT" })
@@ -18277,7 +18277,7 @@ const BottomTouchControlsAndDockInner = ({
                 {
                   type: "button",
                   onClick: () => handleSelectSheet(sheet),
-                  className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                  className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
                   children: [
                     selected && /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "absolute top-0 left-1/2 -translate-x-1/2 w-6 h-[2px] rounded-full bg-[#D9AD5B]" }),
                     /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
@@ -18295,7 +18295,7 @@ const BottomTouchControlsAndDockInner = ({
                   {
                     type: "button",
                     onClick: () => handleSelectSheet(sheet),
-                    className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                    className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
                     children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
                       /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-tight", children: label })
@@ -18309,7 +18309,7 @@ const BottomTouchControlsAndDockInner = ({
                 {
                   type: "button",
                   onClick: () => setDrawerOpen((v) => !v),
-                  className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${drawerOpen || tabletOverflowActive ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#D9AD5B]/90 hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                  className: `hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${drawerOpen || tabletOverflowActive ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#D9AD5B]/90 hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
                   children: [
                     /* @__PURE__ */ jsxRuntimeExports.jsx(LayoutGrid, { className: "w-4 h-4" }),
                     /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-semibold leading-tight", children: "Lainnya" })
@@ -18325,7 +18325,7 @@ const BottomTouchControlsAndDockInner = ({
                   {
                     type: "button",
                     onClick: () => handleSelectSheet(sheet),
-                    className: `min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                    className: `min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${selected ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
                     children: [
                       /* @__PURE__ */ jsxRuntimeExports.jsx(Icon2, { className: "w-4 h-4" }),
                       /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-medium leading-tight", children: label })
@@ -18339,7 +18339,7 @@ const BottomTouchControlsAndDockInner = ({
                 {
                   type: "button",
                   onClick: () => setDrawerOpen((v) => !v),
-                  className: `min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${drawerOpen || mobileOverflowActive ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#D9AD5B]/90 hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
+                  className: `min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${drawerOpen || mobileOverflowActive ? "bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55" : "text-[#D9AD5B]/90 hover:text-[#F2ECE0] hover:bg-[#17232C]"}`,
                   children: [
                     /* @__PURE__ */ jsxRuntimeExports.jsx(LayoutGrid, { className: "w-4 h-4" }),
                     /* @__PURE__ */ jsxRuntimeExports.jsx("span", { className: "text-[11px] font-semibold leading-tight", children: "Menu" })
@@ -45987,6 +45987,7 @@ class GlbAssetManager {
           combinedBox.union(geom.boundingBox);
         }
       }
+      normalizeGlbMaterial(mesh.material);
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) {
         if (!m) continue;
@@ -46028,7 +46029,7 @@ class GlbAssetManager {
     const safeIdx = (Math.trunc(variantIndex) % len + len) % len;
     return this.naturePrototypes.get(`${natureId}::${safeIdx}`) ?? null;
   }
-  instantiateNatureVariant(natureId, variantIndex, scale = 1) {
+  instantiateNatureVariant(natureId, variantIndex, scale = 1, castShadow = false) {
     const proto = this.getNatureVariantPrototypeSync(natureId, variantIndex);
     if (!proto) return null;
     const group = new Group();
@@ -46036,7 +46037,7 @@ class GlbAssetManager {
     for (const part of proto.parts) {
       const mesh = new Mesh(part.geometry, part.material);
       mesh.userData.sharedGlbResource = true;
-      mesh.castShadow = false;
+      mesh.castShadow = castShadow;
       mesh.receiveShadow = false;
       group.add(mesh);
     }
@@ -64449,6 +64450,12 @@ function cachedTreeMat(colorHex, roughness) {
   }
   return mat;
 }
+function shiftHexShade(hex, step) {
+  if (step === 0) return hex;
+  const c = new Color(hex);
+  c.offsetHSL(step * 8e-3, step * 0.02, step * 0.035);
+  return c.getHex();
+}
 function addMesh(parent, geo, mat, x, y, z, sx, sy, sz, rx = 0, ry = 0, rz = 0) {
   const m = new Mesh(geo, mat);
   m.position.set(x, y, z);
@@ -64489,6 +64496,12 @@ function buildOrganicProceduralTreeGroup(opts) {
   const pivot = new Group();
   pivot.name = "sway_pivot";
   pivot.rotation.y = rng() * Math.PI * 2;
+  const hVar = 0.88 + rng() * 0.26;
+  const spreadVar = 0.88 + rng() * 0.24;
+  const leanX = (rng() - 0.5) * 0.08;
+  const leanZBase = (rng() - 0.5) * 0.08;
+  const shadeRoll = rng();
+  const shadeStep = shadeRoll < 0.33 ? -1 : shadeRoll > 0.66 ? 1 : 0;
   const barkHex = style === "DEAD" || isDead ? 6049604 : style === "BIRCH" ? 14077890 : style === "PALM" ? 8149564 : style === "JUNGLE" ? 5519909 : style === "CONIFER" || style === "ARCH_PINE" ? 5650724 : 6373415;
   const darkBarkHex = style === "BIRCH" ? 4933183 : style === "DEAD" || isDead ? 5062967 : 4927774;
   const barkMat = cachedTreeMat(barkHex, 0.92);
@@ -64511,66 +64524,103 @@ function buildOrganicProceduralTreeGroup(opts) {
   } else {
     foliageHexes = [2844720, 3702073, 4755779];
   }
-  const leafMatA = cachedTreeMat(foliageHexes[0], 0.86);
-  const leafMatB = cachedTreeMat(foliageHexes[1], 0.85);
-  const leafMatC = cachedTreeMat(foliageHexes[2], 0.84);
+  const leafMatA = cachedTreeMat(shiftHexShade(foliageHexes[0], shadeStep), 0.86);
+  const leafMatB = cachedTreeMat(shiftHexShade(foliageHexes[1], shadeStep), 0.85);
+  const leafMatC = cachedTreeMat(shiftHexShade(foliageHexes[2], shadeStep), 0.84);
   if (style === "DEAD" || isDead) {
-    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.4 * s, 0, 0.92 * s, 0.85 * s, 0.92 * s);
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.04 * s, 1.7 * s, 0, 0.56 * s, 2.75 * s, 0.56 * s, 0.03, 0, -0.05);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.45 * s, 2.55 * s, 0.12 * s, 0.24 * s, 1.35 * s, 0.24 * s, 0.12, 0, -0.78);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.4 * s, 2.95 * s, -0.15 * s, 0.2 * s, 1.15 * s, 0.2 * s, -0.18, 0, 0.72);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.08 * s, 3.35 * s, 0.3 * s, 0.16 * s, 0.9 * s, 0.16 * s, 0.65, 0, -0.2);
+    const snagH = 2.75 * hVar;
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.4 * s, 0, (0.86 + rng() * 0.16) * s, 0.84 * s, (0.86 + rng() * 0.16) * s);
+    addMesh(
+      pivot,
+      SHARED_TRUNK_GEO,
+      barkMat,
+      leanZBase * -0.6 * s,
+      (0.35 + snagH * 0.5) * s,
+      leanX * 0.5 * s,
+      0.55 * s,
+      snagH * s,
+      0.55 * s,
+      leanX,
+      0,
+      leanZBase - 0.04
+    );
+    const branchCount = 3 + Math.floor(rng() * 3);
+    for (let i = 0; i < branchCount; i++) {
+      const a = i / branchCount * Math.PI * 2 + (rng() - 0.5) * 0.55;
+      const by = (1.95 + i / branchCount * (snagH - 1.1) + rng() * 0.25) * s;
+      const len = (0.8 + rng() * 0.65) * s;
+      const rad = (0.15 + rng() * 0.1) * s;
+      const tilt = 0.58 + rng() * 0.36;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        barkMat,
+        Math.cos(a) * len * 0.34,
+        by,
+        Math.sin(a) * len * 0.34,
+        rad,
+        len,
+        rad,
+        Math.sin(a) * tilt,
+        0,
+        -Math.cos(a) * tilt
+      );
+    }
     return pivot;
   }
   if (style === "PALM") {
-    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.35 * s, 0, 0.76 * s, 0.7 * s, 0.76 * s);
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.08 * s, 1.45 * s, 0.04 * s, 0.54 * s, 1.7 * s, 0.54 * s, 0.04, 0, -0.09);
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.28 * s, 2.85 * s, 0.12 * s, 0.42 * s, 1.55 * s, 0.42 * s, 0.06, 0, -0.16);
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.52 * s, 4.05 * s, 0.22 * s, 0.32 * s, 1.15 * s, 0.32 * s, 0.05, 0, -0.14);
-    const cx = 0.62 * s;
-    const cy = 4.55 * s;
+    const curve = (0.85 + rng() * 0.38) * (rng() < 0.5 ? 1 : -1);
+    const palmH = hVar;
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.35 * s, 0, 0.76 * s, 0.72 * s, 0.76 * s);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.08 * curve * s, 1.45 * palmH * s, 0.04 * s, 0.54 * s, 1.72 * palmH * s, 0.54 * s, 0.04, 0, -0.09 * curve);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.28 * curve * s, 2.85 * palmH * s, 0.12 * s, 0.42 * s, 1.56 * palmH * s, 0.42 * s, 0.06, 0, -0.15 * curve);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.52 * curve * s, 4.05 * palmH * s, 0.22 * s, 0.32 * s, 1.16 * palmH * s, 0.32 * s, 0.05, 0, -0.13 * curve);
+    const cx = 0.62 * curve * s;
+    const cy = 4.55 * palmH * s;
     const cz = 0.26 * s;
-    for (let i = 0; i < 6; i++) {
-      const a = i / 6 * Math.PI * 2 + rng() * 0.35;
+    const frondCount = 6 + Math.floor(rng() * 3);
+    for (let i = 0; i < frondCount; i++) {
+      const a = i / frondCount * Math.PI * 2 + (rng() - 0.5) * 0.32;
       const fx = Math.cos(a);
       const fz = Math.sin(a);
+      const fLen = (0.9 + rng() * 0.24) * spreadVar;
       const mat = i % 2 === 0 ? leafMatB : leafMatC;
       addMesh(
         pivot,
         SHARED_CRISP_LOBE_GEO,
         mat,
-        cx + fx * 0.75 * s,
-        cy + 0.18 * s,
-        cz + fz * 0.75 * s,
-        1.55 * s,
+        cx + fx * 0.75 * fLen * s,
+        cy + (0.14 + rng() * 0.12) * s,
+        cz + fz * 0.75 * fLen * s,
+        1.55 * fLen * s,
         0.22 * s,
-        0.55 * s,
+        0.52 * s,
         0,
         -a,
-        0.16
+        0.12 + rng() * 0.12
       );
       addMesh(
         pivot,
         SHARED_CRISP_LOBE_GEO,
         leafMatA,
-        cx + fx * 1.45 * s,
-        cy - 0.18 * s,
-        cz + fz * 1.45 * s,
-        1.15 * s,
+        cx + fx * 1.45 * fLen * s,
+        cy - (0.14 + rng() * 0.14) * s,
+        cz + fz * 1.45 * fLen * s,
+        1.15 * fLen * s,
         0.18 * s,
-        0.44 * s,
+        0.42 * s,
         0,
         -a,
-        -0.42
+        -(0.36 + rng() * 0.16)
       );
     }
     return pivot;
   }
   if (style === "CONIFER" || style === "ARCH_PINE") {
     const isArch = style === "ARCH_PINE";
-    const hMult = isArch ? 0.68 : 1;
-    const leanZ = isArch ? -0.12 : (rng() - 0.5) * 0.07;
-    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.38 * s * hMult, 0, 0.9 * s, 0.8 * s * hMult, 0.9 * s);
+    const hMult = (isArch ? 0.68 : 1) * hVar;
+    const leanZ = isArch ? -0.11 + (rng() - 0.5) * 0.04 : leanZBase;
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.38 * s * hMult, 0, (0.86 + rng() * 0.14) * s, 0.82 * s * hMult, (0.86 + rng() * 0.14) * s);
     addMesh(
       pivot,
       SHARED_TRUNK_GEO,
@@ -64578,17 +64628,24 @@ function buildOrganicProceduralTreeGroup(opts) {
       0,
       2.15 * s * hMult,
       0,
-      0.56 * s,
+      (0.52 + rng() * 0.08) * s,
       3.8 * s * hMult,
-      0.56 * s,
-      0.02,
+      (0.52 + rng() * 0.08) * s,
+      leanX * 0.4,
       0,
       leanZ
     );
+    const extraMidTier = !isArch && rng() > 0.45;
     const tiers = isArch ? [
       { y: 1.55, r: 1.45, h: 0.78, count: 3, mat: leafMatA },
       { y: 2.35, r: 1.15, h: 0.72, count: 3, mat: leafMatB },
       { y: 3.1, r: 0.8, h: 0.64, count: 2, mat: leafMatC }
+    ] : extraMidTier ? [
+      { y: 1.95, r: 1.82, h: 0.84, count: 4, mat: leafMatA },
+      { y: 2.75, r: 1.52, h: 0.8, count: 3 + Math.floor(rng() * 2), mat: leafMatA },
+      { y: 3.55, r: 1.24, h: 0.78, count: 3, mat: leafMatB },
+      { y: 4.3, r: 0.94, h: 0.74, count: 3, mat: leafMatB },
+      { y: 4.95, r: 0.68, h: 0.68, count: 2, mat: leafMatC }
     ] : [
       { y: 2.05, r: 1.75, h: 0.85, count: 4, mat: leafMatA },
       { y: 3, r: 1.42, h: 0.82, count: 3, mat: leafMatB },
@@ -64599,31 +64656,34 @@ function buildOrganicProceduralTreeGroup(opts) {
       const tier = tiers[t];
       const baseAngle = rng() * Math.PI * 2;
       if (t < 2) {
-        const bAngle = baseAngle + 0.5;
-        addMesh(
-          pivot,
-          SHARED_BRANCH_GEO,
-          barkMat,
-          Math.cos(bAngle) * 0.48 * s,
-          (tier.y - 0.18) * s * hMult,
-          Math.sin(bAngle) * 0.48 * s,
-          0.18 * s,
-          0.95 * s,
-          0.18 * s,
-          Math.sin(bAngle) * 0.9,
-          0,
-          -Math.cos(bAngle) * 0.9
-        );
+        const limbCount = t === 0 ? 2 : 1;
+        for (let lb = 0; lb < limbCount; lb++) {
+          const bAngle = baseAngle + 0.5 + lb * Math.PI + (rng() - 0.5) * 0.6;
+          addMesh(
+            pivot,
+            SHARED_BRANCH_GEO,
+            barkMat,
+            Math.cos(bAngle) * 0.48 * spreadVar * s,
+            (tier.y - 0.18) * s * hMult,
+            Math.sin(bAngle) * 0.48 * spreadVar * s,
+            0.18 * s,
+            0.95 * spreadVar * s,
+            0.18 * s,
+            Math.sin(bAngle) * 0.9,
+            0,
+            -Math.cos(bAngle) * 0.9
+          );
+        }
       }
       for (let k = 0; k < tier.count; k++) {
-        const a = baseAngle + k / tier.count * Math.PI * 2 + (rng() - 0.5) * 0.45;
-        const offsetDist = tier.r * (0.34 + rng() * 0.16) * s;
+        const a = baseAngle + k / tier.count * Math.PI * 2 + (rng() - 0.5) * 0.48;
+        const offsetDist = tier.r * spreadVar * (0.32 + rng() * 0.18) * s;
         const bx = Math.cos(a) * offsetDist + leanZ * -tier.y * 0.35 * s;
-        const bz = Math.sin(a) * offsetDist;
-        const by = (tier.y + (rng() - 0.5) * 0.24) * s * hMult;
-        const bw = tier.r * (0.95 + rng() * 0.32) * s;
-        const bh = tier.h * (0.85 + rng() * 0.3) * s * hMult;
-        const bd = tier.r * (0.85 + rng() * 0.32) * s;
+        const bz = Math.sin(a) * offsetDist + leanX * tier.y * 0.25 * s;
+        const by = (tier.y + (rng() - 0.5) * 0.26) * s * hMult;
+        const bw = tier.r * spreadVar * (0.92 + rng() * 0.34) * s;
+        const bh = tier.h * (0.84 + rng() * 0.32) * s * hMult;
+        const bd = tier.r * spreadVar * (0.84 + rng() * 0.34) * s;
         addMesh(
           pivot,
           SHARED_CRISP_LOBE_GEO,
@@ -64634,9 +64694,9 @@ function buildOrganicProceduralTreeGroup(opts) {
           bw,
           bh,
           bd,
-          (rng() - 0.5) * 0.22,
+          (rng() - 0.5) * 0.24,
           a,
-          (rng() - 0.5) * 0.22
+          (rng() - 0.5) * 0.24
         );
       }
     }
@@ -64645,18 +64705,19 @@ function buildOrganicProceduralTreeGroup(opts) {
       SHARED_CRISP_LOBE_GEO,
       leafMatC,
       leanZ * -3.5 * s * hMult,
-      (isArch ? 3.55 : 5.3) * s * hMult,
+      (isArch ? 3.55 : extraMidTier ? 5.5 : 5.3) * s * hMult,
       0.04 * s,
-      0.72 * s,
-      0.95 * s * hMult,
-      0.68 * s,
+      (0.66 + rng() * 0.18) * s,
+      (0.88 + rng() * 0.22) * s * hMult,
+      (0.64 + rng() * 0.16) * s,
       0.05,
       rng() * 3,
       -0.06
     );
   } else if (style === "JUNGLE") {
-    for (let r = 0; r < 4; r++) {
-      const ra = r / 4 * Math.PI * 2 + 0.3;
+    const buttressCount = 4 + Math.floor(rng() * 2);
+    for (let r = 0; r < buttressCount; r++) {
+      const ra = r / buttressCount * Math.PI * 2 + (rng() - 0.5) * 0.35;
       addMesh(
         pivot,
         SHARED_BRANCH_GEO,
@@ -64665,50 +64726,199 @@ function buildOrganicProceduralTreeGroup(opts) {
         0.65 * s,
         Math.sin(ra) * 0.45 * s,
         0.34 * s,
-        1.45 * s,
+        (1.38 + rng() * 0.24) * s,
         0.34 * s,
         -Math.sin(ra) * 0.42,
         0,
         Math.cos(ra) * 0.42
       );
     }
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0, 2.35 * s, 0, 0.72 * s, 4.5 * s, 0.72 * s, 0.02, 0, -0.03);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.65 * s, 4.15 * s, 0.2 * s, 0.3 * s, 1.75 * s, 0.3 * s, 0.15, 0, -0.68);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.6 * s, 4.05 * s, -0.25 * s, 0.28 * s, 1.65 * s, 0.28 * s, -0.2, 0, 0.65);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.05 * s, 4.25 * s, 0.62 * s, 0.26 * s, 1.55 * s, 0.26 * s, 0.64, 0, 0.08);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, 0, 4.95 * s, 0, 3.6 * s, 1.65 * s, 3.3 * s, 0, 0.4, 0);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, 1.15 * s, 4.75 * s, 0.45 * s, 2.55 * s, 1.45 * s, 2.4 * s, 0.08, 1.2, -0.06);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, -1.1 * s, 4.65 * s, -0.5 * s, 2.45 * s, 1.38 * s, 2.35 * s, -0.07, 2.1, 0.05);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, 0.15 * s, 5.55 * s, 0.55 * s, 2.3 * s, 1.35 * s, 2.15 * s, 0.04, 0.8, 0);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, -0.4 * s, 5.65 * s, -0.35 * s, 1.95 * s, 1.2 * s, 1.9 * s, -0.05, 1.9, 0.05);
+    const trunkH = 4.5 * hVar;
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0, trunkH * 0.52 * s, 0, 0.72 * s, trunkH * s, 0.72 * s, leanX * 0.5, 0, leanZBase * 0.5);
+    const limbCount = 3 + Math.floor(rng() * 2);
+    for (let l = 0; l < limbCount; l++) {
+      const la = l / limbCount * Math.PI * 2 + rng() * 0.45;
+      const limbLen = (1.5 + rng() * 0.4) * spreadVar * s;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        barkMat,
+        Math.cos(la) * 0.62 * spreadVar * s,
+        (trunkH - 0.45 + rng() * 0.25) * s,
+        Math.sin(la) * 0.62 * spreadVar * s,
+        0.28 * s,
+        limbLen,
+        0.28 * s,
+        Math.sin(la) * 0.66,
+        0,
+        -Math.cos(la) * 0.66
+      );
+    }
+    const canopyBaseY = (trunkH + 0.42) * s;
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, 0, canopyBaseY, 0, 3.5 * spreadVar * s, 1.62 * s, 3.25 * spreadVar * s, 0, rng() * 2, 0);
+    const lobeCount = 4 + Math.floor(rng() * 3);
+    for (let k = 0; k < lobeCount; k++) {
+      const ka = k / lobeCount * Math.PI * 2 + (rng() - 0.5) * 0.45;
+      const dist = (0.75 + rng() * 0.65) * spreadVar * s;
+      const upper = k >= lobeCount - 2;
+      const ly = canopyBaseY + (upper ? 0.55 + rng() * 0.35 : (rng() - 0.4) * 0.35) * s;
+      const lw = (upper ? 1.85 + rng() * 0.55 : 2.15 + rng() * 0.55) * spreadVar * s;
+      const lh = (upper ? 1.15 + rng() * 0.32 : 1.32 + rng() * 0.3) * s;
+      addMesh(
+        pivot,
+        SHARED_LOBE_GEO,
+        upper ? leafMatC : leafMatB,
+        Math.cos(ka) * dist,
+        ly,
+        Math.sin(ka) * dist,
+        lw,
+        lh,
+        lw * (0.9 + rng() * 0.16),
+        (rng() - 0.5) * 0.16,
+        ka,
+        (rng() - 0.5) * 0.16
+      );
+    }
+  } else if (style === "BIRCH") {
+    const trunkW = 0.36 + rng() * 0.08;
+    const trunkH = 3.15 * hVar;
+    const crownY = trunkH + 0.55;
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.32 * s, 0, (trunkW + 0.22) * s, 0.65 * s, (trunkW + 0.22) * s);
+    addMesh(
+      pivot,
+      SHARED_TRUNK_GEO,
+      barkMat,
+      leanZBase * -0.4 * s,
+      (0.32 + trunkH * 0.5) * s,
+      0,
+      trunkW * s,
+      trunkH * s,
+      trunkW * s,
+      leanX * 0.6,
+      0,
+      leanZBase
+    );
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, leanZBase * -0.2 * s, trunkH * 0.42 * s, 0, (trunkW + 0.03) * s, 0.12 * s, (trunkW + 0.03) * s);
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, leanZBase * -0.35 * s, trunkH * 0.72 * s, 0, (trunkW + 0.02) * s, 0.1 * s, (trunkW + 0.02) * s);
+    const branchCount = 3 + Math.floor(rng() * 2);
+    for (let i = 0; i < branchCount; i++) {
+      const a = i / branchCount * Math.PI * 2 + (rng() - 0.5) * 0.5;
+      const bLen = (1.1 + rng() * 0.42) * s;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        barkMat,
+        Math.cos(a) * 0.34 * s,
+        (trunkH - 0.2 + rng() * 0.4) * s,
+        Math.sin(a) * 0.34 * s,
+        0.16 * s,
+        bLen,
+        0.16 * s,
+        Math.sin(a) * 0.44,
+        0,
+        -Math.cos(a) * 0.44
+      );
+    }
+    const clusterCount = 5 + Math.floor(rng() * 3);
+    for (let k = 0; k < clusterCount; k++) {
+      const isTop = k === clusterCount - 1;
+      const a = k / Math.max(1, clusterCount - 1) * Math.PI * 2 + (rng() - 0.5) * 0.6;
+      const dist = isTop ? 0.12 * s : (0.55 + rng() * 0.52) * spreadVar * s;
+      const cy = (crownY + (isTop ? 0.95 : (k % 2 === 0 ? -0.15 : 0.35) + (rng() - 0.5) * 0.3)) * s;
+      const cw = (isTop ? 1.55 : 1.45 + rng() * 0.55) * spreadVar * s;
+      const ch = (isTop ? 1.35 : 1.18 + rng() * 0.42) * s;
+      addMesh(
+        pivot,
+        SHARED_LOBE_GEO,
+        k % 3 === 0 ? leafMatC : k % 2 === 0 ? leafMatB : leafMatA,
+        Math.cos(a) * dist + leanZBase * -1.1 * s,
+        cy,
+        Math.sin(a) * dist,
+        cw,
+        ch,
+        cw * (0.88 + rng() * 0.2),
+        (rng() - 0.5) * 0.18,
+        a,
+        (rng() - 0.5) * 0.18
+      );
+    }
   } else {
-    const isBirch = style === "BIRCH";
-    const trunkW = isBirch ? 0.44 : 0.62;
-    const crownY = isBirch ? 3.55 : 3.25;
+    const trunkW = (style === "MAPLE" ? 0.56 : 0.62) * (0.92 + rng() * 0.16);
+    const trunkH = 2.6 * hVar;
+    const crownY = trunkH + 0.65;
     addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.35 * s, 0, (trunkW + 0.28) * s, 0.72 * s, (trunkW + 0.28) * s);
     addMesh(
       pivot,
       SHARED_TRUNK_GEO,
       barkMat,
-      0.03 * s,
-      1.55 * s,
-      0,
+      leanZBase * -0.45 * s,
+      (0.32 + trunkH * 0.5) * s,
+      leanX * 0.3 * s,
       trunkW * s,
-      2.6 * s,
+      trunkH * s,
       trunkW * s,
-      0.02,
+      leanX * 0.5,
       0,
-      -0.04
+      leanZBase
     );
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.48 * s, 2.7 * s, 0.15 * s, 0.25 * s, 1.35 * s, 0.25 * s, 0.16, 0, -0.56);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.45 * s, 2.65 * s, -0.18 * s, 0.24 * s, 1.28 * s, 0.24 * s, -0.18, 0, 0.54);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.06 * s, 2.8 * s, 0.42 * s, 0.22 * s, 1.2 * s, 0.22 * s, 0.52, 0, 0.1);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, 0, crownY * s, 0, 2.75 * s, 1.85 * s, 2.6 * s, 0, 0.3, 0);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, 0.92 * s, (crownY + 0.2) * s, 0.28 * s, 2.05 * s, 1.55 * s, 1.95 * s, 0.1, 1.1, -0.08);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, -0.88 * s, (crownY + 0.12) * s, -0.36 * s, 2 * s, 1.5 * s, 1.9 * s, -0.08, 2.2, 0.07);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, -0.22 * s, (crownY + 0.38) * s, 0.82 * s, 1.85 * s, 1.48 * s, 1.75 * s, 0.06, 2.9, 0.04);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, 0.25 * s, (crownY + 0.92) * s, -0.18 * s, 1.8 * s, 1.38 * s, 1.72 * s, -0.04, 0.8, -0.05);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, -0.52 * s, (crownY + 0.84) * s, 0.22 * s, 1.45 * s, 1.22 * s, 1.42 * s, 0.05, 1.7, 0.06);
+    const branchCount = 3 + Math.floor(rng() * 3);
+    for (let i = 0; i < branchCount; i++) {
+      const a = i / branchCount * Math.PI * 2 + (rng() - 0.5) * 0.45;
+      const bLen = (1.15 + rng() * 0.38) * spreadVar * s;
+      const tilt = 0.48 + rng() * 0.18;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        barkMat,
+        Math.cos(a) * 0.44 * spreadVar * s,
+        (trunkH + 0.05 + rng() * 0.25) * s,
+        Math.sin(a) * 0.44 * spreadVar * s,
+        (0.21 + rng() * 0.05) * s,
+        bLen,
+        (0.21 + rng() * 0.05) * s,
+        Math.sin(a) * tilt,
+        0,
+        -Math.cos(a) * tilt
+      );
+    }
+    const coreW = (2.55 + rng() * 0.4) * spreadVar * s;
+    addMesh(
+      pivot,
+      SHARED_LOBE_GEO,
+      leafMatA,
+      leanZBase * -0.9 * s,
+      crownY * s,
+      leanX * 0.6 * s,
+      coreW,
+      (1.72 + rng() * 0.3) * s,
+      coreW * (0.9 + rng() * 0.14),
+      0,
+      rng() * Math.PI,
+      0
+    );
+    const lobeCount = 4 + Math.floor(rng() * 4);
+    for (let k = 0; k < lobeCount; k++) {
+      const isCrownCap = k >= lobeCount - 2;
+      const a = k / lobeCount * Math.PI * 2 + (rng() - 0.5) * 0.55;
+      const dist = (isCrownCap ? 0.28 + rng() * 0.35 : 0.72 + rng() * 0.45) * spreadVar * s;
+      const ly = (crownY + (isCrownCap ? 0.75 + rng() * 0.32 : (rng() - 0.35) * 0.42)) * s;
+      const lw = (isCrownCap ? 1.45 + rng() * 0.45 : 1.75 + rng() * 0.45) * spreadVar * s;
+      const lh = (isCrownCap ? 1.18 + rng() * 0.3 : 1.38 + rng() * 0.3) * s;
+      addMesh(
+        pivot,
+        SHARED_LOBE_GEO,
+        isCrownCap ? leafMatC : k % 2 === 0 ? leafMatB : leafMatA,
+        Math.cos(a) * dist + leanZBase * -1 * s,
+        ly,
+        Math.sin(a) * dist + leanX * 0.7 * s,
+        lw,
+        lh,
+        lw * (0.88 + rng() * 0.18),
+        (rng() - 0.5) * 0.2,
+        a,
+        (rng() - 0.5) * 0.2
+      );
+    }
   }
   if (isWilting) {
     pivot.scale.set(0.94, 0.85, 0.94);
@@ -64717,10 +64927,10 @@ function buildOrganicProceduralTreeGroup(opts) {
   if (isFlowering || isFruiting) {
     const accentMat = cachedTreeMat(isFruiting ? 14239803 : 16572911, 0.55);
     const accentOffsets = [
-      [0.85, 3.35, 0.55],
-      [-0.78, 3.65, -0.45],
-      [0.12, 4.15, 0.62],
-      [-0.45, 3.1, 0.72]
+      [0.85 * spreadVar, 3.35 * hVar, 0.55 * spreadVar],
+      [-0.78 * spreadVar, 3.65 * hVar, -0.45 * spreadVar],
+      [0.12 * spreadVar, 4.15 * hVar, 0.62 * spreadVar],
+      [-0.45 * spreadVar, 3.1 * hVar, 0.72 * spreadVar]
     ];
     for (const [ox, oy, oz] of accentOffsets) {
       addMesh(pivot, SHARED_ACCENT_GEO, accentMat, ox * s, oy * s, oz * s, 0.26 * s, 0.26 * s, 0.26 * s);
@@ -66190,7 +66400,8 @@ function buildResourceNodeGroup(node, enableShadows, plantStage) {
       const glbTree = glbAssetManager.instantiateNatureVariant(
         pick.assetId,
         pick.variantIndex,
-        s
+        s,
+        enableShadows && !isDead
       );
       if (enableShadows && !isDead) {
         const sh = new Mesh(
@@ -66984,24 +67195,29 @@ function computeObjectBoundingSphere(obj, originX, originY, originZ, minRadius) 
   const radius = Math.max(minRadius, Math.hypot(dx, dy, dz) + 0.45);
   return { centerOffsetY, radius };
 }
-function computeBiomeFoliageTint(biome, kind, roll) {
+function computeBiomeFoliageTint(biome, kind, roll, y = 2, x = 0, z = 0) {
   if (kind === "ROCK") {
     const shade = 0.88 + roll * 0.2;
     const c = Math.round(Math.min(255, shade * 255));
     return c << 16 | c << 8 | c;
   }
-  const v = 0.88 + roll * 0.2;
+  const v = 0.87 + roll * 0.22;
   let rMult = 1;
   let gMult = 1;
   let bMult = 0.96;
-  if (biome === TerrainBiome.FOREST) {
+  const inSnowZone = biome === TerrainBiome.MOUNTAIN && y > 6.4 || Math.hypot(x - 116, z + 92) < 42 && y > 4.8;
+  if (inSnowZone && kind === "TREE") {
+    rMult = 0.92;
+    gMult = 0.99;
+    bMult = 1.05;
+  } else if (biome === TerrainBiome.FOREST) {
     rMult = 0.85;
     gMult = 1.03;
     bMult = 0.86;
   } else if (biome === TerrainBiome.MOUNTAIN) {
     rMult = 0.84;
     gMult = 0.94;
-    bMult = 0.9;
+    bMult = 0.91;
   } else if (biome === TerrainBiome.HIGHLAND) {
     rMult = 0.96;
     gMult = 0.98;
@@ -67245,7 +67461,7 @@ function generateChunkVegetationPlacements(cx, cz, chunkSize, grassClusters, roa
       scaleYMult: yMult * (alpineStunt < 0.9 ? 0.9 : 1),
       tiltX: (tiltRoll - 0.5) * 0.06,
       tiltZ: (tintRoll - 0.5) * 0.06,
-      tintHex: computeBiomeFoliageTint(biome, "TREE", tintRoll),
+      tintHex: computeBiomeFoliageTint(biome, "TREE", tintRoll, ty, tx, tz),
       castShadow: true,
       treeAssetId: pick.assetId,
       treeVariantIndex: pick.variantIndex
@@ -68439,18 +68655,21 @@ class World3DController {
         if (inst.boundingSphere) inst.boundingSphere.radius += 1.5;
         chunkGroup.add(inst);
       }
+      const bioRealShadows = quality.enableRealShadows && !this.bundle.isSoftwareGl;
       for (const batch of glbBatches.values()) {
         if (batch.matrices.length === 0) continue;
         for (const part of batch.proto.parts) {
           const inst = new InstancedMesh(part.geometry, part.material, batch.matrices.length);
           inst.userData.sharedGlbResource = true;
           inst.frustumCulled = true;
+          inst.castShadow = bioRealShadows;
+          inst.receiveShadow = false;
           for (let i = 0; i < batch.matrices.length; i++) {
             inst.setMatrixAt(i, batch.matrices[i]);
           }
           inst.instanceMatrix.needsUpdate = true;
           inst.computeBoundingSphere();
-          if (inst.boundingSphere) inst.boundingSphere.radius += 2;
+          if (inst.boundingSphere) inst.boundingSphere.radius += 2.6;
           chunkGroup.add(inst);
         }
       }

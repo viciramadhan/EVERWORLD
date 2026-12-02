@@ -1669,7 +1669,8 @@ export function buildResourceNodeGroup(
       const glbTree = glbAssetManager.instantiateNatureVariant(
         pick.assetId,
         pick.variantIndex,
-        s
+        s,
+        enableShadows && !isDead
       );
 
       if (enableShadows && !isDead) {

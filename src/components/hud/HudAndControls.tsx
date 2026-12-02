@@ -346,7 +346,7 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
               <button
                 type="button"
                 onClick={onOpenQuests}
-                className="hud-short-hide pointer-events-auto max-w-full rounded-r-xl rounded-l-sm bg-[#0D1419]/84 border border-[#334654]/70 border-l-2 border-l-[#D9AD5B] hover:border-[#D9AD5B]/80 px-2.5 py-1.5 flex items-center gap-2 text-left shadow-[0_4px_14px_rgba(4,8,12,0.45)] cursor-pointer transition-colors"
+                className="hud-short-hide pointer-events-auto max-w-full rounded-r-xl rounded-l-sm bg-[#0D1419]/84 border border-[#334654]/70 border-l-2 border-l-[#D9AD5B] hover:border-[#D9AD5B]/80 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] px-2.5 py-1.5 flex items-center gap-2 text-left shadow-[0_4px_14px_rgba(4,8,12,0.45)] cursor-pointer transition-[background-color,border-color,transform]"
               >
                 <Flag className="w-3.5 h-3.5 text-[#D9AD5B] shrink-0" />
                 <div className="min-w-0">
@@ -368,7 +368,7 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
                 type="button"
                 onClick={onToggleMinimap}
                 title={state.showMinimap ? 'Sembunyikan Peta Mini' : 'Tampilkan Peta Mini'}
-                className="pointer-events-auto rounded-2xl bg-[#0D1419]/88 border border-[#D9AD5B]/35 hover:border-[#D9AD5B]/75 px-2.5 sm:px-3 py-1.5 flex items-center gap-2 text-left shadow-[0_6px_22px_rgba(4,8,12,0.55)] ring-1 ring-inset ring-white/[0.04] cursor-pointer transition-colors"
+                className="pointer-events-auto rounded-2xl bg-[#0D1419]/88 border border-[#D9AD5B]/35 hover:border-[#D9AD5B]/75 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] px-2.5 sm:px-3 py-1.5 flex items-center gap-2 text-left shadow-[0_6px_22px_rgba(4,8,12,0.55)] ring-1 ring-inset ring-white/[0.04] cursor-pointer transition-[background-color,border-color,transform]"
               >
                 <div className="w-7 h-7 rounded-xl bg-[#16222B] border border-[#334654]/70 flex items-center justify-center shrink-0">
                   {state.weather === WeatherType.CERAH ? (
@@ -408,7 +408,7 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
                 onClick={onOpenPause}
                 title="Menu Jeda (Esc)"
                 aria-label="Menu Jeda"
-                className="pointer-events-auto w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#0D1419]/90 border border-[#D9AD5B]/55 hover:border-[#D9AD5B] hover:bg-[#18232C] flex items-center justify-center text-[#D9AD5B] shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors"
+                className="pointer-events-auto w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-[#0D1419]/90 border border-[#D9AD5B]/55 hover:border-[#D9AD5B] hover:bg-[#18232C] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center text-[#D9AD5B] shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-[background-color,border-color,transform]"
               >
                 <Pause className="w-4 h-4 sm:w-5 sm:h-5" />
               </button>
@@ -459,7 +459,7 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
                 type="button"
                 onClick={onCycleSimSpeed}
                 title="Kecepatan Simulasi"
-                className="h-7 px-1.5 rounded-lg hover:bg-[#1A2630] flex items-center gap-1 text-[11px] font-mono-tabular text-[#F2ECE0] cursor-pointer transition-colors"
+                className="h-7 px-1.5 rounded-lg hover:bg-[#1A2630] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center gap-1 text-[11px] font-mono-tabular text-[#F2ECE0] cursor-pointer transition-[background-color,transform]"
               >
                 <Gauge className="w-3.5 h-3.5 text-[#D9AD5B]" />
                 <span>{Math.round(state.worldConfig.simulationSpeed)}x</span>
@@ -470,7 +470,7 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
                 onClick={onToggleAudio}
                 title={state.audioMuted ? 'Aktifkan Suara' : 'Bisukan Suara'}
                 aria-label={state.audioMuted ? 'Aktifkan Suara' : 'Bisukan Suara'}
-                className="w-7 h-7 rounded-lg hover:bg-[#1A2630] flex items-center justify-center cursor-pointer transition-colors"
+                className="w-7 h-7 rounded-lg hover:bg-[#1A2630] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center cursor-pointer transition-[background-color,transform]"
               >
                 {state.audioMuted ? (
                   <VolumeX className="w-3.5 h-3.5 text-[#8597A6]" />
@@ -484,7 +484,7 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
                 onClick={onResetCamera}
                 title="Reset Kamera (R)"
                 aria-label="Reset Kamera"
-                className="w-7 h-7 rounded-lg hover:bg-[#1A2630] flex items-center justify-center cursor-pointer transition-colors"
+                className="w-7 h-7 rounded-lg hover:bg-[#1A2630] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center cursor-pointer transition-[background-color,transform]"
               >
                 <Crosshair className="w-3.5 h-3.5 text-[#D9AD5B]" />
               </button>
@@ -494,7 +494,7 @@ const TopHudOverlayInner: React.FC<TopHudOverlayProps> = ({
                 onClick={onOpenArchitect}
                 title={`AI World Architect: ${state.architect.statusLabel}`}
                 aria-label="Buka Desa & Arsitek Dunia"
-                className="w-7 h-7 rounded-lg bg-[#2B2212]/90 border border-[#D9AD5B]/45 hover:border-[#D9AD5B] flex items-center justify-center cursor-pointer transition-colors"
+                className="w-7 h-7 rounded-lg bg-[#2B2212]/90 border border-[#D9AD5B]/45 hover:border-[#D9AD5B] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center cursor-pointer transition-[background-color,border-color,transform]"
               >
                 <Sparkles className="w-3.5 h-3.5 text-[#D9AD5B]" />
               </button>
@@ -746,7 +746,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
               type="button"
               onClick={onRotatePlacement}
               title="Putar Bangunan"
-              className="w-9 h-9 rounded-xl bg-[#16222B] border border-[#334654] hover:border-[#D9AD5B] flex items-center justify-center text-[#D9AD5B] cursor-pointer"
+              className="w-9 h-9 rounded-xl bg-[#16222B] border border-[#334654] hover:border-[#D9AD5B] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center text-[#D9AD5B] cursor-pointer transition-[border-color,transform]"
             >
               <RotateCw className="w-4 h-4" />
             </button>
@@ -754,14 +754,14 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
               type="button"
               onClick={onCancelPlacement}
               title="Batal"
-              className="w-9 h-9 rounded-xl bg-[#16222B] border border-[#DF5959]/60 hover:border-[#DF5959] flex items-center justify-center text-[#DF5959] cursor-pointer"
+              className="w-9 h-9 rounded-xl bg-[#16222B] border border-[#DF5959]/60 hover:border-[#DF5959] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#DF5959] flex items-center justify-center text-[#DF5959] cursor-pointer transition-[border-color,transform]"
             >
               <X className="w-4 h-4" />
             </button>
             <button
               type="button"
               onClick={onConfirmPlacement}
-              className="px-3 h-9 rounded-xl bg-[#56C27D] hover:bg-[#66cf8c] text-[#0A1115] font-bold text-xs flex items-center gap-1 cursor-pointer"
+              className="px-3 h-9 rounded-xl bg-[#56C27D] hover:bg-[#66cf8c] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F2ECE0] text-[#0A1115] font-bold text-xs flex items-center gap-1 cursor-pointer transition-[background-color,transform]"
             >
               <Check className="w-4 h-4" />
               Pasang
@@ -781,7 +781,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
               type="button"
               onClick={() => setDrawerOpen(false)}
               aria-label="Tutup Menu"
-              className="w-6 h-6 rounded-lg hover:bg-[#1A2630] flex items-center justify-center text-[#AAB8C2] cursor-pointer"
+              className="w-6 h-6 rounded-lg hover:bg-[#1A2630] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] flex items-center justify-center text-[#AAB8C2] cursor-pointer transition-[background-color,transform]"
             >
               <X className="w-4 h-4" />
             </button>
@@ -796,7 +796,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                   key={sheet}
                   type="button"
                   onClick={() => handleSelectSheet(sheet)}
-                  className={`min-h-[48px] rounded-xl border px-1.5 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[48px] rounded-xl border px-1.5 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,border-color,color,transform] ${
                     selected
                       ? 'bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]'
                       : 'bg-[#141E26] border-[#334654]/55 text-[#D2DCE3] hover:border-[#D9AD5B]/60'
@@ -818,7 +818,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                   key={sheet}
                   type="button"
                   onClick={() => handleSelectSheet(sheet)}
-                  className={`min-h-[48px] rounded-xl border px-2 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${
+                  className={`min-h-[48px] rounded-xl border px-2 py-1.5 flex flex-col items-center justify-center gap-1 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,border-color,color,transform] ${
                     selected
                       ? 'bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]'
                       : 'bg-[#141E26] border-[#334654]/55 text-[#D2DCE3] hover:border-[#D9AD5B]/60'
@@ -848,7 +848,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
               <button
                 type="button"
                 onClick={onInteract}
-                className="pointer-events-auto rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] text-[#0D1318] border border-[#F2ECE0]/45 px-3 py-1.5 font-bold text-xs flex items-center gap-1.5 shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors"
+                className="pointer-events-auto rounded-xl bg-[#D9AD5B] hover:bg-[#e5ba6b] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F2ECE0] text-[#0D1318] border border-[#F2ECE0]/45 px-3 py-1.5 font-bold text-xs flex items-center gap-1.5 shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-[background-color,transform]"
               >
                 <Handshake className="w-4 h-4 shrink-0" />
                 <span className="max-w-[190px] sm:max-w-[250px] truncate">{hint}</span>
@@ -862,7 +862,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                 onClick={onToggleCrouch}
                 title="Merunduk (C)"
                 aria-label="Merunduk"
-                className={`hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-colors ${
+                className={`hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] disabled:opacity-45 disabled:pointer-events-none shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-[background-color,border-color,color,transform] ${
                   state.player.isCrouching
                     ? 'bg-[#3A2C14] border-[#D9AD5B] text-[#D9AD5B]'
                     : 'bg-[#0D1419]/88 border-[#3B4D5C] hover:border-[#D9AD5B]/70 text-[#E5DEC9]'
@@ -876,7 +876,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                 onClick={onToggleSprint}
                 title="Lari (Shift)"
                 aria-label="Lari"
-                className={`hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-colors ${
+                className={`hud-short-btn-sub w-11 h-11 rounded-full border flex items-center justify-center cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#56C27D] disabled:opacity-45 disabled:pointer-events-none shadow-[0_4px_14px_rgba(4,8,12,0.5)] transition-[background-color,border-color,color,transform] ${
                   state.player.isRunning
                     ? 'bg-[#56C27D] border-[#82E0A3] text-[#0A1115]'
                     : 'bg-[#0D1419]/88 border-[#3B4D5C] hover:border-[#56C27D]/70 text-[#E5DEC9]'
@@ -889,7 +889,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                 type="button"
                 onClick={onInteract}
                 title="Interaksi (E)"
-                className="hud-short-btn-aksi w-13 h-13 rounded-full bg-[#152028]/92 border-[1.5px] border-[#D9AD5B]/85 hover:bg-[#1E2E3A] text-[#D9AD5B] text-[11px] font-bold tracking-wider flex items-center justify-center shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-colors"
+                className="hud-short-btn-aksi w-13 h-13 rounded-full bg-[#152028]/92 border-[1.5px] border-[#D9AD5B]/85 hover:bg-[#1E2E3A] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] disabled:opacity-45 disabled:pointer-events-none text-[#D9AD5B] text-[11px] font-bold tracking-wider flex items-center justify-center shadow-[0_6px_18px_rgba(4,8,12,0.55)] cursor-pointer transition-[background-color,border-color,transform]"
               >
                 AKSI
               </button>
@@ -898,7 +898,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                 type="button"
                 onClick={onJump}
                 title="Lompat (Spasi)"
-                className="hud-short-btn-jump w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-[#D9AD5B] hover:bg-[#e5ba6b] border-2 border-[#F2ECE0]/45 text-[#0D1318] flex flex-col items-center justify-center shadow-[0_8px_22px_rgba(4,8,12,0.6)] cursor-pointer transition-colors"
+                className="hud-short-btn-jump w-15 h-15 sm:w-16 sm:h-16 rounded-full bg-[#D9AD5B] hover:bg-[#e5ba6b] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F2ECE0] disabled:opacity-45 disabled:pointer-events-none border-2 border-[#F2ECE0]/45 text-[#0D1318] flex flex-col items-center justify-center shadow-[0_8px_22px_rgba(4,8,12,0.6)] cursor-pointer transition-[background-color,transform]"
               >
                 <ArrowUp className="w-5 h-5" />
                 <span className="text-[10px] font-extrabold tracking-wide leading-none mt-0.5">
@@ -923,7 +923,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                   key={sheet}
                   type="button"
                   onClick={() => handleSelectSheet(sheet)}
-                  className={`hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  className={`hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${
                     selected
                       ? 'bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55'
                       : 'text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]'
@@ -948,7 +948,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                   key={sheet}
                   type="button"
                   onClick={() => handleSelectSheet(sheet)}
-                  className={`hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  className={`hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${
                     selected
                       ? 'bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55'
                       : 'text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]'
@@ -962,7 +962,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
             <button
               type="button"
               onClick={() => setDrawerOpen((v) => !v)}
-              className={`hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              className={`hud-short-dock-btn relative py-1.5 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${
                 drawerOpen || tabletOverflowActive
                   ? 'bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55'
                   : 'text-[#D9AD5B]/90 hover:text-[#F2ECE0] hover:bg-[#17232C]'
@@ -982,7 +982,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
                   key={sheet}
                   type="button"
                   onClick={() => handleSelectSheet(sheet)}
-                  className={`min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+                  className={`min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${
                     selected
                       ? 'bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55'
                       : 'text-[#B4C1CC] hover:text-[#F2ECE0] hover:bg-[#17232C]'
@@ -996,7 +996,7 @@ const BottomTouchControlsAndDockInner: React.FC<BottomTouchControlsAndDockProps>
             <button
               type="button"
               onClick={() => setDrawerOpen((v) => !v)}
-              className={`min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors ${
+              className={`min-h-[44px] py-1 px-1 rounded-xl flex flex-col items-center justify-center gap-0.5 cursor-pointer active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D9AD5B] transition-[background-color,color,transform] ${
                 drawerOpen || mobileOverflowActive
                   ? 'bg-[#3A2C14] text-[#D9AD5B] ring-1 ring-[#D9AD5B]/55'
                   : 'text-[#D9AD5B]/90 hover:text-[#F2ECE0] hover:bg-[#17232C]'

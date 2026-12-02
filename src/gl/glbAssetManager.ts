@@ -494,6 +494,7 @@ class GlbAssetManager {
         }
       }
 
+      normalizeGlbMaterial(mesh.material);
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) {
         if (!m) continue;
@@ -558,7 +559,8 @@ class GlbAssetManager {
   public instantiateNatureVariant(
     natureId: NatureAssetId,
     variantIndex: number,
-    scale = 1
+    scale = 1,
+    castShadow = false
   ): THREE.Group | null {
     const proto = this.getNatureVariantPrototypeSync(natureId, variantIndex);
     if (!proto) return null;
@@ -568,7 +570,7 @@ class GlbAssetManager {
     for (const part of proto.parts) {
       const mesh = new THREE.Mesh(part.geometry, part.material);
       mesh.userData.sharedGlbResource = true;
-      mesh.castShadow = false;
+      mesh.castShadow = castShadow;
       mesh.receiveShadow = false;
       group.add(mesh);
     }

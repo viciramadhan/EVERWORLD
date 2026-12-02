@@ -14,6 +14,7 @@ import {
   createOrganicBioSproutGeometry,
   createOrganicBioTrunkGeometry,
 } from '../src/gl/organicTreeBuilder';
+import { normalizeGlbMaterial } from '../src/gl/glbAssetManager';
 import { buildLandmarksGroup, buildResourceNodeGroup } from '../src/gl/worldBuilders';
 import { generateChunkVegetationPlacements } from '../src/gl/world3DRenderer';
 import { WorldSimulationFactory } from '../src/engine/worldSimulationFactory';
@@ -329,6 +330,10 @@ test('Redesigned RPG HUD preserves all 11 menus without horizontal scrollbars, b
   assert.ok(hudSrc.includes('hud-safe-top') && hudSrc.includes('hud-safe-bottom'), 'HUD must respect safe-area insets');
   assert.ok(hudSrc.includes('hud-short-btn-jump') && hudSrc.includes('hud-short-minimap'), 'Short Android landscape rules must be wired');
 
+  // Interactive accessibility & tactile feedback states
+  assert.ok(hudSrc.includes('focus-visible:ring-2'), 'HUD buttons should expose clear focus-visible rings');
+  assert.ok(hudSrc.includes('active:scale-95'), 'HUD buttons should expose crisp tactile active states');
+
   // All 11 gameplay menus preserved
   const requiredSheets: WorldSheet[] = [
     WorldSheet.INVENTORY,
@@ -347,3 +352,72 @@ test('Redesigned RPG HUD preserves all 11 menus without horizontal scrollbars, b
     assert.ok(hudSrc.includes(`WorldSheet.${sheet}`), `HUD navigation must retain WorldSheet.${sheet}`);
   }
 });
+
+test('Organic procedural trees vary structure deterministically across seeds so neighboring trees are not identical clones', () => {
+  const styles: OrganicTreeStyle[] = ['CONIFER', 'DECIDUOUS', 'BIRCH', 'MAPLE', 'PALM', 'JUNGLE', 'DEAD'];
+
+  for (const style of styles) {
+    const a1 = buildOrganicProceduralTreeGroup({ style, scale: 1.0, seed: 101, isDead: style === 'DEAD' });
+    const a2 = buildOrganicProceduralTreeGroup({ style, scale: 1.0, seed: 101, isDead: style === 'DEAD' });
+    const b = buildOrganicProceduralTreeGroup({ style, scale: 1.0, seed: 9876, isDead: style === 'DEAD' });
+
+    a1.updateMatrixWorld(true);
+    a2.updateMatrixWorld(true);
+    b.updateMatrixWorld(true);
+
+    const boxA1 = new THREE.Box3().setFromObject(a1);
+    const boxA2 = new THREE.Box3().setFromObject(a2);
+    const boxB = new THREE.Box3().setFromObject(b);
+
+    // Same seed must be 100% reproducible
+    assert.equal(countAllMeshes(a1), countAllMeshes(a2), `${style} same seed should match mesh count`);
+    assert.ok(
+      Math.abs(boxA1.max.y - boxA2.max.y) < 1e-6 && Math.abs(boxA1.min.x - boxA2.min.x) < 1e-6,
+      `${style} same seed should produce identical geometry bounds`
+    );
+
+    // Different seeds must vary stature/spread/orientation
+    const heightDiff = Math.abs(boxA1.max.y - boxB.max.y);
+    const spreadDiff = Math.abs((boxA1.max.x - boxA1.min.x) - (boxB.max.x - boxB.min.x));
+    assert.ok(
+      heightDiff > 0.05 || spreadDiff > 0.05 || countAllMeshes(a1) !== countAllMeshes(b),
+      `${style} different seeds should produce distinct structural variation`
+    );
+  }
+});
+
+test('normalizeGlbMaterial converts FBX-baked metallic tree materials to matte organic PBR while preserving metals', () => {
+  const leafMat = new THREE.MeshStandardMaterial({
+    name: 'Pine_Leaves',
+    color: 0x3b6e38,
+    metalness: 0.4,
+    roughness: 0.3,
+  });
+  const barkMat = new THREE.MeshStandardMaterial({
+    name: 'Birch_Bark',
+    color: 0xd8d2c6,
+    metalness: 0.4,
+    roughness: 0.3,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({
+    name: 'Iron_Blade',
+    color: 0x8899aa,
+    metalness: 0.85,
+    roughness: 0.25,
+  });
+
+  try {
+    normalizeGlbMaterial([leafMat, barkMat, ironMat]);
+
+    assert.ok(leafMat.metalness <= 0.06, `Foliage metalness should be matte <=0.06, got ${leafMat.metalness}`);
+    assert.ok(leafMat.roughness >= 0.68, `Foliage roughness should be matte >=0.68, got ${leafMat.roughness}`);
+    assert.ok(barkMat.metalness <= 0.06, `Bark metalness should be matte <=0.06, got ${barkMat.metalness}`);
+    assert.ok(barkMat.roughness >= 0.68, `Bark roughness should be matte >=0.68, got ${barkMat.roughness}`);
+    assert.ok(ironMat.metalness >= 0.5, `True metal should retain metallic sheen, got ${ironMat.metalness}`);
+  } finally {
+    leafMat.dispose();
+    barkMat.dispose();
+    ironMat.dispose();
+  }
+});
+

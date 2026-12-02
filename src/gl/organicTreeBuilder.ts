@@ -251,6 +251,14 @@ function cachedTreeMat(colorHex: number, roughness: number): THREE.MeshStandardM
   return mat;
 }
 
+/** Applies a small quantized HSL shade shift (-1, 0, or +1 step) to keep MAT_CACHE compact while avoiding clone-like uniform canopies. */
+function shiftHexShade(hex: number, step: -1 | 0 | 1): number {
+  if (step === 0) return hex;
+  const c = new THREE.Color(hex);
+  c.offsetHSL(step * 0.008, step * 0.02, step * 0.035);
+  return c.getHex();
+}
+
 function addMesh(
   parent: THREE.Group,
   geo: THREE.BufferGeometry,
@@ -298,6 +306,8 @@ export function resolveOrganicTreeStyle(
 
 /**
  * Builds a complete, multi-part organic 3D tree group (trunk + root flare + branches + irregular foliage clusters).
+ * Every tree seed varies trunk height, gentle lean, branch count/angles, foliage cluster distribution, and quantized
+ * foliage shade so neighboring trees look organically distinct while staying 100% deterministic.
  * Guaranteed zero ConeGeometry — used as fallback before GLBs load and for architectural/cliffside pine landmarks.
  */
 export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptions): THREE.Group {
@@ -316,6 +326,14 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
   const pivot = new THREE.Group();
   pivot.name = 'sway_pivot';
   pivot.rotation.y = rng() * Math.PI * 2;
+
+  // Deterministic per-tree organic proportions (bounded so trees stay grounded and well-proportioned)
+  const hVar = 0.88 + rng() * 0.26; // 0.88x .. 1.14x height
+  const spreadVar = 0.88 + rng() * 0.24; // 0.88x .. 1.12x crown spread
+  const leanX = (rng() - 0.5) * 0.08;
+  const leanZBase = (rng() - 0.5) * 0.08;
+  const shadeRoll = rng();
+  const shadeStep: -1 | 0 | 1 = shadeRoll < 0.33 ? -1 : shadeRoll > 0.66 ? 1 : 0;
 
   const barkHex =
     style === 'DEAD' || isDead
@@ -355,64 +373,101 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
     foliageHexes = [0x2b6830, 0x387d39, 0x489143];
   }
 
-  const leafMatA = cachedTreeMat(foliageHexes[0], 0.86);
-  const leafMatB = cachedTreeMat(foliageHexes[1], 0.85);
-  const leafMatC = cachedTreeMat(foliageHexes[2], 0.84);
+  const leafMatA = cachedTreeMat(shiftHexShade(foliageHexes[0], shadeStep), 0.86);
+  const leafMatB = cachedTreeMat(shiftHexShade(foliageHexes[1], shadeStep), 0.85);
+  const leafMatC = cachedTreeMat(shiftHexShade(foliageHexes[2], shadeStep), 0.84);
 
   if (style === 'DEAD' || isDead) {
-    // Gnarled dead snag with buttressed root base & asymmetrical broken boughs
-    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.4 * s, 0, 0.92 * s, 0.85 * s, 0.92 * s);
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.04 * s, 1.7 * s, 0, 0.56 * s, 2.75 * s, 0.56 * s, 0.03, 0, -0.05);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.45 * s, 2.55 * s, 0.12 * s, 0.24 * s, 1.35 * s, 0.24 * s, 0.12, 0, -0.78);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.4 * s, 2.95 * s, -0.15 * s, 0.2 * s, 1.15 * s, 0.2 * s, -0.18, 0, 0.72);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.08 * s, 3.35 * s, 0.3 * s, 0.16 * s, 0.9 * s, 0.16 * s, 0.65, 0, -0.2);
+    // Gnarled dead snag with buttressed root base & 3..5 asymmetrical broken boughs
+    const snagH = 2.75 * hVar;
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.4 * s, 0, (0.86 + rng() * 0.16) * s, 0.84 * s, (0.86 + rng() * 0.16) * s);
+    addMesh(
+      pivot,
+      SHARED_TRUNK_GEO,
+      barkMat,
+      leanZBase * -0.6 * s,
+      (0.35 + snagH * 0.5) * s,
+      leanX * 0.5 * s,
+      0.55 * s,
+      snagH * s,
+      0.55 * s,
+      leanX,
+      0,
+      leanZBase - 0.04
+    );
+    const branchCount = 3 + Math.floor(rng() * 3); // 3..5 broken limbs
+    for (let i = 0; i < branchCount; i++) {
+      const a = (i / branchCount) * Math.PI * 2 + (rng() - 0.5) * 0.55;
+      const by = (1.95 + (i / branchCount) * (snagH - 1.1) + rng() * 0.25) * s;
+      const len = (0.8 + rng() * 0.65) * s;
+      const rad = (0.15 + rng() * 0.1) * s;
+      const tilt = 0.58 + rng() * 0.36;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        barkMat,
+        Math.cos(a) * len * 0.34,
+        by,
+        Math.sin(a) * len * 0.34,
+        rad,
+        len,
+        rad,
+        Math.sin(a) * tilt,
+        0,
+        -Math.cos(a) * tilt
+      );
+    }
     return pivot;
   }
 
   if (style === 'PALM') {
-    // Gently curved segmented coastal palm trunk + 6 arching segmented fronds
-    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.35 * s, 0, 0.76 * s, 0.7 * s, 0.76 * s);
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.08 * s, 1.45 * s, 0.04 * s, 0.54 * s, 1.7 * s, 0.54 * s, 0.04, 0, -0.09);
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.28 * s, 2.85 * s, 0.12 * s, 0.42 * s, 1.55 * s, 0.42 * s, 0.06, 0, -0.16);
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.52 * s, 4.05 * s, 0.22 * s, 0.32 * s, 1.15 * s, 0.32 * s, 0.05, 0, -0.14);
+    // Gently curved segmented coastal palm trunk + 6..8 arching segmented fronds
+    const curve = (0.85 + rng() * 0.38) * (rng() < 0.5 ? 1 : -1);
+    const palmH = hVar;
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.35 * s, 0, 0.76 * s, 0.72 * s, 0.76 * s);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.08 * curve * s, 1.45 * palmH * s, 0.04 * s, 0.54 * s, 1.72 * palmH * s, 0.54 * s, 0.04, 0, -0.09 * curve);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.28 * curve * s, 2.85 * palmH * s, 0.12 * s, 0.42 * s, 1.56 * palmH * s, 0.42 * s, 0.06, 0, -0.15 * curve);
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0.52 * curve * s, 4.05 * palmH * s, 0.22 * s, 0.32 * s, 1.16 * palmH * s, 0.32 * s, 0.05, 0, -0.13 * curve);
 
-    const cx = 0.62 * s;
-    const cy = 4.55 * s;
+    const cx = 0.62 * curve * s;
+    const cy = 4.55 * palmH * s;
     const cz = 0.26 * s;
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + rng() * 0.35;
+    const frondCount = 6 + Math.floor(rng() * 3); // 6..8 fronds
+    for (let i = 0; i < frondCount; i++) {
+      const a = (i / frondCount) * Math.PI * 2 + (rng() - 0.5) * 0.32;
       const fx = Math.cos(a);
       const fz = Math.sin(a);
+      const fLen = (0.9 + rng() * 0.24) * spreadVar;
       const mat = i % 2 === 0 ? leafMatB : leafMatC;
       // Inner rising frond
       addMesh(
         pivot,
         SHARED_CRISP_LOBE_GEO,
         mat,
-        cx + fx * 0.75 * s,
-        cy + 0.18 * s,
-        cz + fz * 0.75 * s,
-        1.55 * s,
+        cx + fx * 0.75 * fLen * s,
+        cy + (0.14 + rng() * 0.12) * s,
+        cz + fz * 0.75 * fLen * s,
+        1.55 * fLen * s,
         0.22 * s,
-        0.55 * s,
+        0.52 * s,
         0,
         -a,
-        0.16
+        0.12 + rng() * 0.12
       );
       // Drooping outer frond tip
       addMesh(
         pivot,
         SHARED_CRISP_LOBE_GEO,
         leafMatA,
-        cx + fx * 1.45 * s,
-        cy - 0.18 * s,
-        cz + fz * 1.45 * s,
-        1.15 * s,
+        cx + fx * 1.45 * fLen * s,
+        cy - (0.14 + rng() * 0.14) * s,
+        cz + fz * 1.45 * fLen * s,
+        1.15 * fLen * s,
         0.18 * s,
-        0.44 * s,
+        0.42 * s,
         0,
         -a,
-        -0.42
+        -(0.36 + rng() * 0.16)
       );
     }
     return pivot;
@@ -420,11 +475,11 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
 
   if (style === 'CONIFER' || style === 'ARCH_PINE') {
     const isArch = style === 'ARCH_PINE';
-    const hMult = isArch ? 0.68 : 1.0;
-    const leanZ = isArch ? -0.12 : (rng() - 0.5) * 0.07;
+    const hMult = (isArch ? 0.68 : 1.0) * hVar;
+    const leanZ = isArch ? -0.11 + (rng() - 0.5) * 0.04 : leanZBase;
 
     // Visible flared root base + tapered bark trunk + exposed angled pine boughs
-    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.38 * s * hMult, 0, 0.9 * s, 0.8 * s * hMult, 0.9 * s);
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.38 * s * hMult, 0, (0.86 + rng() * 0.14) * s, 0.82 * s * hMult, (0.86 + rng() * 0.14) * s);
     addMesh(
       pivot,
       SHARED_TRUNK_GEO,
@@ -432,59 +487,71 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
       0,
       2.15 * s * hMult,
       0,
-      0.56 * s,
+      (0.52 + rng() * 0.08) * s,
       3.8 * s * hMult,
-      0.56 * s,
-      0.02,
+      (0.52 + rng() * 0.08) * s,
+      leanX * 0.4,
       0,
       leanZ
     );
 
-    // 4 staggered irregular alpine bough tiers (built from multiple offset organic clusters — ZERO ConeGeometry!)
+    // Staggered irregular alpine bough tiers (built from multiple offset organic clusters — ZERO ConeGeometry!)
+    const extraMidTier = !isArch && rng() > 0.45;
     const tiers = isArch
       ? [
           { y: 1.55, r: 1.45, h: 0.78, count: 3, mat: leafMatA },
           { y: 2.35, r: 1.15, h: 0.72, count: 3, mat: leafMatB },
           { y: 3.1, r: 0.8, h: 0.64, count: 2, mat: leafMatC },
         ]
-      : [
-          { y: 2.05, r: 1.75, h: 0.85, count: 4, mat: leafMatA },
-          { y: 3.0, r: 1.42, h: 0.82, count: 3, mat: leafMatB },
-          { y: 3.9, r: 1.08, h: 0.78, count: 3, mat: leafMatB },
-          { y: 4.72, r: 0.72, h: 0.72, count: 2, mat: leafMatC },
-        ];
+      : extraMidTier
+        ? [
+            { y: 1.95, r: 1.82, h: 0.84, count: 4, mat: leafMatA },
+            { y: 2.75, r: 1.52, h: 0.8, count: 3 + Math.floor(rng() * 2), mat: leafMatA },
+            { y: 3.55, r: 1.24, h: 0.78, count: 3, mat: leafMatB },
+            { y: 4.3, r: 0.94, h: 0.74, count: 3, mat: leafMatB },
+            { y: 4.95, r: 0.68, h: 0.68, count: 2, mat: leafMatC },
+          ]
+        : [
+            { y: 2.05, r: 1.75, h: 0.85, count: 4, mat: leafMatA },
+            { y: 3.0, r: 1.42, h: 0.82, count: 3, mat: leafMatB },
+            { y: 3.9, r: 1.08, h: 0.78, count: 3, mat: leafMatB },
+            { y: 4.72, r: 0.72, h: 0.72, count: 2, mat: leafMatC },
+          ];
 
     for (let t = 0; t < tiers.length; t++) {
       const tier = tiers[t];
       const baseAngle = rng() * Math.PI * 2;
-      // Add visible woody bough limb under lower tiers
+      // Add visible woody bough limbs under lower tiers
       if (t < 2) {
-        const bAngle = baseAngle + 0.5;
-        addMesh(
-          pivot,
-          SHARED_BRANCH_GEO,
-          barkMat,
-          Math.cos(bAngle) * 0.48 * s,
-          (tier.y - 0.18) * s * hMult,
-          Math.sin(bAngle) * 0.48 * s,
-          0.18 * s,
-          0.95 * s,
-          0.18 * s,
-          Math.sin(bAngle) * 0.9,
-          0,
-          -Math.cos(bAngle) * 0.9
-        );
+        const limbCount = t === 0 ? 2 : 1;
+        for (let lb = 0; lb < limbCount; lb++) {
+          const bAngle = baseAngle + 0.5 + lb * Math.PI + (rng() - 0.5) * 0.6;
+          addMesh(
+            pivot,
+            SHARED_BRANCH_GEO,
+            barkMat,
+            Math.cos(bAngle) * 0.48 * spreadVar * s,
+            (tier.y - 0.18) * s * hMult,
+            Math.sin(bAngle) * 0.48 * spreadVar * s,
+            0.18 * s,
+            0.95 * spreadVar * s,
+            0.18 * s,
+            Math.sin(bAngle) * 0.9,
+            0,
+            -Math.cos(bAngle) * 0.9
+          );
+        }
       }
 
       for (let k = 0; k < tier.count; k++) {
-        const a = baseAngle + (k / tier.count) * Math.PI * 2 + (rng() - 0.5) * 0.45;
-        const offsetDist = tier.r * (0.34 + rng() * 0.16) * s;
+        const a = baseAngle + (k / tier.count) * Math.PI * 2 + (rng() - 0.5) * 0.48;
+        const offsetDist = tier.r * spreadVar * (0.32 + rng() * 0.18) * s;
         const bx = Math.cos(a) * offsetDist + leanZ * -tier.y * 0.35 * s;
-        const bz = Math.sin(a) * offsetDist;
-        const by = (tier.y + (rng() - 0.5) * 0.24) * s * hMult;
-        const bw = tier.r * (0.95 + rng() * 0.32) * s;
-        const bh = tier.h * (0.85 + rng() * 0.3) * s * hMult;
-        const bd = tier.r * (0.85 + rng() * 0.32) * s;
+        const bz = Math.sin(a) * offsetDist + leanX * tier.y * 0.25 * s;
+        const by = (tier.y + (rng() - 0.5) * 0.26) * s * hMult;
+        const bw = tier.r * spreadVar * (0.92 + rng() * 0.34) * s;
+        const bh = tier.h * (0.84 + rng() * 0.32) * s * hMult;
+        const bd = tier.r * spreadVar * (0.84 + rng() * 0.34) * s;
         addMesh(
           pivot,
           SHARED_CRISP_LOBE_GEO,
@@ -495,9 +562,9 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
           bw,
           bh,
           bd,
-          (rng() - 0.5) * 0.22,
+          (rng() - 0.5) * 0.24,
           a,
-          (rng() - 0.5) * 0.22
+          (rng() - 0.5) * 0.24
         );
       }
     }
@@ -508,19 +575,20 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
       SHARED_CRISP_LOBE_GEO,
       leafMatC,
       leanZ * -3.5 * s * hMult,
-      (isArch ? 3.55 : 5.3) * s * hMult,
+      (isArch ? 3.55 : extraMidTier ? 5.5 : 5.3) * s * hMult,
       0.04 * s,
-      0.72 * s,
-      0.95 * s * hMult,
-      0.68 * s,
+      (0.66 + rng() * 0.18) * s,
+      (0.88 + rng() * 0.22) * s * hMult,
+      (0.64 + rng() * 0.16) * s,
       0.05,
       rng() * 3,
       -0.06
     );
   } else if (style === 'JUNGLE') {
     // Buttress-rooted tall jungle canopy tree with wide multi-tiered irregular crown
-    for (let r = 0; r < 4; r++) {
-      const ra = (r / 4) * Math.PI * 2 + 0.3;
+    const buttressCount = 4 + Math.floor(rng() * 2); // 4..5 buttress roots
+    for (let r = 0; r < buttressCount; r++) {
+      const ra = (r / buttressCount) * Math.PI * 2 + (rng() - 0.5) * 0.35;
       addMesh(
         pivot,
         SHARED_BRANCH_GEO,
@@ -529,57 +597,217 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
         0.65 * s,
         Math.sin(ra) * 0.45 * s,
         0.34 * s,
-        1.45 * s,
+        (1.38 + rng() * 0.24) * s,
         0.34 * s,
         -Math.sin(ra) * 0.42,
         0,
         Math.cos(ra) * 0.42
       );
     }
-    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0, 2.35 * s, 0, 0.72 * s, 4.5 * s, 0.72 * s, 0.02, 0, -0.03);
-    // Spreading high jungle limbs
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.65 * s, 4.15 * s, 0.2 * s, 0.3 * s, 1.75 * s, 0.3 * s, 0.15, 0, -0.68);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.6 * s, 4.05 * s, -0.25 * s, 0.28 * s, 1.65 * s, 0.28 * s, -0.2, 0, 0.65);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.05 * s, 4.25 * s, 0.62 * s, 0.26 * s, 1.55 * s, 0.26 * s, 0.64, 0, 0.08);
-    // Broad overlapping layered canopy volumes
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, 0.0, 4.95 * s, 0.0, 3.6 * s, 1.65 * s, 3.3 * s, 0, 0.4, 0);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, 1.15 * s, 4.75 * s, 0.45 * s, 2.55 * s, 1.45 * s, 2.4 * s, 0.08, 1.2, -0.06);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, -1.1 * s, 4.65 * s, -0.5 * s, 2.45 * s, 1.38 * s, 2.35 * s, -0.07, 2.1, 0.05);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, 0.15 * s, 5.55 * s, 0.55 * s, 2.3 * s, 1.35 * s, 2.15 * s, 0.04, 0.8, 0);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, -0.4 * s, 5.65 * s, -0.35 * s, 1.95 * s, 1.2 * s, 1.9 * s, -0.05, 1.9, 0.05);
+    const trunkH = 4.5 * hVar;
+    addMesh(pivot, SHARED_TRUNK_GEO, barkMat, 0, trunkH * 0.52 * s, 0, 0.72 * s, trunkH * s, 0.72 * s, leanX * 0.5, 0, leanZBase * 0.5);
+
+    // 3..4 spreading high jungle limbs
+    const limbCount = 3 + Math.floor(rng() * 2);
+    for (let l = 0; l < limbCount; l++) {
+      const la = (l / limbCount) * Math.PI * 2 + rng() * 0.45;
+      const limbLen = (1.5 + rng() * 0.4) * spreadVar * s;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        barkMat,
+        Math.cos(la) * 0.62 * spreadVar * s,
+        (trunkH - 0.45 + rng() * 0.25) * s,
+        Math.sin(la) * 0.62 * spreadVar * s,
+        0.28 * s,
+        limbLen,
+        0.28 * s,
+        Math.sin(la) * 0.66,
+        0,
+        -Math.cos(la) * 0.66
+      );
+    }
+
+    // Broad overlapping layered canopy volumes (5..7 irregular clusters)
+    const canopyBaseY = (trunkH + 0.42) * s;
+    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, 0.0, canopyBaseY, 0.0, 3.5 * spreadVar * s, 1.62 * s, 3.25 * spreadVar * s, 0, rng() * 2, 0);
+    const lobeCount = 4 + Math.floor(rng() * 3); // 4..6 satellite lobes around core
+    for (let k = 0; k < lobeCount; k++) {
+      const ka = (k / lobeCount) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+      const dist = (0.75 + rng() * 0.65) * spreadVar * s;
+      const upper = k >= lobeCount - 2;
+      const ly = canopyBaseY + (upper ? 0.55 + rng() * 0.35 : (rng() - 0.4) * 0.35) * s;
+      const lw = (upper ? 1.85 + rng() * 0.55 : 2.15 + rng() * 0.55) * spreadVar * s;
+      const lh = (upper ? 1.15 + rng() * 0.32 : 1.32 + rng() * 0.3) * s;
+      addMesh(
+        pivot,
+        SHARED_LOBE_GEO,
+        upper ? leafMatC : leafMatB,
+        Math.cos(ka) * dist,
+        ly,
+        Math.sin(ka) * dist,
+        lw,
+        lh,
+        lw * (0.9 + rng() * 0.16),
+        (rng() - 0.5) * 0.16,
+        ka,
+        (rng() - 0.5) * 0.16
+      );
+    }
+  } else if (style === 'BIRCH') {
+    // Tall, airy, slender pale-barked Birch with visible dark bark rings and open sunlit foliage tufts
+    const trunkW = 0.36 + rng() * 0.08;
+    const trunkH = 3.15 * hVar;
+    const crownY = trunkH + 0.55;
+
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.32 * s, 0, (trunkW + 0.22) * s, 0.65 * s, (trunkW + 0.22) * s);
+    addMesh(
+      pivot,
+      SHARED_TRUNK_GEO,
+      barkMat,
+      leanZBase * -0.4 * s,
+      (0.32 + trunkH * 0.5) * s,
+      0,
+      trunkW * s,
+      trunkH * s,
+      trunkW * s,
+      leanX * 0.6,
+      0,
+      leanZBase
+    );
+    // Subtle dark birch bark knot collars for unmistakable silhouette
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, leanZBase * -0.2 * s, trunkH * 0.42 * s, 0, (trunkW + 0.03) * s, 0.12 * s, (trunkW + 0.03) * s);
+    addMesh(pivot, SHARED_TRUNK_GEO, rootMat, leanZBase * -0.35 * s, trunkH * 0.72 * s, 0, (trunkW + 0.02) * s, 0.1 * s, (trunkW + 0.02) * s);
+
+    // 3..4 slender upward-angled birch branches
+    const branchCount = 3 + Math.floor(rng() * 2);
+    for (let i = 0; i < branchCount; i++) {
+      const a = (i / branchCount) * Math.PI * 2 + (rng() - 0.5) * 0.5;
+      const bLen = (1.1 + rng() * 0.42) * s;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        barkMat,
+        Math.cos(a) * 0.34 * s,
+        (trunkH - 0.2 + rng() * 0.4) * s,
+        Math.sin(a) * 0.34 * s,
+        0.16 * s,
+        bLen,
+        0.16 * s,
+        Math.sin(a) * 0.44,
+        0,
+        -Math.cos(a) * 0.44
+      );
+    }
+
+    // 5..7 lighter, airier scattered birch leaf clusters (tall open crown)
+    const clusterCount = 5 + Math.floor(rng() * 3);
+    for (let k = 0; k < clusterCount; k++) {
+      const isTop = k === clusterCount - 1;
+      const a = (k / Math.max(1, clusterCount - 1)) * Math.PI * 2 + (rng() - 0.5) * 0.6;
+      const dist = isTop ? 0.12 * s : (0.55 + rng() * 0.52) * spreadVar * s;
+      const cy = (crownY + (isTop ? 0.95 : (k % 2 === 0 ? -0.15 : 0.35) + (rng() - 0.5) * 0.3)) * s;
+      const cw = (isTop ? 1.55 : 1.45 + rng() * 0.55) * spreadVar * s;
+      const ch = (isTop ? 1.35 : 1.18 + rng() * 0.42) * s;
+      addMesh(
+        pivot,
+        SHARED_LOBE_GEO,
+        k % 3 === 0 ? leafMatC : k % 2 === 0 ? leafMatB : leafMatA,
+        Math.cos(a) * dist + leanZBase * -1.1 * s,
+        cy,
+        Math.sin(a) * dist,
+        cw,
+        ch,
+        cw * (0.88 + rng() * 0.2),
+        (rng() - 0.5) * 0.18,
+        a,
+        (rng() - 0.5) * 0.18
+      );
+    }
   } else {
-    // DECIDUOUS / BIRCH / MAPLE: Flared roots, slightly curving trunk, forked branches, asymmetric 6-lobe organic crown
-    const isBirch = style === 'BIRCH';
-    const trunkW = isBirch ? 0.44 : 0.62;
-    const crownY = isBirch ? 3.55 : 3.25;
+    // DECIDUOUS (Oak) / MAPLE: Flared roots, organic leaning trunk, 3..5 forked boughs, 5..8 asymmetric crown lobes
+    const trunkW = (style === 'MAPLE' ? 0.56 : 0.62) * (0.92 + rng() * 0.16);
+    const trunkH = 2.6 * hVar;
+    const crownY = trunkH + 0.65;
 
     addMesh(pivot, SHARED_TRUNK_GEO, rootMat, 0, 0.35 * s, 0, (trunkW + 0.28) * s, 0.72 * s, (trunkW + 0.28) * s);
     addMesh(
       pivot,
       SHARED_TRUNK_GEO,
       barkMat,
-      0.03 * s,
-      1.55 * s,
-      0,
+      leanZBase * -0.45 * s,
+      (0.32 + trunkH * 0.5) * s,
+      leanX * 0.3 * s,
       trunkW * s,
-      2.6 * s,
+      trunkH * s,
       trunkW * s,
-      0.02,
+      leanX * 0.5,
       0,
-      -0.04
+      leanZBase
     );
-    // Forked boughs visibly supporting the canopy
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, 0.48 * s, 2.7 * s, 0.15 * s, 0.25 * s, 1.35 * s, 0.25 * s, 0.16, 0, -0.56);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.45 * s, 2.65 * s, -0.18 * s, 0.24 * s, 1.28 * s, 0.24 * s, -0.18, 0, 0.54);
-    addMesh(pivot, SHARED_BRANCH_GEO, barkMat, -0.06 * s, 2.8 * s, 0.42 * s, 0.22 * s, 1.2 * s, 0.22 * s, 0.52, 0, 0.1);
 
-    // 6 irregular overlapping organic crown lobes
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, 0.0, crownY * s, 0.0, 2.75 * s, 1.85 * s, 2.6 * s, 0, 0.3, 0);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, 0.92 * s, (crownY + 0.2) * s, 0.28 * s, 2.05 * s, 1.55 * s, 1.95 * s, 0.1, 1.1, -0.08);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatA, -0.88 * s, (crownY + 0.12) * s, -0.36 * s, 2.0 * s, 1.5 * s, 1.9 * s, -0.08, 2.2, 0.07);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatB, -0.22 * s, (crownY + 0.38) * s, 0.82 * s, 1.85 * s, 1.48 * s, 1.75 * s, 0.06, 2.9, 0.04);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, 0.25 * s, (crownY + 0.92) * s, -0.18 * s, 1.8 * s, 1.38 * s, 1.72 * s, -0.04, 0.8, -0.05);
-    addMesh(pivot, SHARED_LOBE_GEO, leafMatC, -0.52 * s, (crownY + 0.84) * s, 0.22 * s, 1.45 * s, 1.22 * s, 1.42 * s, 0.05, 1.7, 0.06);
+    // 3..5 forked boughs visibly supporting the canopy
+    const branchCount = 3 + Math.floor(rng() * 3);
+    for (let i = 0; i < branchCount; i++) {
+      const a = (i / branchCount) * Math.PI * 2 + (rng() - 0.5) * 0.45;
+      const bLen = (1.15 + rng() * 0.38) * spreadVar * s;
+      const tilt = 0.48 + rng() * 0.18;
+      addMesh(
+        pivot,
+        SHARED_BRANCH_GEO,
+        barkMat,
+        Math.cos(a) * 0.44 * spreadVar * s,
+        (trunkH + 0.05 + rng() * 0.25) * s,
+        Math.sin(a) * 0.44 * spreadVar * s,
+        (0.21 + rng() * 0.05) * s,
+        bLen,
+        (0.21 + rng() * 0.05) * s,
+        Math.sin(a) * tilt,
+        0,
+        -Math.cos(a) * tilt
+      );
+    }
+
+    // Core canopy volume + 4..7 irregular overlapping satellite crown lobes
+    const coreW = (2.55 + rng() * 0.4) * spreadVar * s;
+    addMesh(
+      pivot,
+      SHARED_LOBE_GEO,
+      leafMatA,
+      leanZBase * -0.9 * s,
+      crownY * s,
+      leanX * 0.6 * s,
+      coreW,
+      (1.72 + rng() * 0.3) * s,
+      coreW * (0.9 + rng() * 0.14),
+      0,
+      rng() * Math.PI,
+      0
+    );
+
+    const lobeCount = 4 + Math.floor(rng() * 4); // 4..7 satellite lobes (5..8 total)
+    for (let k = 0; k < lobeCount; k++) {
+      const isCrownCap = k >= lobeCount - 2;
+      const a = (k / lobeCount) * Math.PI * 2 + (rng() - 0.5) * 0.55;
+      const dist = (isCrownCap ? 0.28 + rng() * 0.35 : 0.72 + rng() * 0.45) * spreadVar * s;
+      const ly = (crownY + (isCrownCap ? 0.75 + rng() * 0.32 : (rng() - 0.35) * 0.42)) * s;
+      const lw = (isCrownCap ? 1.45 + rng() * 0.45 : 1.75 + rng() * 0.45) * spreadVar * s;
+      const lh = (isCrownCap ? 1.18 + rng() * 0.3 : 1.38 + rng() * 0.3) * s;
+      addMesh(
+        pivot,
+        SHARED_LOBE_GEO,
+        isCrownCap ? leafMatC : k % 2 === 0 ? leafMatB : leafMatA,
+        Math.cos(a) * dist + leanZBase * -1.0 * s,
+        ly,
+        Math.sin(a) * dist + leanX * 0.7 * s,
+        lw,
+        lh,
+        lw * (0.88 + rng() * 0.18),
+        (rng() - 0.5) * 0.2,
+        a,
+        (rng() - 0.5) * 0.2
+      );
+    }
   }
 
   if (isWilting) {
@@ -590,10 +818,10 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
   if (isFlowering || isFruiting) {
     const accentMat = cachedTreeMat(isFruiting ? 0xd9483b : 0xfce1ef, 0.55);
     const accentOffsets: ReadonlyArray<[number, number, number]> = [
-      [0.85, 3.35, 0.55],
-      [-0.78, 3.65, -0.45],
-      [0.12, 4.15, 0.62],
-      [-0.45, 3.1, 0.72],
+      [0.85 * spreadVar, 3.35 * hVar, 0.55 * spreadVar],
+      [-0.78 * spreadVar, 3.65 * hVar, -0.45 * spreadVar],
+      [0.12 * spreadVar, 4.15 * hVar, 0.62 * spreadVar],
+      [-0.45 * spreadVar, 3.1 * hVar, 0.72 * spreadVar],
     ];
     for (const [ox, oy, oz] of accentOffsets) {
       addMesh(pivot, SHARED_ACCENT_GEO, accentMat, ox * s, oy * s, oz * s, 0.26 * s, 0.26 * s, 0.26 * s);
@@ -602,3 +830,4 @@ export function buildOrganicProceduralTreeGroup(opts: OrganicProceduralTreeOptio
 
   return pivot;
 }
+
