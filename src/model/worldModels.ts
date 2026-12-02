@@ -606,9 +606,75 @@ export interface CaravanCargo {
 
 export type NpcEmotion = 'senang' | 'marah' | 'takut' | 'netral';
 
-export type NpcAiAction = 'diam' | 'mendekati_pemain' | 'menjauh' | 'memberi_item';
+export type NpcAiAction =
+  | 'diam'
+  | 'menyapa'
+  | 'mendekati_pemain'
+  | 'menjauh'
+  | 'memberi_item'
+  | 'mengikuti_pemain'
+  | 'mengarahkan_lokasi'
+  | 'mengajak_npc_lain';
 
 export type NpcGiftItem = 'NONE' | 'BREAD' | 'BERRIES' | 'HERB' | 'WOOD' | 'STONE' | 'WHEAT';
+
+export type NpcMemoryTier = 'SHORT_TERM' | 'LONG_TERM';
+
+export type NpcMemoryCategory =
+  | 'CONVERSATION'
+  | 'GIFT'
+  | 'PROMISE'
+  | 'CONFLICT'
+  | 'HELP'
+  | 'SOCIAL_RUMOR'
+  | 'LIFE_EVENT'
+  | 'WORLD_EVENT';
+
+export interface NpcMemoryEntry {
+  id: string;
+  summary: string;
+  tier: NpcMemoryTier;
+  category: NpcMemoryCategory;
+  importance: number; // 1..10
+  emotionalImpact: number; // -10..10
+  frequency: number;
+  day: number;
+  year: number;
+  relatedEntityId?: string | null;
+  pinned?: boolean;
+}
+
+export type NpcRelationshipTier =
+  | 'HOSTILE'
+  | 'STRANGER'
+  | 'ACQUAINTANCE'
+  | 'FRIEND'
+  | 'CLOSE_FRIEND'
+  | 'TRUSTED';
+
+export interface NpcPlayerRelationshipLedger {
+  interactionsCount: number;
+  giftsGivenToPlayer: number;
+  giftsReceivedFromPlayer: number;
+  helpCount: number;
+  conflictCount: number;
+  promisesKept: number;
+  promisesBroken: number;
+  lastInteractionDay: number;
+  lastInteractionYear: number;
+}
+
+export const NPC_RELATIONSHIP_TIER_META: Record<
+  NpcRelationshipTier,
+  { label: string; colorHex: string; bgHex: string; minScore: number }
+> = {
+  HOSTILE: { label: 'Bermusuhan', colorHex: '#EF6C6C', bgHex: '#2B1418', minScore: 0 },
+  STRANGER: { label: 'Asing', colorHex: '#94A3B8', bgHex: '#18222B', minScore: 15 },
+  ACQUAINTANCE: { label: 'Kenalan', colorHex: '#D9AD5B', bgHex: '#242016', minScore: 30 },
+  FRIEND: { label: 'Teman', colorHex: '#56C27D', bgHex: '#13281E', minScore: 50 },
+  CLOSE_FRIEND: { label: 'Sahabat', colorHex: '#38BDF8', bgHex: '#102431', minScore: 70 },
+  TRUSTED: { label: 'Dipercaya', colorHex: '#F5D68A', bgHex: '#2B2312', minScore: 85 },
+};
 
 export interface NpcChatMessage {
   role: 'player' | 'npc';
@@ -624,6 +690,9 @@ export interface NpcAiResponse {
   emosi: NpcEmotion;
   aksi: NpcAiAction;
   item: NpcGiftItem;
+  lokasi_tujuan?: string;
+  kategori_memori?: NpcMemoryCategory;
+  kepentingan_memori?: number;
   ringkasan_memori: string;
 }
 
@@ -663,9 +732,13 @@ export const NPC_EMOTION_META: Record<
 
 export const NPC_AI_ACTION_META: Record<NpcAiAction, { label: string }> = {
   diam: { label: 'Mendengarkan' },
+  menyapa: { label: 'Menyapa Hangat' },
   mendekati_pemain: { label: 'Mendekati Pemain' },
   menjauh: { label: 'Menjauh' },
   memberi_item: { label: 'Memberi Hadiah' },
+  mengikuti_pemain: { label: 'Mengikuti Pemain' },
+  mengarahkan_lokasi: { label: 'Mengarahkan Lokasi' },
+  mengajak_npc_lain: { label: 'Mengajak Warga Lain' },
 };
 
 export interface NpcEntity {
@@ -707,11 +780,18 @@ export interface NpcEntity {
   workSpotZ: number;
   appearance: NpcAppearance;
   memoryLog: string[];
+  structuredMemories?: NpcMemoryEntry[];
+  playerLedger?: NpcPlayerRelationshipLedger;
+  inventory?: Partial<Record<ResourceItem, number>>;
   emotion?: NpcEmotion;
+  emotionIntensity?: number;
   aiAction?: NpcAiAction | null;
   aiActionTimer?: number;
+  aiActionTargetBuildingId?: string | null;
+  aiActionTargetNpcId?: string | null;
   lastDialogue?: string | null;
   lastDialogueTimer?: number;
+  socialChatCooldown?: number;
   chatHistory?: NpcChatMessage[];
   movementState?: NpcMovementState;
   currentSpeed?: number;

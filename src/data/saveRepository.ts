@@ -557,11 +557,23 @@ export const SaveRepository = {
 
     // Deduplicate NPCs and wildlife by ID on load so repeated saves/migrations never duplicate entities
     const seenNpcIds = new Set<string>();
-    const dedupedNpcs = rescuedNpcs.filter((n) => {
-      if (!n?.id || seenNpcIds.has(n.id)) return false;
-      seenNpcIds.add(n.id);
-      return true;
-    });
+    const dedupedNpcs = rescuedNpcs
+      .filter((n) => {
+        if (!n?.id || seenNpcIds.has(n.id)) return false;
+        seenNpcIds.add(n.id);
+        return true;
+      })
+      .map((n) => {
+        const needsMemTrim =
+          Array.isArray(n.structuredMemories) && n.structuredMemories.length > 24;
+        const needsChatTrim = Array.isArray(n.chatHistory) && n.chatHistory.length > 10;
+        if (!needsMemTrim && !needsChatTrim) return n;
+        return {
+          ...n,
+          ...(needsMemTrim ? { structuredMemories: n.structuredMemories!.slice(0, 24) } : {}),
+          ...(needsChatTrim ? { chatHistory: n.chatHistory!.slice(-10) } : {}),
+        };
+      });
     const seenWildIds = new Set<string>();
     const dedupedWildlife = migratedWildlife.filter((w) => {
       if (!w?.id || seenWildIds.has(w.id)) return false;

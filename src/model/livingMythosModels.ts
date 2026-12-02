@@ -1,3 +1,11 @@
+import type {
+  NpcChatMessage,
+  NpcEmotion,
+  NpcMemoryEntry,
+  NpcPlayerRelationshipLedger,
+  ResourceItem,
+} from './worldModels';
+
 export type CosmicFactionId = 'GODS' | 'UNDERWORLD' | 'CELESTIAL';
 
 export const ALL_COSMIC_FACTIONS: readonly CosmicFactionId[] = [
@@ -83,6 +91,12 @@ export interface MacroEntityStub {
   workSpotX?: number;
   workSpotZ?: number;
   memoryLog?: string[];
+  structuredMemories?: NpcMemoryEntry[];
+  playerLedger?: NpcPlayerRelationshipLedger;
+  inventory?: Partial<Record<ResourceItem, number>>;
+  emotion?: NpcEmotion;
+  emotionIntensity?: number;
+  chatHistory?: NpcChatMessage[];
   skinColorHex?: number;
   hairColorHex?: number;
   outfitPrimaryHex?: number;

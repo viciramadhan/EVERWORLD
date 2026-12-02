@@ -21,6 +21,7 @@ import {
 } from '../model/worldModels';
 import { BurialAndLegacyEngine } from './BurialAndLegacyEngine';
 import { clamp } from './EcosystemEngine';
+import { recordNpcMemory } from './npcIntelligenceEngine';
 import { SeededRandom } from './prng';
 import { TerrainEngine } from './terrainEngine';
 
@@ -415,13 +416,25 @@ export const HumanLifeEngine = {
     if (deadIdSet.size > 0) {
       for (let i = 0; i < living.length; i++) {
         if (living[i].partnerId && deadIdSet.has(living[i].partnerId!)) {
+          const griefSummary = `Berduka atas kepergian pasangan tercinta pada Tahun ${time.year}, Hari ${time.day}.`;
+          const mem = recordNpcMemory(living[i], {
+            summary: griefSummary,
+            category: 'LIFE_EVENT',
+            importance: 10,
+            emotionalImpact: -10,
+            day: time.day,
+            year: time.year,
+            relatedEntityId: living[i].partnerId,
+            pinned: true,
+          });
           living[i] = {
             ...living[i],
             partnerId: null,
-            memoryLog: [
-              ...living[i].memoryLog,
-              `Berduka atas kepergian pasangan tercinta pada Tahun ${time.year}, Hari ${time.day}.`,
-            ].slice(-8),
+            happiness: Math.max(12, living[i].happiness - 32),
+            emotion: 'takut',
+            emotionIntensity: 88,
+            structuredMemories: mem.structuredMemories,
+            memoryLog: mem.memoryLog,
           };
         }
       }
@@ -443,13 +456,33 @@ export const HumanLifeEngine = {
         const idxA = living.findIndex((n) => n.id === a.id);
         const idxB = living.findIndex((n) => n.id === b.id);
         if (idxA >= 0 && idxB >= 0) {
+          const memA = recordNpcMemory(living[idxA], {
+            summary: `Menikah dengan ${b.name} pada Tahun ${time.year}, Hari ${time.day}.`,
+            category: 'LIFE_EVENT',
+            importance: 9,
+            emotionalImpact: 9,
+            day: time.day,
+            year: time.year,
+            relatedEntityId: b.id,
+            pinned: true,
+          });
+          const memB = recordNpcMemory(living[idxB], {
+            summary: `Menikah dengan ${a.name} pada Tahun ${time.year}, Hari ${time.day}.`,
+            category: 'LIFE_EVENT',
+            importance: 9,
+            emotionalImpact: 9,
+            day: time.day,
+            year: time.year,
+            relatedEntityId: a.id,
+            pinned: true,
+          });
           living[idxA] = {
             ...living[idxA],
             partnerId: b.id,
-            memoryLog: [
-              ...living[idxA].memoryLog,
-              `Menikah dengan ${b.name} pada Tahun ${time.year}, Hari ${time.day}.`,
-            ].slice(-8),
+            emotion: 'senang',
+            emotionIntensity: 80,
+            structuredMemories: memA.structuredMemories,
+            memoryLog: memA.memoryLog,
           };
           living[idxB] = {
             ...living[idxB],
@@ -457,10 +490,10 @@ export const HumanLifeEngine = {
             householdId: a.householdId,
             familyId: a.familyId ?? a.householdId,
             homeBuildingId: a.homeBuildingId,
-            memoryLog: [
-              ...living[idxB].memoryLog,
-              `Menikah dengan ${a.name} pada Tahun ${time.year}, Hari ${time.day}.`,
-            ].slice(-8),
+            emotion: 'senang',
+            emotionIntensity: 80,
+            structuredMemories: memB.structuredMemories,
+            memoryLog: memB.memoryLog,
           };
           const msg = `${a.name} dan ${b.name} menikah dan membangun rumah tangga bersama!`;
           events.push(msg);

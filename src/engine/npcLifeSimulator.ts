@@ -44,6 +44,10 @@ import {
   selectUtilityActionWithHysteresis,
 } from './livingMythosMath';
 import { NavigationEngine } from './navigationEngine';
+import {
+  decayNpcEmotionState,
+  executeNpcSocialExchange,
+} from './npcIntelligenceEngine';
 import { SeededRandom, hashString } from './prng';
 import { TerrainEngine } from './terrainEngine';
 
@@ -150,6 +154,8 @@ interface PlannedNpcIntent {
   nextAiActionTimer: number | undefined;
   nextLastDialogue: NpcEntity['lastDialogue'];
   nextLastDialogueTimer: number | undefined;
+  nextEmotionState: { emotion: NonNullable<NpcEntity['emotion']>; emotionIntensity: number } | null;
+  nextSocialChatCooldown: number | undefined;
 }
 
 // Persistent layout-keyed navigation slot caches (invalidated automatically when buildings or roads change)
@@ -1011,12 +1017,17 @@ export const NpcLifeSimulator = {
         }
       }
 
-      // Autonomous Gemini AI reaction override (mendekati_pemain, menjauh, diam, memberi_item)
+      // Autonomous Gemini AI reaction override (engine-validated actions, NavigationEngine-safe)
       const hadAiAction = cur.aiAction !== undefined || cur.aiActionTimer !== undefined;
       const hadDialogue = cur.lastDialogue !== undefined || cur.lastDialogueTimer !== undefined;
+      const hadSocialCooldown = cur.socialChatCooldown !== undefined;
       const rawNextAiTimer = hadAiAction ? Math.max(0, (cur.aiActionTimer ?? 0) - safeDt) : undefined;
       const nextAiAction =
-        hadAiAction && rawNextAiTimer !== undefined && rawNextAiTimer > 0 ? cur.aiAction ?? null : hadAiAction ? null : undefined;
+        hadAiAction && rawNextAiTimer !== undefined && rawNextAiTimer > 0
+          ? cur.aiAction ?? null
+          : hadAiAction
+            ? null
+            : undefined;
       const nextAiActionTimer = hadAiAction ? rawNextAiTimer : undefined;
 
       const rawNextDialogueTimer = hadDialogue
@@ -1029,6 +1040,10 @@ export const NpcLifeSimulator = {
             ? null
             : undefined;
       const nextLastDialogueTimer = hadDialogue ? rawNextDialogueTimer : undefined;
+      const nextSocialChatCooldown = hadSocialCooldown
+        ? Math.max(0, (cur.socialChatCooldown ?? 0) - safeDt)
+        : undefined;
+      const nextEmotionState = decayNpcEmotionState(cur, safeDt, weather);
 
       // Base movement speed by role & urgency (caravans slow down during severe thunderstorms)
       const caravanStormFactor = weather === WeatherType.BADAI_PETIR ? 0.65 : 1.0;
@@ -1084,6 +1099,33 @@ export const NpcLifeSimulator = {
           assignedSlotId = `ai_approach_${cur.id}`;
           actionText = 'Mendekati Pemain';
           baseMaxSpeed = 2.35;
+        } else if (nextAiAction === 'mengikuti_pemain') {
+          if (distPlayer > 3.2) {
+            const dirX = toPlayerX / distPlayer;
+            const dirZ = toPlayerZ / distPlayer;
+            const followX = clamp(
+              playerX - dirX * 2.6,
+              TerrainEngine.WORLD_MIN + 3,
+              TerrainEngine.WORLD_MAX - 3
+            );
+            const followZ = clamp(
+              playerZ - dirZ * 2.6,
+              TerrainEngine.WORLD_MIN + 3,
+              TerrainEngine.WORLD_MAX - 3
+            );
+            const [fx, fz] = NavigationEngine.isWalkablePoint(followX, followZ, buildings, roads, 0.35)
+              ? [followX, followZ]
+              : NavigationEngine.findNearestWalkablePoint(followX, followZ, buildings, roads, 8);
+            destX = fx;
+            destZ = fz;
+          } else {
+            destX = cur.x;
+            destZ = cur.z;
+          }
+          desiredFacingDeg = facePlayerDeg;
+          assignedSlotId = `ai_follow_${cur.id}`;
+          actionText = 'Mengikuti Pemain';
+          baseMaxSpeed = 2.45;
         } else if (nextAiAction === 'menjauh') {
           const awayDirX = distPlayer > 0.01 ? -toPlayerX / distPlayer : Math.cos(npcHash);
           const awayDirZ = distPlayer > 0.01 ? -toPlayerZ / distPlayer : Math.sin(npcHash);
@@ -1106,6 +1148,85 @@ export const NpcLifeSimulator = {
           assignedSlotId = `ai_flee_${cur.id}`;
           actionText = 'Menjauh dari Pemain';
           baseMaxSpeed = 2.85;
+        } else if (nextAiAction === 'mengarahkan_lokasi') {
+          const targetBld = cur.aiActionTargetBuildingId
+            ? buildingById.get(cur.aiActionTargetBuildingId)
+            : undefined;
+          if (targetBld) {
+            const toBldX = targetBld.x - cur.x;
+            const toBldZ = targetBld.z - cur.z;
+            const bldDist = Math.hypot(toBldX, toBldZ);
+            const stepLen = Math.min(4.5, Math.max(0, bldDist - 3.0));
+            const guideX = clamp(
+              cur.x + (bldDist > 0.01 ? (toBldX / bldDist) * stepLen : 0),
+              TerrainEngine.WORLD_MIN + 3,
+              TerrainEngine.WORLD_MAX - 3
+            );
+            const guideZ = clamp(
+              cur.z + (bldDist > 0.01 ? (toBldZ / bldDist) * stepLen : 0),
+              TerrainEngine.WORLD_MIN + 3,
+              TerrainEngine.WORLD_MAX - 3
+            );
+            const [gx, gz] = NavigationEngine.isWalkablePoint(guideX, guideZ, buildings, roads, 0.35)
+              ? [guideX, guideZ]
+              : NavigationEngine.findNearestWalkablePoint(guideX, guideZ, buildings, roads, 8);
+            destX = gx;
+            destZ = gz;
+            desiredFacingDeg =
+              bldDist > 0.01
+                ? ((Math.atan2(toBldX, toBldZ) * 180) / Math.PI + 360) % 360
+                : facePlayerDeg;
+            actionText = `Mengarahkan ke ${targetBld.name}`;
+          } else {
+            destX = cur.x;
+            destZ = cur.z;
+            desiredFacingDeg = facePlayerDeg;
+            actionText = 'Menunjukkan Arah Desa';
+          }
+          assignedSlotId = `ai_guide_${cur.id}`;
+          baseMaxSpeed = 2.1;
+        } else if (nextAiAction === 'mengajak_npc_lain') {
+          const peerTarget = cur.aiActionTargetNpcId
+            ? npcs.find((n) => n.id === cur.aiActionTargetNpcId && !n.insideBuildingId)
+            : undefined;
+          if (peerTarget) {
+            const toPeerX = peerTarget.x - cur.x;
+            const toPeerZ = peerTarget.z - cur.z;
+            const peerDist = Math.hypot(toPeerX, toPeerZ);
+            const targetSpotX =
+              peerDist > 2.2
+                ? clamp(
+                    peerTarget.x - (toPeerX / peerDist) * 1.8,
+                    TerrainEngine.WORLD_MIN + 3,
+                    TerrainEngine.WORLD_MAX - 3
+                  )
+                : cur.x;
+            const targetSpotZ =
+              peerDist > 2.2
+                ? clamp(
+                    peerTarget.z - (toPeerZ / peerDist) * 1.8,
+                    TerrainEngine.WORLD_MIN + 3,
+                    TerrainEngine.WORLD_MAX - 3
+                  )
+                : cur.z;
+            const [px, pz] = NavigationEngine.isWalkablePoint(targetSpotX, targetSpotZ, buildings, roads, 0.35)
+              ? [targetSpotX, targetSpotZ]
+              : NavigationEngine.findNearestWalkablePoint(targetSpotX, targetSpotZ, buildings, roads, 8);
+            destX = px;
+            destZ = pz;
+            desiredFacingDeg =
+              peerDist > 0.01
+                ? ((Math.atan2(toPeerX, toPeerZ) * 180) / Math.PI + 360) % 360
+                : cur.facingDeg;
+            actionText = `Menghampiri ${peerTarget.name}`;
+          } else {
+            destX = cur.x;
+            destZ = cur.z;
+            desiredFacingDeg = facePlayerDeg;
+            actionText = 'Mencari Warga Lain';
+          }
+          assignedSlotId = `ai_peer_${cur.id}`;
+          baseMaxSpeed = 2.2;
         } else if (nextAiAction === 'memberi_item') {
           if (distPlayer > 2.6) {
             const dirX = toPlayerX / distPlayer;
@@ -1133,6 +1254,12 @@ export const NpcLifeSimulator = {
           assignedSlotId = `ai_gift_${cur.id}`;
           actionText = 'Memberikan Hadiah kepada Pemain';
           baseMaxSpeed = 2.15;
+        } else if (nextAiAction === 'menyapa') {
+          destX = cur.x;
+          destZ = cur.z;
+          desiredFacingDeg = facePlayerDeg;
+          assignedSlotId = `ai_greet_${cur.id}`;
+          actionText = 'Menyapa Pemain';
         } else {
           // 'diam' — pause politely and listen to player
           destX = cur.x;
@@ -1242,6 +1369,8 @@ export const NpcLifeSimulator = {
         nextAiActionTimer,
         nextLastDialogue,
         nextLastDialogueTimer,
+        nextEmotionState,
+        nextSocialChatCooldown,
       };
     });
 
@@ -1741,13 +1870,28 @@ export const NpcLifeSimulator = {
         patrolWaitTimer: intent.patrolWaitTimer,
         activityDwellTimer: intent.activityDwellTimer,
         ...(intent.nextAiActionTimer !== undefined
-          ? { aiAction: intent.nextAiAction ?? null, aiActionTimer: intent.nextAiActionTimer }
+          ? {
+              aiAction: intent.nextAiAction ?? null,
+              aiActionTimer: intent.nextAiActionTimer,
+              ...(intent.nextAiAction === null
+                ? { aiActionTargetBuildingId: null, aiActionTargetNpcId: null }
+                : {}),
+            }
           : {}),
         ...(intent.nextLastDialogueTimer !== undefined
           ? {
               lastDialogue: intent.nextLastDialogue ?? null,
               lastDialogueTimer: intent.nextLastDialogueTimer,
             }
+          : {}),
+        ...(intent.nextEmotionState
+          ? {
+              emotion: intent.nextEmotionState.emotion,
+              emotionIntensity: intent.nextEmotionState.emotionIntensity,
+            }
+          : {}),
+        ...(intent.nextSocialChatCooldown !== undefined
+          ? { socialChatCooldown: intent.nextSocialChatCooldown }
           : {}),
       };
     });
@@ -1784,16 +1928,21 @@ export const NpcLifeSimulator = {
           (a.currentAction.includes('Bersosialisasi') || a.currentAction.includes('Berkumpul di'))) ||
         a.currentAction.includes('Pasar') ||
         a.currentAction.includes('Istirahat Siang');
+      const wantsTargetedChat =
+        a.aiAction === 'mengajak_npc_lain' && Boolean(a.aiActionTargetNpcId);
 
       let peer: NpcEntity | null = null;
+      let peerIdx = -1;
       if (a.insideBuildingId) {
         const ib = indoorBuckets.get(a.insideBuildingId);
         if (ib && ib.length > 1) {
           for (let k = 0; k < ib.length; k++) {
-            const cand = updated[ib[k]];
-            if (cand.id === a.id) continue;
+            const idxCand = ib[k];
+            if (idxCand === i) continue;
+            const cand = updated[idxCand];
             if (cand.householdId === a.householdId || wantsSocialChat) {
               peer = cand;
+              peerIdx = idxCand;
               break;
             }
           }
@@ -1806,16 +1955,26 @@ export const NpcLifeSimulator = {
             const sb = socialGrid.get(cellKey(scx + ox, scz + oz));
             if (!sb) continue;
             for (let k = 0; k < sb.length; k++) {
-              const cand = updated[sb[k]];
-              if (cand.id === a.id) continue;
-              const d = Math.hypot(cand.x - a.x, cand.z - a.z);
+              const idxCand = sb[k];
+              if (idxCand === i) continue;
+              const cand = updated[idxCand];
+              const dx = cand.x - a.x;
+              const dz = cand.z - a.z;
+              const distSq = dx * dx + dz * dz;
+              if (distSq > 30.25) continue; // > 5.5m
+              if (wantsTargetedChat && cand.id === a.aiActionTargetNpcId && distSq <= 17.64) {
+                peer = cand;
+                peerIdx = idxCand;
+                break outerSocial;
+              }
               const isKin =
                 cand.id === a.partnerId ||
                 cand.householdId === a.householdId ||
                 a.parentIds.includes(cand.id) ||
                 a.childrenIds.includes(cand.id);
-              if ((isKin && d < 4.5) || (wantsSocialChat && d < 5.5)) {
+              if ((isKin && distSq < 20.25) || (wantsSocialChat && distSq < 30.25)) {
                 peer = cand;
+                peerIdx = idxCand;
                 break outerSocial;
               }
             }
@@ -1823,22 +1982,79 @@ export const NpcLifeSimulator = {
         }
       }
 
-      if (!peer) continue;
+      if (!peer || peerIdx < 0) continue;
       const isKin =
         peer.id === a.partnerId ||
         peer.householdId === a.householdId ||
         a.parentIds.includes(peer.id) ||
         a.childrenIds.includes(peer.id);
-      const socialChance = isKin ? 0.24 : 0.18;
+      const initiatedSocialAction =
+        wantsTargetedChat &&
+        a.aiActionTargetNpcId === peer.id &&
+        Math.hypot(peer.x - a.x, peer.z - a.z) <= 4.2;
+      const socialChance = initiatedSocialAction ? 1.0 : isKin ? 0.24 : 0.18;
       if (rng.nextFloat() < socialChance) {
         const rels = { ...a.relationships };
         const baseRel = isKin ? 55 : 15;
-        rels[peer.id] = Math.min(100, (rels[peer.id] ?? baseRel) + (isKin ? 2 : 2));
-        updated[i] = {
-          ...a,
-          social: Math.min(100, a.social + (isKin ? 1.5 : 1.0)),
-          relationships: rels,
-        };
+        rels[peer.id] = Math.min(100, (rels[peer.id] ?? baseRel) + 2);
+
+        const canHoldAmbientChat =
+          (a.socialChatCooldown ?? 0) <= 0 &&
+          (initiatedSocialAction || (rng.nextFloat() < 0.14 && !a.insideBuildingId));
+
+        if (canHoldAmbientChat) {
+          const exchange = executeNpcSocialExchange({
+            speaker: a,
+            listener: updated[peerIdx],
+            weather,
+            economy: curEconomy,
+            time,
+            playerName: 'Pengembara',
+          });
+          rels[peer.id] = Math.min(100, (rels[peer.id] ?? baseRel) + exchange.mutualRelBoost);
+          const nearPlayer = Math.hypot(a.x - playerX, a.z - playerZ) <= 18;
+          updated[i] = {
+            ...a,
+            social: Math.min(100, a.social + (isKin ? 3.5 : 2.5)),
+            relationships: rels,
+            structuredMemories: exchange.speakerMemoryUpdate.structuredMemories,
+            memoryLog: exchange.speakerMemoryUpdate.memoryLog,
+            emotion: exchange.speakerEmotion,
+            emotionIntensity: Math.max(a.emotionIntensity ?? 25, 38),
+            socialChatCooldown: 28,
+            ...(nearPlayer && !(a.lastDialogueTimer && a.lastDialogueTimer > 1)
+              ? { lastDialogue: exchange.speakerLine, lastDialogueTimer: 5.5 }
+              : {}),
+            ...(initiatedSocialAction ? { aiAction: null, aiActionTimer: 0, aiActionTargetNpcId: null } : {}),
+          };
+
+          const targetPeer = updated[peerIdx];
+          const peerRels = { ...targetPeer.relationships };
+          peerRels[a.id] = Math.min(100, (peerRels[a.id] ?? baseRel) + exchange.mutualRelBoost);
+          if (exchange.listenerPlayerRelDelta !== 0) {
+            const curPeerPlayerRel = peerRels['player'] ?? 15;
+            peerRels['player'] = Math.max(
+              0,
+              Math.min(100, curPeerPlayerRel + exchange.listenerPlayerRelDelta)
+            );
+          }
+          updated[peerIdx] = {
+            ...targetPeer,
+            social: Math.min(100, targetPeer.social + 2.5),
+            relationships: peerRels,
+            structuredMemories: exchange.listenerMemoryUpdate.structuredMemories,
+            memoryLog: exchange.listenerMemoryUpdate.memoryLog,
+            emotion: exchange.listenerEmotion,
+            emotionIntensity: Math.max(targetPeer.emotionIntensity ?? 25, 36),
+            socialChatCooldown: 24,
+          };
+        } else {
+          updated[i] = {
+            ...a,
+            social: Math.min(100, a.social + (isKin ? 1.5 : 1.0)),
+            relationships: rels,
+          };
+        }
       }
     }
 

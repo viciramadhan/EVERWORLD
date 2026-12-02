@@ -6,10 +6,12 @@ import { generateNpcAiReply, validateNpcChatPayload } from './src/server/npcAiSe
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-try {
-  process.loadEnvFile?.();
-} catch {
-  // Optional local .env file; production and AI Studio inject env vars directly
+for (const envFile of ['.env.local', '.env']) {
+  try {
+    process.loadEnvFile?.(path.resolve(__dirname, envFile));
+  } catch {
+    // Optional local env files; AI Studio and production inject env vars directly
+  }
 }
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -21,7 +23,12 @@ async function startServer(): Promise<void> {
   app.use(express.json({ limit: '64kb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, service: 'everworld-npc-ai' });
+    const aiConfigured = Boolean(
+      process.env.GEMINI_API_KEY?.trim() ||
+        process.env.GOOGLE_API_KEY?.trim() ||
+        process.env.API_KEY?.trim()
+    );
+    res.json({ ok: true, service: 'everworld-npc-ai', aiConfigured });
   });
 
   app.post('/api/npc/chat', async (req, res) => {
@@ -43,7 +50,11 @@ async function startServer(): Promise<void> {
         err instanceof Error
           ? err.message
           : 'Terjadi gangguan saat menghubungi layanan AI Gemini.';
-      console.error('[api/npc/chat] Error:', message);
+      if (statusCode >= 500 && statusCode !== 503) {
+        console.error('[api/npc/chat] Error:', message);
+      } else {
+        console.warn('[api/npc/chat] Notice:', message);
+      }
       res.status(statusCode).json({ error: message });
     }
   });

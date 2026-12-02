@@ -11,6 +11,17 @@ import { CompanionMatrixEngine } from '../engine/companionMatrixEngine';
 import { ASTRAL_DRIFT_DELTAS } from '../engine/livingMythosMath';
 import { LivingMythosOrchestrator } from '../engine/livingMythosOrchestrator';
 import { MasterWorldClock, REAL_PHYSICS_DELTA_SEC } from '../engine/masterWorldClock';
+import {
+  GIFTABLE_RESOURCE_ITEMS,
+  buildNpcWorldAwareness,
+  evaluateEmotionTransition,
+  evaluateRelationshipUpdate,
+  getEffectiveNpcInventory,
+  getRelationshipTier,
+  recordNpcMemory,
+  selectPromptMemories,
+  validateAndApplyNpcProposal,
+} from '../engine/npcIntelligenceEngine';
 import { NpcLifeSimulator } from '../engine/npcLifeSimulator';
 import { ObjectRepairEngine } from '../engine/objectRepairEngine';
 import { SeededRandom } from '../engine/prng';
@@ -56,6 +67,7 @@ import {
   CraftingRecipe,
   EverworldUiState,
   NPC_EMOTION_META,
+  NPC_RELATIONSHIP_TIER_META,
   NpcAiResponse,
   NpcChatMessage,
   NpcLodTier,
@@ -127,6 +139,7 @@ interface EverworldContextValue {
   repairBuildingByPlayer: (buildingId: string) => void;
   talkToNpc: (npcId: string) => void;
   chatWithNpc: (npcId: string, playerMessage: string) => Promise<NpcAiChatResult>;
+  giveItemToNpc: (npcId: string, item: ResourceItem) => void;
   interactWithWildlife: (wildlifeId: string, action: 'PET_OR_FEED' | 'TOGGLE_FOLLOW') => void;
   gatherSelectedNode: (nodeId: string) => void;
   performContextInteract: () => void;
@@ -231,6 +244,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const aiPendingDayRollRef = useRef(false);
   const aiTaskTimeoutRef = useRef<number | null>(null);
   const worldMutationEpochRef = useRef(0);
+  const chatInFlightNpcIdsRef = useRef<Set<string>>(new Set());
 
   const resetTimeAccumulators = useCallback(() => {
     fixedTickAccumRef.current = 0;
@@ -1073,8 +1087,14 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           };
         }
         const charismaBonus = p.profile.traits.includes(HeroTrait.KARISMATIK) ? 4 : 0;
-        const curRel = npc.relationships['player'] ?? 10;
-        const nextRel = Math.min(100, curRel + 8 + charismaBonus);
+        const relRes = evaluateRelationshipUpdate({
+          npc,
+          resolvedEmotion: npc.emotion === 'marah' ? 'netral' : 'senang',
+          category: 'CONVERSATION',
+          time: prev.time,
+          charismaBonus,
+        });
+        const nextRel = relRes.nextScore;
         const nextRels = { ...npc.relationships, player: nextRel };
         let greeting = `Semoga perjalananmu lancar, ${p.profile.name}.`;
         if (npc.occupation === Occupation.MERCHANT) {
@@ -1086,12 +1106,23 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         } else if (npc.happiness >= 75) {
           greeting = `Hari yang cerah di ${prev.worldConfig.worldName}! Senang bertemu denganmu, ${p.profile.name}.`;
         }
+        const memUpdate = recordNpcMemory(npc, {
+          summary: `Berbincang hangat dengan ${p.profile.name}.`,
+          category: 'CONVERSATION',
+          importance: 3,
+          emotionalImpact: 2,
+          day: prev.time.day,
+          year: prev.time.year,
+          relatedEntityId: 'player',
+        });
         const updatedNpcs = [...prev.npcs];
         updatedNpcs[idx] = {
           ...npc,
           relationships: nextRels,
+          playerLedger: relRes.ledger,
           social: Math.min(100, npc.social + 15),
-          memoryLog: [...npc.memoryLog, `Berbincang hangat dengan ${p.profile.name}.`].slice(-8),
+          structuredMemories: memUpdate.structuredMemories,
+          memoryLog: memUpdate.memoryLog,
         };
         worldMutationEpochRef.current += 1;
         const [leveledPlayer] = applyPlayerXp(p, 5);
@@ -1113,6 +1144,9 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const playerMessage = rawMessage.trim();
       if (!playerMessage) {
         return { ok: false, error: 'Ketik pesan terlebih dahulu sebelum mengirim.' };
+      }
+      if (chatInFlightNpcIdsRef.current.has(npcId)) {
+        return { ok: false, error: 'Menunggu tanggapan sebelumnya selesai...' };
       }
 
       const snap = stateRef.current;
@@ -1160,7 +1194,16 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       const recentEvents = [
         ...snap.chronicle.slice(-3).map((c) => `${c.title}: ${c.detail}`),
         ...snap.architect.eventLog.slice(-2),
-      ].slice(-5);
+      ].slice(-4);
+
+      const promptMemories = selectPromptMemories(npc, snap.time);
+      const awareness = buildNpcWorldAwareness({
+        npc,
+        allNpcs: snap.npcs,
+        buildings: snap.buildings,
+        economy: snap.economy,
+        regions: snap.regions,
+      });
 
       const requestBody = {
         playerMessage,
@@ -1172,12 +1215,18 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           personality: PERSONALITY_DISPLAY[npc.personality],
           currentAction: npc.currentAction,
           currentEmotion: npc.emotion ?? 'netral',
-          relationshipWithPlayer: npc.relationships['player'] ?? 10,
+          emotionIntensity: npc.emotionIntensity ?? 35,
+          relationshipWithPlayer: npc.relationships['player'] ?? 15,
+          relationshipTier: awareness.relationshipTierLabel,
           energy: npc.energy,
           hunger: npc.hunger,
           happiness: npc.happiness,
-          memoryLog: npc.memoryLog.slice(-10),
-          chatHistory: (npc.chatHistory ?? []).slice(-8).map((m) => ({
+          socialCircle: awareness.socialCircle,
+          availableInventoryItems: awareness.availableInventoryItems,
+          longTermMemories: promptMemories.longTerm,
+          shortTermMemories: promptMemories.shortTerm,
+          memoryLog: npc.memoryLog.slice(-6),
+          chatHistory: (npc.chatHistory ?? []).slice(-6).map((m) => ({
             role: m.role,
             text: m.text,
           })),
@@ -1191,16 +1240,23 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           weather: WEATHER_INFO[snap.weather].displayName,
           day: snap.time.day,
           year: snap.time.year,
+          economySummary: awareness.economySummary,
+          nearbyLandmarks: awareness.nearbyLandmarks,
+          nearbyNpcs: awareness.nearbyNpcs,
           recentEvents,
         },
       };
 
       let reply: NpcAiResponse;
+      chatInFlightNpcIdsRef.current.add(npcId);
+      const controller = new AbortController();
+      const timeoutHandle = globalThis.setTimeout(() => controller.abort(), 16000);
       try {
         const res = await fetch('/api/npc/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(requestBody),
+          signal: controller.signal,
         });
         const data = (await res.json().catch(() => ({}))) as Partial<NpcAiResponse> & {
           error?: string;
@@ -1222,27 +1278,30 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           emosi: data.emosi,
           aksi: data.aksi,
           item: data.item ?? 'NONE',
+          lokasi_tujuan: data.lokasi_tujuan ?? '',
+          kategori_memori: data.kategori_memori ?? 'CONVERSATION',
+          kepentingan_memori:
+            typeof data.kepentingan_memori === 'number' ? data.kepentingan_memori : 4,
           ringkasan_memori:
             data.ringkasan_memori ?? `Berbincang dengan ${p.profile.name} (${data.emosi}).`,
         };
-      } catch {
+      } catch (err) {
+        const isAbort = err instanceof Error && err.name === 'AbortError';
         return {
           ok: false,
-          error: 'Koneksi ke server AI NPC terputus. Coba lagi beberapa saat.',
+          error: isAbort
+            ? 'Permintaan AI NPC melebihi batas waktu. Coba kirim ulang sebentar lagi.'
+            : 'Koneksi ke server AI NPC terputus. Coba lagi beberapa saat.',
         };
+      } finally {
+        globalThis.clearTimeout(timeoutHandle);
+        chatInFlightNpcIdsRef.current.delete(npcId);
       }
 
-      const giftResourceItem: ResourceItem | null =
-        reply.aksi === 'memberi_item' &&
-        reply.item !== 'NONE' &&
-        Object.values(ResourceItem).includes(reply.item as ResourceItem)
-          ? (reply.item as ResourceItem)
-          : null;
-      const giftedItemName = giftResourceItem
-        ? RESOURCE_ITEM_META[giftResourceItem].displayName
-        : null;
-
       const nowTs = Date.now();
+      let finalResponse: NpcAiResponse = reply;
+      let finalGiftedItemName: string | null = null;
+
       updateState((prev) => {
         const idx = prev.npcs.findIndex((n) => n.id === npcId);
         if (idx < 0) return prev;
@@ -1250,22 +1309,35 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         const curPlayer = prev.player;
 
         const charismaBonus = curPlayer.profile.traits.includes(HeroTrait.KARISMATIK) ? 3 : 0;
-        const relDelta =
-          reply.emosi === 'senang'
-            ? 8 + charismaBonus
-            : reply.emosi === 'netral'
-              ? 3 + Math.floor(charismaBonus / 2)
-              : reply.emosi === 'takut'
-                ? -4
-                : -10;
-        const curRel = targetNpc.relationships['player'] ?? 10;
-        const nextRel = Math.max(0, Math.min(100, curRel + relDelta));
+        const validated = validateAndApplyNpcProposal({
+          npc: targetNpc,
+          proposal: reply,
+          allNpcs: prev.npcs,
+          buildings: prev.buildings,
+          weather: prev.weather,
+          time: prev.time,
+          charismaBonus,
+        });
+
+        const giftResourceItem = validated.giftItem;
+        const giftedItemName = giftResourceItem
+          ? RESOURCE_ITEM_META[giftResourceItem].displayName
+          : null;
+        finalGiftedItemName = giftedItemName;
+        finalResponse = {
+          ...reply,
+          emosi: validated.emotion,
+          aksi: validated.action,
+          item: giftResourceItem ? (giftResourceItem as NpcAiResponse['item']) : 'NONE',
+          lokasi_tujuan: validated.targetBuildingName ?? reply.lokasi_tujuan ?? '',
+        };
+
         const happyDelta =
-          reply.emosi === 'senang'
+          validated.emotion === 'senang'
             ? 6
-            : reply.emosi === 'marah'
+            : validated.emotion === 'marah'
               ? -8
-              : reply.emosi === 'takut'
+              : validated.emotion === 'takut'
                 ? -6
                 : 1;
 
@@ -1275,8 +1347,8 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           {
             role: 'npc' as const,
             text: reply.dialog,
-            emotion: reply.emosi,
-            action: reply.aksi,
+            emotion: validated.emotion,
+            action: validated.action,
             giftItem: giftResourceItem,
             ts: nowTs + 1,
           },
@@ -1284,20 +1356,53 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
         const memoryNote = giftedItemName
           ? `${reply.ringkasan_memori} (Memberi ${giftedItemName})`
-          : reply.ringkasan_memori;
+          : validated.targetBuildingName
+            ? `${reply.ringkasan_memori} (Mengarahkan ke ${validated.targetBuildingName})`
+            : reply.ringkasan_memori;
+
+        const memCategory = giftResourceItem
+          ? 'GIFT'
+          : (reply.kategori_memori ?? 'CONVERSATION');
+        const memImportance = giftResourceItem
+          ? Math.max(7, reply.kepentingan_memori ?? 7)
+          : (reply.kepentingan_memori ?? 4);
+        const memEmotionalImpact =
+          validated.emotion === 'senang'
+            ? 5
+            : validated.emotion === 'marah'
+              ? -7
+              : validated.emotion === 'takut'
+                ? -6
+                : 1;
+
+        const memUpdate = recordNpcMemory(targetNpc, {
+          summary: memoryNote,
+          category: memCategory,
+          importance: memImportance,
+          emotionalImpact: memEmotionalImpact,
+          day: prev.time.day,
+          year: prev.time.year,
+          relatedEntityId: 'player',
+        });
 
         const updatedNpcs = [...prev.npcs];
         updatedNpcs[idx] = {
           ...targetNpc,
-          emotion: reply.emosi,
-          aiAction: reply.aksi,
-          aiActionTimer: reply.aksi === 'menjauh' ? 11 : 9,
+          emotion: validated.emotion,
+          emotionIntensity: validated.emotionIntensity,
+          aiAction: validated.action,
+          aiActionTimer: validated.actionTimer,
+          aiActionTargetBuildingId: validated.targetBuildingId,
+          aiActionTargetNpcId: validated.targetNpcId,
           lastDialogue: reply.dialog,
           lastDialogueTimer: 12,
-          relationships: { ...targetNpc.relationships, player: nextRel },
+          relationships: { ...targetNpc.relationships, player: validated.relationshipScore },
+          playerLedger: validated.ledger,
+          inventory: validated.nextInventory,
           social: Math.min(100, targetNpc.social + 14),
           happiness: Math.max(10, Math.min(100, targetNpc.happiness + happyDelta)),
-          memoryLog: [...targetNpc.memoryLog, memoryNote].slice(-10),
+          structuredMemories: memUpdate.structuredMemories,
+          memoryLog: memUpdate.memoryLog,
           chatHistory: nextChatHistory,
         };
 
@@ -1309,6 +1414,14 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           : curPlayer.inventory;
         const [leveledPlayer] = applyPlayerXp({ ...curPlayer, inventory: nextInventory }, 6);
 
+        let nextWaypoint = prev.mapWaypoint;
+        if (validated.action === 'mengarahkan_lokasi' && validated.targetBuildingId) {
+          const targetBld = prev.buildings.find((b) => b.id === validated.targetBuildingId);
+          if (targetBld) {
+            nextWaypoint = [targetBld.x, targetBld.z];
+          }
+        }
+
         worldMutationEpochRef.current += 1;
         if (giftResourceItem) {
           audioEngine.playSuccess();
@@ -1317,20 +1430,165 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
         }
         setToastDuration(4.2);
 
-        const emotionLabel = NPC_EMOTION_META[reply.emosi].label;
+        const emotionLabel = NPC_EMOTION_META[validated.emotion].label;
+        const tierLabel = NPC_RELATIONSHIP_TIER_META[validated.relationshipTier].label;
         const toastMsg = giftedItemName
-          ? `${targetNpc.name} (${emotionLabel}) memberimu 1x ${giftedItemName}!`
-          : `${targetNpc.name} (${emotionLabel}): "${reply.dialog}"`;
+          ? `${targetNpc.name} (${emotionLabel} • ${tierLabel}) memberimu 1x ${giftedItemName}!`
+          : validated.targetBuildingName
+            ? `${targetNpc.name} menandai arah menuju ${validated.targetBuildingName} di kompas.`
+            : `${targetNpc.name} (${emotionLabel}): "${reply.dialog}"`;
 
         return {
           ...prev,
           npcs: updatedNpcs,
           player: leveledPlayer,
+          mapWaypoint: nextWaypoint,
           statusToast: toastMsg,
         };
       });
 
-      return { ok: true, response: reply, giftedItemName };
+      return { ok: true, response: finalResponse, giftedItemName: finalGiftedItemName };
+    },
+    [setToastDuration, updateState]
+  );
+
+  const giveItemToNpc = useCallback(
+    (npcId: string, item: ResourceItem) => {
+      updateState((prev) => {
+        if (!GIFTABLE_RESOURCE_ITEMS.includes(item)) return prev;
+        const idx = prev.npcs.findIndex((n) => n.id === npcId);
+        if (idx < 0) return prev;
+        const npc = prev.npcs[idx];
+        const p = prev.player;
+
+        const playerQty = p.inventory[item] ?? 0;
+        if (playerQty < 1) {
+          setToastDuration(2.5);
+          return {
+            ...prev,
+            statusToast: `Kamu tidak memiliki ${RESOURCE_ITEM_META[item].displayName} di tas.`,
+          };
+        }
+
+        let dist = Math.hypot(npc.x - p.x, npc.z - p.z);
+        if (prev.activeInteriorBuildingId) {
+          if (npc.insideBuildingId !== prev.activeInteriorBuildingId) {
+            setToastDuration(2.5);
+            return { ...prev, statusToast: `${npc.name} berada di luar ruangan ini.` };
+          }
+          const bld = prev.buildings.find((b) => b.id === prev.activeInteriorBuildingId);
+          if (bld) {
+            const spec = getInteriorRoomSpec(getInteriorArchetype(bld, prev.npcs));
+            const indoorNpcs = prev.npcs.filter(
+              (n) => n.insideBuildingId === prev.activeInteriorBuildingId
+            );
+            const indoorIdx = Math.max(
+              0,
+              indoorNpcs.findIndex((n) => n.id === npc.id)
+            );
+            const tf = getIndoorNpcTransform(npc, indoorIdx, spec);
+            dist = Math.hypot(tf.x - p.x, tf.z - p.z);
+          }
+        } else if (npc.insideBuildingId) {
+          setToastDuration(2.5);
+          return {
+            ...prev,
+            statusToast: `Masuklah ke dalam bangunan untuk memberi hadiah kepada ${npc.name}.`,
+          };
+        }
+
+        if (dist > 8.5) {
+          setToastDuration(2.5);
+          return {
+            ...prev,
+            statusToast: `Dekati ${npc.name} (${Math.trunc(dist)}m lagi) untuk memberi hadiah.`,
+          };
+        }
+
+        const itemLabel = RESOURCE_ITEM_META[item].displayName;
+        const charismaBonus = p.profile.traits.includes(HeroTrait.KARISMATIK) ? 3 : 0;
+
+        const emotionRes = evaluateEmotionTransition({
+          npc,
+          proposedEmotion: 'senang',
+          category: 'GIFT',
+          time: prev.time,
+          playerGiftedItem: true,
+        });
+        const relRes = evaluateRelationshipUpdate({
+          npc,
+          resolvedEmotion: emotionRes.emotion,
+          category: 'GIFT',
+          time: prev.time,
+          charismaBonus,
+          playerGiftedItem: true,
+        });
+
+        const nextNpcInv = getEffectiveNpcInventory(npc);
+        nextNpcInv[item] = (nextNpcInv[item] ?? 0) + 1;
+
+        const memUpdate = recordNpcMemory(npc, {
+          summary: `Menerima hadiah ${itemLabel} dari ${p.profile.name}.`,
+          category: 'GIFT',
+          importance: 8,
+          emotionalImpact: 7,
+          day: prev.time.day,
+          year: prev.time.year,
+          relatedEntityId: 'player',
+          pinned: true,
+        });
+
+        const thankLine = `Terima kasih banyak atas ${itemLabel} ini, ${p.profile.name}! Aku akan selalu mengingat kebaikanmu.`;
+        const nowTs = Date.now();
+        const nextChatHistory: NpcChatMessage[] = [
+          ...(npc.chatHistory ?? []),
+          { role: 'player' as const, text: `[Memberikan 1x ${itemLabel}]`, ts: nowTs },
+          {
+            role: 'npc' as const,
+            text: thankLine,
+            emotion: emotionRes.emotion,
+            action: 'menyapa' as const,
+            ts: nowTs + 1,
+          },
+        ].slice(-10);
+
+        const updatedNpcs = [...prev.npcs];
+        updatedNpcs[idx] = {
+          ...npc,
+          emotion: emotionRes.emotion,
+          emotionIntensity: emotionRes.intensity,
+          aiAction: 'menyapa',
+          aiActionTimer: 8,
+          lastDialogue: thankLine,
+          lastDialogueTimer: 10,
+          relationships: { ...npc.relationships, player: relRes.nextScore },
+          playerLedger: relRes.ledger,
+          inventory: nextNpcInv,
+          happiness: Math.min(100, npc.happiness + 10),
+          social: Math.min(100, npc.social + 12),
+          structuredMemories: memUpdate.structuredMemories,
+          memoryLog: memUpdate.memoryLog,
+          chatHistory: nextChatHistory,
+        };
+
+        const nextPlayerInv = {
+          ...p.inventory,
+          [item]: Math.max(0, playerQty - 1),
+        };
+        const [leveledPlayer] = applyPlayerXp({ ...p, inventory: nextPlayerInv }, 10);
+
+        worldMutationEpochRef.current += 1;
+        audioEngine.playSuccess();
+        setToastDuration(3.8);
+        const tierLabel = NPC_RELATIONSHIP_TIER_META[getRelationshipTier(relRes.nextScore)].label;
+
+        return {
+          ...prev,
+          npcs: updatedNpcs,
+          player: leveledPlayer,
+          statusToast: `Memberi 1x ${itemLabel} ke ${npc.name} • Relasi ${relRes.nextScore}/100 (${tierLabel})`,
+        };
+      });
     },
     [setToastDuration, updateState]
   );
@@ -3155,6 +3413,7 @@ export const EverworldProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     repairBuildingByPlayer,
     talkToNpc,
     chatWithNpc,
+    giveItemToNpc,
     interactWithWildlife,
     gatherSelectedNode,
     performContextInteract,

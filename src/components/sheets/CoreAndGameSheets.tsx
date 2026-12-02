@@ -48,6 +48,7 @@ import {
   LifeStage,
   NPC_AI_ACTION_META,
   NPC_EMOTION_META,
+  NPC_RELATIONSHIP_TIER_META,
   NpcEntity,
   OCCUPATION_INFO,
   PERSONALITY_DISPLAY,
@@ -59,6 +60,11 @@ import {
   getQuestProgressRatio,
   hexToCss,
 } from '../../model/worldModels';
+import {
+  GIFTABLE_RESOURCE_ITEMS,
+  getEffectiveNpcInventory,
+  getRelationshipTier,
+} from '../../engine/npcIntelligenceEngine';
 import type { NpcAiChatResult } from '../../state/useEverworldStore';
 import {
   DISASTER_DISPLAY,
@@ -1077,6 +1083,7 @@ const EntityInspectorContent: React.FC<{
   onEnterInterior: (id: string) => void;
   onTalkToNpc: (id: string) => void;
   onChatWithNpc: (npcId: string, message: string) => Promise<NpcAiChatResult>;
+  onGiveItemToNpc: (npcId: string, item: ResourceItem) => void;
   onGatherNode: (id: string) => void;
   onInteractWildlife: (wildlifeId: string, action: 'PET_OR_FEED' | 'TOGGLE_FOLLOW') => void;
 }> = ({
@@ -1086,6 +1093,7 @@ const EntityInspectorContent: React.FC<{
   onEnterInterior,
   onTalkToNpc,
   onChatWithNpc,
+  onGiveItemToNpc,
   onGatherNode,
   onInteractWildlife,
 }) => {
@@ -1098,7 +1106,9 @@ const EntityInspectorContent: React.FC<{
         (() => {
           const npc = state.npcs.find((n) => n.id === target.npcId);
           if (!npc) return <div className="text-sm text-[#AAB8C2]">Warga tidak ditemukan.</div>;
-          const playerRel = npc.relationships['player'] ?? 10;
+          const playerRel = npc.relationships['player'] ?? 15;
+          const relTier = getRelationshipTier(playerRel);
+          const relTierMeta = NPC_RELATIONSHIP_TIER_META[relTier];
           const partnerName = npc.partnerId
             ? state.npcs.find((n) => n.id === npc.partnerId)?.name ?? 'Pasangan'
             : 'Belum menikah';
@@ -1107,6 +1117,16 @@ const EntityInspectorContent: React.FC<{
             .filter(Boolean);
           const emotionKey = npc.emotion ?? 'netral';
           const emotionMeta = NPC_EMOTION_META[emotionKey];
+          const npcInv = getEffectiveNpcInventory(npc);
+          const npcStockEntries = GIFTABLE_RESOURCE_ITEMS.filter(
+            (it) => (npcInv[it] ?? 0) > 0
+          ).map((it) => `${RESOURCE_ITEM_META[it].displayName} x${npcInv[it]}`);
+          const playerGiftableItems = GIFTABLE_RESOURCE_ITEMS.filter(
+            (it) => (state.player.inventory[it] ?? 0) > 0
+          );
+          const structuredMemories = npc.structuredMemories ?? [];
+          const longTermMemories = structuredMemories.filter((m) => m.tier === 'LONG_TERM');
+          const shortTermMemories = structuredMemories.filter((m) => m.tier === 'SHORT_TERM');
 
           return (
             <>
@@ -1123,31 +1143,84 @@ const EntityInspectorContent: React.FC<{
                     ) • Sifat: {PERSONALITY_DISPLAY[npc.personality]} • Koin: {npc.coins}
                   </p>
                 </div>
-                <span
-                  className="shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-bold"
-                  style={{
-                    backgroundColor: emotionMeta.bgHex,
-                    borderColor: emotionMeta.borderHex,
-                    color: emotionMeta.colorHex,
-                  }}
-                >
-                  Emosi: {emotionMeta.label}
-                </span>
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span
+                    className="rounded-lg border px-2.5 py-0.5 text-[11px] font-bold"
+                    style={{
+                      backgroundColor: emotionMeta.bgHex,
+                      borderColor: emotionMeta.borderHex,
+                      color: emotionMeta.colorHex,
+                    }}
+                  >
+                    Emosi: {emotionMeta.label}
+                    {typeof npc.emotionIntensity === 'number' ? ` (${npc.emotionIntensity}%)` : ''}
+                  </span>
+                  <span
+                    className="rounded-md border px-2 py-0.5 text-[10px] font-semibold"
+                    style={{
+                      borderColor: `${relTierMeta.colorHex}88`,
+                      color: relTierMeta.colorHex,
+                      backgroundColor: `${relTierMeta.colorHex}1A`,
+                    }}
+                  >
+                    {relTierMeta.label} • {playerRel}/100
+                  </span>
+                </div>
               </div>
 
               <NpcAiChatPanel npc={npc} onChatWithNpc={onChatWithNpc} />
+
+              {/* Player-to-NPC Gift Interaction */}
+              <div className="rounded-xl bg-[#16222B] border border-[#3B4D5C]/60 p-3 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-[#D9AD5B] flex items-center gap-1.5">
+                    <Gift className="w-3.5 h-3.5" />
+                    Beri Hadiah ke {npc.name}
+                  </span>
+                  {npc.playerLedger && (
+                    <span className="text-[10px] text-[#9BB0BE] font-mono-tabular">
+                      Obrolan: {npc.playerLedger.interactionsCount} • Hadiah:{' '}
+                      {npc.playerLedger.giftsReceivedFromPlayer} • Konflik:{' '}
+                      {npc.playerLedger.conflictCount}
+                    </span>
+                  )}
+                </div>
+                {playerGiftableItems.length === 0 ? (
+                  <div className="text-[11px] text-[#8FA2B0]">
+                    Kamu belum membawa bahan hadiah (Roti, Beri, Herbal, Kayu, Batu, Gandum).
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap gap-1.5">
+                    {playerGiftableItems.map((it) => (
+                      <button
+                        key={it}
+                        type="button"
+                        onClick={() => onGiveItemToNpc(npc.id, it)}
+                        className="rounded-lg bg-[#1F303C] hover:bg-[#294050] border border-[#D9AD5B]/40 px-2.5 py-1 text-[11px] text-[#F2ECE0] font-medium cursor-pointer transition-colors"
+                      >
+                        + {RESOURCE_ITEM_META[it].displayName} ({state.player.inventory[it] ?? 0})
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
 
               <div className="rounded-xl bg-[#1B2730] border border-[#3B4D5C]/60 p-3 space-y-1 text-xs">
                 <div className="font-semibold text-[#D9AD5B]">
                   Aktivitas Saat Ini: {npc.currentAction}
                 </div>
                 <div className="text-[#56C27D]">
-                  Keahlian: Lv.{npc.skillLevel}/5 • Relasi denganmu: {playerRel}/100
+                  Keahlian: Lv.{npc.skillLevel}/5 • Relasi: {playerRel}/100 ({relTierMeta.label})
                 </div>
                 <div className="text-[#AAB8C2] font-mono-tabular">
                   Kesehatan: {Math.trunc(npc.health ?? 100)}/{Math.trunc(npc.maxHealth ?? 100)} •
                   Energi: {Math.trunc(npc.energy)}% • Kenyang: {Math.trunc(npc.hunger)}%
                 </div>
+                {npcStockEntries.length > 0 && (
+                  <div className="text-[#CBD5DC]">
+                    Stok Warga: {npcStockEntries.join(', ')}
+                  </div>
+                )}
                 {npc.birthYear && (
                   <div className="text-[#AAB8C2]">
                     Lahir: Tahun {npc.birthYear}, Hari {npc.birthDay ?? 1}
@@ -1173,16 +1246,54 @@ const EntityInspectorContent: React.FC<{
               >
                 Sapa Cepat (+Relasi & XP)
               </button>
-              <div className="space-y-1">
-                <div className="text-xs font-semibold text-[#F2ECE0]">
-                  Memori & Riwayat Hidup (memory_log)
+
+              {structuredMemories.length > 0 ? (
+                <div className="space-y-2">
+                  {longTermMemories.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-xs font-semibold text-[#D9AD5B]">
+                        Memori Jangka Panjang (Permanen • {longTermMemories.length})
+                      </div>
+                      {longTermMemories.slice(0, 8).map((m) => (
+                        <div key={m.id} className="text-xs text-[#E5DEC9] flex items-start gap-1.5">
+                          <span className="text-[#D9AD5B] shrink-0">
+                            {m.pinned ? '★' : '•'}
+                          </span>
+                          <span>
+                            {m.summary}{' '}
+                            <span className="text-[10px] text-[#8FA2B0]">
+                              (Th.{m.year} Hr.{m.day})
+                            </span>
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {shortTermMemories.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="text-xs font-semibold text-[#F2ECE0]">
+                        Memori Jangka Pendek ({shortTermMemories.length})
+                      </div>
+                      {shortTermMemories.slice(0, 6).map((m) => (
+                        <div key={m.id} className="text-xs text-[#AAB8C2]">
+                          • {m.summary}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                {[...npc.memoryLog].reverse().map((m, i) => (
-                  <div key={i} className="text-xs text-[#AAB8C2]">
-                    • {m}
+              ) : (
+                <div className="space-y-1">
+                  <div className="text-xs font-semibold text-[#F2ECE0]">
+                    Memori & Riwayat Hidup (memory_log)
                   </div>
-                ))}
-              </div>
+                  {[...npc.memoryLog].reverse().map((m, i) => (
+                    <div key={i} className="text-xs text-[#AAB8C2]">
+                      • {m}
+                    </div>
+                  ))}
+                </div>
+              )}
             </>
           );
         })()}
@@ -1407,6 +1518,7 @@ interface ActiveSheetHostProps {
   onSelectNpc: (npcId: string) => void;
   onTalkToNpc: (npcId: string) => void;
   onChatWithNpc: (npcId: string, message: string) => Promise<NpcAiChatResult>;
+  onGiveItemToNpc: (npcId: string, item: ResourceItem) => void;
   onGatherNode: (nodeId: string) => void;
   onInteractWildlife: (wildlifeId: string, action: 'PET_OR_FEED' | 'TOGGLE_FOLLOW') => void;
   onResearchTech: (tech: TechNode) => void;
@@ -1526,6 +1638,7 @@ export const ActiveSheetHost: React.FC<ActiveSheetHostProps> = (props) => {
             onEnterInterior={props.onEnterInterior}
             onTalkToNpc={props.onTalkToNpc}
             onChatWithNpc={props.onChatWithNpc}
+            onGiveItemToNpc={props.onGiveItemToNpc}
             onGatherNode={props.onGatherNode}
             onInteractWildlife={props.onInteractWildlife}
           />
